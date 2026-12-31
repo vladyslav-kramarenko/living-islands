@@ -121,6 +121,8 @@ test('large map selection is sent to the server and renders 30 tiles', async ({p
   const house=page.locator('[data-placement-preview=settlement]');
   await expect(house).toHaveAttribute('data-selected-key',vKey);
   await expect(house).toHaveAttribute('opacity','1');
+  await expect(house.locator('[data-cottage=hex-house]')).toHaveCount(1);
+  await expect(house.locator('[data-building-foundation=hex]')).toHaveCount(1);
   await expect(page.getByRole('button',{name:'Confirm',exact:true})).toBeDisabled();
   await tapEdge(page,eKey);
   const road=page.locator('[data-placement-preview=road]');

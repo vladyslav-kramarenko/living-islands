@@ -636,19 +636,30 @@ const GhostRoad=memo(function GhostRoad(props){return <StoneRoad {...props} ghos
 // Isometric masonry buildings, roofs painted in the owner's faction. Larger
 // silhouettes and cream foundation make buildings readable at overview scale.
 function Cottage({color,transform}){
-  return <g transform={transform} strokeLinejoin="round" strokeLinecap="round">
-    <path d="M-13 5L-5 11 14 4 14-9 -5-5 -13-9Z" fill="#bba07b" stroke="#594534" strokeWidth=".9"/>
-    <path d="M-13-9L-5-5V11L-13 5Z" fill="#f0ddba" stroke="#594534" strokeWidth=".9"/>
-    <path d="M-5-5L14-9V4L-5 11Z" fill="#d5b78d" stroke="#594534" strokeWidth=".9"/>
-    <path d="M-16-8L-7-19 3-15 -5-3Z" fill={color} stroke="#473f31" strokeWidth="1"/>
-    <path d="M-7-19L12-24 20-12 -5-3 3-15Z" fill={color} stroke="#473f31" strokeWidth="1"/>
-    <path d="M-7-19L12-24 20-12 -5-3 3-15Z" fill="#fff0ce" opacity=".2"/>
-    <path d="M-7-19L12-24" stroke="#fff7da" strokeWidth="1.25" opacity=".75"/>
-    <path d="M-2-15L15-19 M1-10L18-15" stroke="#2b2923" strokeWidth=".55" opacity=".37"/>
-    <path d="M-2 9v-7q2-4 5-1v6" fill="#795e42" stroke="#594534" strokeWidth=".65"/>
-    <path d="M6-2l4-1v4l-4 1zM-11-4l3 1V1l-3-1z" fill="#52737a" stroke="#594534" strokeWidth=".5"/>
-    <path d="M7-1l2 0" stroke="#fdf2d6" strokeWidth=".7"/>
-    <path d="M-13 2l8 5 19-7M-5 2l19-7" fill="none" stroke="#8b6e50" opacity=".33" strokeWidth=".5"/>
+  return <g data-cottage="hex-house" transform={transform} strokeLinejoin="round" strokeLinecap="round">
+    {/* Hexagonal footprint and three visible limestone walls. The doorway
+        faces the viewer; short chamfered walls align the three approach roads. */}
+    <path d="M-17-11L-10-3H10L17-11V0L10 10H-10L-17 0Z" fill="#d8c09a" stroke="#674e37" strokeWidth="1"/>
+    <path d="M-17-11L-10-3V10L-17 0Z" fill="#ddc8a8" stroke="#674e37" strokeWidth=".8"/>
+    <path d="M10-3L17-11V0L10 10Z" fill="#bba17f" stroke="#674e37" strokeWidth=".8"/>
+    <path d="M-10-3H10V10H-10Z" fill="#f7e6c6" stroke="#674e37" strokeWidth=".9"/>
+    <path d="M-10-3L0-19 10-3Z" fill="#f5e2bc" stroke="#674e37" strokeWidth=".8"/>
+    {/* A true gabled roof: rear ridge, front gable, two broad tiled slopes. */}
+    <path d="M0-30L-20-14 -12-3 0-19Z" fill={color} stroke="#403d30" strokeWidth="1.15"/>
+    <path d="M0-30L20-14 12-3 0-19Z" fill={color} stroke="#403d30" strokeWidth="1.15"/>
+    <path d="M0-30L-20-14 -12-3 0-19Z" fill="#fff0d3" opacity=".23"/>
+    <path d="M0-30L20-14 12-3 0-19Z" fill="#211f21" opacity=".17"/>
+    <path d="M0-30V-19M-20-14L-12-3 0-19 12-3 20-14" fill="none" stroke="#4c4331" strokeWidth="1.1"/>
+    <path d="M-4-27L-17-12M-8-24L-14-8M4-27L17-12M8-24L14-8" stroke="#fff4d6" opacity=".4" strokeWidth=".62"/>
+    <path d="M-9-4L0-17 9-4" fill="none" stroke="#bca47d" strokeWidth="1"/>
+    <circle cx="0" cy="-9" r="2" fill="#58767a" stroke="#795d40" strokeWidth=".7"/>
+    <path d="M-3.3 10V3Q0-.5 3.3 3V10Z" fill="#795438" stroke="#634833" strokeWidth=".8"/>
+    <circle cx="1.7" cy="6" r=".6" fill="#eed18b"/>
+    <rect x="-8.7" y="1.1" width="4.3" height="4.6" rx=".6" fill="#53737a" stroke="#775c43" strokeWidth=".65"/>
+    <rect x="4.4" y="1.1" width="4.3" height="4.6" rx=".6" fill="#53737a" stroke="#775c43" strokeWidth=".65"/>
+    <path d="M-6.55 1.4v4M6.55 1.4v4" stroke="#f7e6bc" strokeWidth=".65"/>
+    <path d="M-15-4l3 3v4l-3-3zM12-1l3-3v4l-3 3z" fill="#53737a" stroke="#775c43" strokeWidth=".55"/>
+    <path d="M-10 7h6M4 7h6M-17-1l7 6M10 5l7-6" stroke="#9b805b" strokeWidth=".55" opacity=".7"/>
   </g>;
 }
 function TownTower({color}){
@@ -675,10 +686,13 @@ function BuildingArt({vKey,kind,ownerIndex,ghost=false}){
       <ellipse cx="0" cy="-5" rx={city?28:25} ry={city?34:28} fill="#ffdf62" fillOpacity=".27" stroke="#142b35" strokeWidth="6" vectorEffect="non-scaling-stroke"/>
       <ellipse cx="0" cy="-5" rx={city?28:25} ry={city?34:28} fill="none" stroke="#ffdc46" strokeWidth="3.5" vectorEffect="non-scaling-stroke"/>
     </g>}
-    <ellipse cx="1" cy="6" rx={city?22:18} ry={city?12:9} fill="#243d35" opacity=".42"/>
-    <ellipse cx="0" cy="2" rx={city?23:19} ry={city?11:9} fill="#e8dec2" stroke={color} strokeWidth="2.6"/>
-    {city?<><Cottage color={color} transform="translate(9 0) scale(.78)"/><TownTower color={color}/><Cottage color={color} transform="translate(-9 5) scale(.7)"/></>:<Cottage color={color} transform="translate(-1 4)"/>}
-    {ghost&&<SelectionBadge x={0} y={city?-39:-31} kind={kind}/>}
+    <g data-building-foundation="hex" transform={city?"scale(1.22 1.12)":undefined}>
+      <path d="M-11-10H11L21 0 11 11H-11L-21 0Z" transform="translate(1 5)" fill="#243d35" opacity=".42"/>
+      <path d="M-11-10H11L21 0V4L11 15H-11L-21 4V0Z" fill="#ab9777" stroke="#645642" strokeWidth="1"/>
+      <path d="M-11-10H11L21 0 11 11H-11L-21 0Z" fill="#e8dec2" stroke={color} strokeWidth="2.4"/>
+    </g>
+    {city?<><Cottage color={color} transform="translate(9 0) scale(.78)"/><TownTower color={color}/><Cottage color={color} transform="translate(-9 5) scale(.7)"/></>:<Cottage color={color} transform="translate(0 0)"/>}
+    {ghost&&<SelectionBadge x={0} y={city?-39:-36} kind={kind}/>}
   </g>;
 }
 // A solid, high-contrast map pin distinguishes a selected piece from
