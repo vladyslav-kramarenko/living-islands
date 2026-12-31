@@ -1,6 +1,7 @@
 import {tr, phrase, useLanguage, LanguageSwitch} from '../lib/i18n.jsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { MotionPreference } from '../lib/motion-preference.jsx';
 import { useGameStore } from '../stores/gameStore';
 import { friendlyError } from '../lib/partykit-client';
 import { BottomNav, Button, Card, Chip, FactionStripe, PlayerAvatar, ResourceHUD } from '../components/ui';
@@ -934,6 +935,7 @@ function SettingsMenu({ onLeave, roomCode }) {
       {open ? (
         <div data-settings-dropdown className="absolute right-0 top-full mt-2 w-48 rounded-xl bg-surface-container shadow-ambient ring-1 ring-outline-variant/30 overflow-hidden">
           <p className="px-4 pt-3 pb-1 text-xs font-bold text-on-surface-variant">{tr("ROOM")} {roomCode}</p>
+          <MotionPreference />
           <button
             type="button"
             className="w-full text-left px-4 py-3 text-sm font-semibold text-on-surface hover:bg-surface-high"

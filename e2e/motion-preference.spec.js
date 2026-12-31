@@ -1,0 +1,21 @@
+import {test,expect} from './fixtures.js';
+test('local animation preference is adjustable and survives reload', async({page,app,tableFor})=>{
+  const session=await app.createGame();
+  const table=tableFor(session.roomCode);
+  await table.addBots(2);
+  await app.tapStart();
+  await expect(page.locator('.island-map-svg')).toBeVisible();
+  await page.getByRole('button',{name:'Settings',exact:true}).tap();
+  const choose=page.getByRole('combobox',{name:'Animation speed'});
+  await choose.selectOption('fast');
+  await expect(page.locator('html')).toHaveAttribute('data-islands-motion','fast');
+  await choose.selectOption('off');
+  await expect(page.locator('html')).toHaveAttribute('data-islands-motion','off');
+  await page.reload();
+  await expect(page.locator('.island-map-svg')).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-islands-motion','off');
+  await page.getByRole('button',{name:'Settings',exact:true}).tap();
+  await expect(choose).toHaveValue('off');
+  await choose.selectOption('normal');
+  await expect(page.locator('html')).toHaveAttribute('data-islands-motion','normal');
+});
