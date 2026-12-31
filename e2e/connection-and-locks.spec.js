@@ -43,7 +43,7 @@ test('a double tap on Roll does not end the turn', async ({ page, app, tableFor 
   await expect(roll).toBeVisible();
   const { x, y, hit } = await app.hitAtCentre(roll);
   expect(hit, 'nothing may cover the Roll button (F24/U27)').toMatch(/Roll the Dice/);
-  // Two quick taps on the same spot: End Turn appears there right after Roll.
+  // Two quick taps on the same map spot must not trigger the next action.
   await page.touchscreen.tap(x, y);
   await page.waitForTimeout(120);
   await page.touchscreen.tap(x, y);
@@ -51,4 +51,5 @@ test('a double tap on Roll does not end the turn', async ({ page, app, tableFor 
 
   expect(table.view.hasRolledThisTurn, 'the first tap rolled').toBe(true);
   expect(table.view.currentPlayerIndex, 'the second tap must not end the turn').toBe(table.uiIndex);
+  await expect(page.getByRole('button',{name:'Confirm'})).toHaveCount(0);
 });

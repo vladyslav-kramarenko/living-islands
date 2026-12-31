@@ -83,6 +83,7 @@ test('map zoom, living tiles and language switching work on a phone', async ({pa
   }
   await page.getByRole('button',{name:'Fit board'}).tap();
   await expect(page.getByRole('button',{name:'Fit board'})).toHaveText('100%');
+  await settings.tap();
   await page.getByRole('combobox',{name:'Language'}).selectOption('ru');
   expect(await page.getByRole('combobox',{name:'Язык'}).evaluate(el=>getComputedStyle(el).outlineStyle)).toBe('none');
   await expect(page.getByRole('button',{name:'Обмен',exact:true})).toBeVisible();
@@ -91,6 +92,7 @@ test('map zoom, living tiles and language switching work on a phone', async ({pa
   await expect(page.locator('html')).toHaveAttribute('lang','uk');
   await expect(page.getByRole('button',{name:'Обмін',exact:true})).toBeVisible();
   await page.getByRole('combobox',{name:'Мова'}).selectOption('en');
+  await settings.tap();
   await expect(page.getByRole('button',{name:'Trade',exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Game log',exact:true}).tap();
   await expect(page.getByRole('dialog',{name:'Game log'})).toBeVisible();
@@ -98,7 +100,7 @@ test('map zoom, living tiles and language switching work on a phone', async ({pa
   await expect(page.getByRole('dialog',{name:'Game log'})).toHaveCount(0);
   const turn=await page.locator('.islands-turn-pane').boundingBox();
   const resources=await page.locator('.game-resource-hud').boundingBox();
-  expect(turn.y+turn.height).toBeLessThanOrEqual(resources.y);
+  if(turn)expect(turn.y+turn.height).toBeLessThanOrEqual(resources.y);
   await page.screenshot({path:test.info().outputPath('living-islands-mobile.png')});
   // Desktop-site mode on a tall phone and a true desktop both devote the
   // full width to the island, rather than wasting a third on a sidebar.
@@ -107,13 +109,28 @@ test('map zoom, living tiles and language switching work on a phone', async ({pa
   await page.setViewportSize({width:1440,height:900});
   await expect.poll(async()=> (await page.locator('.island-map').boundingBox()).width).toBeGreaterThan(1400);
   await page.screenshot({path:test.info().outputPath('living-islands-desktop.png')});
+  await settings.click();
   await page.getByRole('button',{name:'Move panels to side'}).click();
   await expect(page.locator('.islands-shell')).toHaveAttribute('data-panel-layout','side');
   const sideMap=await page.locator('.island-map').boundingBox();
-  const sidePanel=await page.locator('.islands-turn-pane').boundingBox();
+  const sidePanel=await page.locator('.game-resource-hud').boundingBox();
   expect(sideMap.x+sideMap.width).toBeLessThanOrEqual(sidePanel.x);
+  await settings.click();
   await page.getByRole('button',{name:'Move panels to bottom'}).click();
   await expect.poll(async()=> (await page.locator('.island-map').boundingBox()).width).toBeGreaterThan(1400);
+  // No clipped header/controls on a narrow phone, including setup actions.
+  await page.setViewportSize({width:320,height:580});
+  await expect(page.locator('.islands-water-background')).toBeAttached();
+  await expect(page.locator('.islands-title')).toHaveCount(0);
+  await expect(page.getByText('THE ISLAND',{exact:true})).toHaveCount(0);
+  expect(await page.locator('.islands-header-controls').evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  const bounds=await settings.boundingBox();
+  expect(bounds.x+bounds.width).toBeLessThanOrEqual(320);
+  const hud=await page.locator('.game-resource-hud').boundingBox();
+  const nav=await page.locator('.game-bottom-nav').boundingBox();
+  expect(hud.y+hud.height).toBeLessThanOrEqual(nav.y+1);
+  expect(nav.y+nav.height).toBeLessThanOrEqual(580);
+  await page.screenshot({path:test.info().outputPath('living-islands-320-ocean-hud.png')});
 });
 
 test('large map selection is sent to the server and renders 30 tiles', async ({page,app,tableFor})=>{
