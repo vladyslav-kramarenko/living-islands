@@ -52,7 +52,7 @@ export function HexBoard({ game, playerId, highlights, pending, onVertexClick, o
   if (!game?.hexes) return null;
 
   const hexes = useMemo(() => Object.values(game.hexes), [game.hexes]);
-  const bounds = useMemo(() => boardBounds(hexes, HEX.SIZE, HEX.SIZE * 1.40), [hexes]);
+  const bounds = useMemo(() => boardBounds(hexes, HEX.SIZE, HEX.SIZE * 1.8), [hexes]);
 
   const camera = useBoardCamera(bounds);
   const [motion, setMotion] = useState(() => !window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
@@ -408,6 +408,50 @@ function HarborBoat({x,y,angle=0,large=false,color}){
     <path d="M0-14v-4" stroke="#dfc49b" strokeWidth=".9"/>
   </g>;
 }
+// Neutral trading buildings stand on their own sea platforms, distinct from
+// faction-coloured houses on land. The exchange sign is part of the facade.
+function PortHouse({wide,Icon,ratio,color}){
+  return <g data-port-building={wide?'fort':'trading-post'} strokeLinejoin="round" strokeLinecap="round">
+    <ellipse cx="3" cy="21" rx={wide?47:39} ry="10" fill="#153c51" opacity=".48"/>
+    <path d={wide?'M-42 14L-32 6H40L49 20 36 27H-38Z':'M-35 13L-28 7H32L39 19 28 24H-32Z'} fill="#a69778" stroke="#594a38" strokeWidth="1.3"/>
+    {wide?<g>
+      {/* Limestone fort wall, two towers and a crenellated parapet. */}
+      <path d="M-38-13L-29-21H36L43-12V19L35 24H-38Z" fill="#a58e6c" stroke="#67543d" strokeWidth="1.2"/>
+      <path d="M-31-14H35V19H-31Z" fill="#dcc7a2" stroke="#695940" strokeWidth="1"/>
+      <path d="M-36-16v-8h8v5h7v-5h8v5h7v-5h8v5h7v-5h8v5h7v-5h9v8Z" fill="#efe0bc" stroke="#776044" strokeWidth="1.1"/>
+      {[-34,34].map((x,i)=><g key={i} transform={`translate(${x} 0)`}>
+        <path d="M-8-14H8V20H-8Z" fill="#c8b08b" stroke="#6d5c45" strokeWidth="1"/>
+        <path d="M3-14H8V20H3Z" fill="#ab946c"/>
+        <path d="M-10-14v-10h5v4h4v-4h4v4h4v-4h4v10Z" fill="#e8d5ae" stroke="#6d5c45" strokeWidth="1"/>
+        <path d="M-2-11h4v7h-4Z" fill="#48605e"/>
+        <path d="M-8 4H8M-8 12H8" stroke="#8d7758" strokeWidth=".6" opacity=".6"/>
+      </g>)}
+      <path d="M0-24v-13" stroke="#654f35" strokeWidth="1.6"/>
+      <path d="M0-37L15-33 0-29Z" fill="#527b86" stroke="#2d555f" strokeWidth=".8"/>
+      <path d="M0-36l7 3-7 3" fill="#e6c46e"/>
+    </g>:<g>
+      {/* Timber-framed trading hall, blue-green slate roof and pillars. */}
+      <path d="M-33-12L-23-20H35L38-10V17L29 22H-33Z" fill="#ad956d" stroke="#6a533c" strokeWidth="1.2"/>
+      <path d="M-33-12H29V22H-33Z" fill="#e5cda6" stroke="#6d543b" strokeWidth="1"/>
+      <path d="M29-12L38-10V17L29 22Z" fill="#bca17a"/>
+      <path d="M-38-12L-24-29H27L39-12 29-7H-33Z" fill="#3f7775" stroke="#31504a" strokeWidth="1.4"/>
+      <path d="M-24-29H27L39-12H-10Z" fill="#65918b"/>
+      <path d="M-24-29L-10-12M-16-23H31M-12-17H35" fill="none" stroke="#355d58" strokeWidth=".9"/>
+      <path d="M-38-12L-24-29H27" fill="none" stroke="#b6d4bf" strokeWidth="1.2"/>
+      <path d="M-31-8v30M27-8v30M-31 20h58" fill="none" stroke="#826040" strokeWidth="2.4"/>
+      <path d="M35-22v-12" stroke="#654f35" strokeWidth="1.2"/>
+      <path d="M35-34l11 3-11 4Z" fill={color} stroke="#644b37" strokeWidth=".8"/>
+    </g>}
+    {/* A recessed, enamel resource sign on the actual wall. */
+    }
+    <g data-port-sign={ratio} transform="translate(0 4)">
+      <rect x="-30" y="-11" width="60" height="25" rx="3" fill="#8f7754" stroke="#5e513b" strokeWidth=".8"/>
+      <rect x="-28.5" y="-10.5" width="57" height="23" rx="3" fill="#fff4d8" stroke={color} strokeWidth="1.6"/>
+      <Icon size={22} x={-27} y={-10}/>
+      <text x="12" y="1" dominantBaseline="central" textAnchor="middle" fontFamily="Manrope,system-ui,sans-serif" fontSize="16.5" fontWeight="900" fill="#25434a">{ratio}</text>
+    </g>
+  </g>;
+}
 const PortMarker = memo(function PortMarker({ port }) {
   const a = parseVertexKey(port.vertices[0]);
   const b = parseVertexKey(port.vertices[1]);
@@ -422,24 +466,21 @@ const PortMarker = memo(function PortMarker({ port }) {
   const {ratio,Icon,color}=PORT_BADGE[port.type]??PORT_BADGE.GENERIC;
   const wide=ratio==='3:1', half=edgeLen/2, end=wide?21:14;
   // Upright, readable trading sign; separate from the rotated port artwork.
-  const signOffset=wide?55:40;
+  const signOffset=wide?70:57;
   const px=mid.x+nx*signOffset,py=mid.y+ny*signOffset;
-  const w=wide?62:66,h=28;
   return (
     <g data-port={port.type} data-port-size={wide?'large':'small'} aria-hidden="true" pointerEvents="none">
       <g transform={`matrix(${ux} ${uy} ${nx} ${ny} ${mid.x} ${mid.y})`}>
         <DockWalkway x1={-half} y1={0} x2={-end} y2={23} width={wide?13:10}/>
         <DockWalkway x1={half} y1={0} x2={end} y2={23} width={wide?13:10}/>
-        {wide&&<DockWalkway x1={0} y1={23} x2={0} y2={43} width={14} role="quay"/>}
+        {wide?<DockWalkway x1={0} y1={23} x2={0} y2={60} width={14} role="quay"/>:
+          <g transform="translate(0 17)"><DockPlatform wide={false}/></g>}
         <DockPlatform wide={wide}/>
         <HarborBoat x={wide?-35:-23} y={wide?28:25} large={wide} color={color} angle={wide?-8:14}/>
         {wide&&<HarborBoat x={32} y={32} large color={color} angle={12}/>}
       </g>
       <g transform={`translate(${px} ${py})`}>
-        <rect x={-w/2} y={-h/2+2} width={w} height={h} rx="7" fill="#183b43" opacity=".5"/>
-        <rect x={-w/2} y={-h/2} width={w} height={h} rx="7" fill="#fff4d8" stroke={color} strokeWidth="2.5"/>
-        <Icon size={24} x={-w/2+3} y={-12}/>
-        <text x={w*.22} y="0" dominantBaseline="central" textAnchor="middle" fontFamily="Manrope,system-ui,sans-serif" fontSize="17.5" fontWeight="900" fill="#25434a">{ratio}</text>
+        <PortHouse wide={wide} Icon={Icon} ratio={ratio} color={color}/>
       </g>
     </g>
   );
