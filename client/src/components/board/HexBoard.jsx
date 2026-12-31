@@ -52,7 +52,7 @@ export function HexBoard({ game, playerId, highlights, pending, onVertexClick, o
   if (!game?.hexes) return null;
 
   const hexes = useMemo(() => Object.values(game.hexes), [game.hexes]);
-  const bounds = useMemo(() => boardBounds(hexes, HEX.SIZE, HEX.SIZE * 1.10), [hexes]);
+  const bounds = useMemo(() => boardBounds(hexes, HEX.SIZE, HEX.SIZE * 1.40), [hexes]);
 
   const camera = useBoardCamera(bounds);
   const [motion, setMotion] = useState(() => !window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
@@ -353,6 +353,43 @@ const PORT_BADGE = {
   ORE:     { ratio: '2:1', Icon: ResourceIcons.ore, color:'#587587' },
 };
 
+// A plank gangway in port-local coordinates. Both shoreline connections
+// remain on the canonical engine vertices. The extra quay of the 3:1 port
+// points seawards, not at a third buildable location.
+function DockWalkway({x1,y1,x2,y2,width=11,role='shore'}){
+  const dx=x2-x1,dy=y2-y1,len=Math.hypot(dx,dy),angle=Math.atan2(dy,dx)*180/Math.PI;
+  const count=Math.max(2,Math.round(len/4));
+  return <g data-dock-walkway={role} transform={`translate(${x1} ${y1}) rotate(${angle})`}>
+    <rect x="-1" y={-width/2+2.5} width={len+2} height={width+3} rx="2" fill="#183c45" opacity=".65"/>
+    <rect x="-1" y={-width/2} width={len+2} height={width} rx="1.5" fill="#9b633d" stroke="#60452f" strokeWidth="1.2"/>
+    {Array.from({length:count},(_,i)=><rect key={i} x={i*len/count+.25} y={-width/2+1} width={len/count-.5} height={width-2} rx=".5" fill={i%3===0?'#c9945c':i%3===1?'#e2b97e':'#d2a56c'} stroke="#8b5d3c" strokeWidth=".35"/>)}
+    <path d={`M0 ${-width/2+1}H${len} M0 ${width/2-1}H${len}`} stroke="#f4d19e" strokeWidth="1"/>
+    {[0,len/2,len].map((x,i)=><g key={i}>{[-1,1].map(sign=><g key={sign}>
+      <circle cx={x} cy={sign*width/2} r="2.1" fill="#6f482e" stroke="#49392a" strokeWidth=".7"/>
+      <circle cx={x-.25} cy={sign*width/2-.4} r="1.15" fill="#e9c28a"/>
+    </g>)}</g>)}
+  </g>;
+}
+function DockPlatform({wide}){
+  const w=wide?55:36,h=wide?15:11;
+  return <g transform="translate(0 23)">
+    <rect x={-w/2-1} y={-h/2+3} width={w+2} height={h+3} rx="2" fill="#153844" opacity=".65"/>
+    <rect x={-w/2} y={-h/2} width={w} height={h} rx="1.5" fill="#bb8650" stroke="#64462f" strokeWidth="1.4"/>
+    {Array.from({length:Math.floor(w/4)},(_,i)=><path key={i} d={`M${-w/2+3+i*4} ${-h/2}v${h}`} stroke="#815735" strokeWidth=".65"/>)}
+    <path d={`M${-w/2+1} ${-h/2+1}h${w-2}`} stroke="#f4d9a4" strokeWidth="1.3"/>
+    {[-1,1].map(sign=><g key={sign}><rect x={sign*w/2-2} y={-h/2-1} width="4" height={h+2} rx="1.3" fill="#6c472b" stroke="#513823" strokeWidth=".75"/><circle cx={sign*w/2} cy={-h/2} r="1.5" fill="#f1ca91"/></g>)}
+  </g>;
+}
+function HarborBoat({x,y,angle=0,large=false,color}){
+  return <g transform={`translate(${x} ${y}) rotate(${angle}) scale(${large?1.15:.92})`} data-port-boat={large?'cargo':'skiff'}>
+    <ellipse cx="1" cy="2" rx="7.7" ry="17" fill="#193c49" opacity=".5"/>
+    <path d="M0-16Q8-7 7 5L5 12Q0 16-5 12L-7 5Q-8-7 0-16Z" fill="#76482f" stroke="#3f3b2b" strokeWidth="1.1"/>
+    <path d="M0-12Q5-6 4.5 5L3.5 10Q0 13-3.5 10L-4.5 5Q-5-6 0-12Z" fill="#e6bf86" stroke="#a16b42" strokeWidth=".8"/>
+    <path d="M-4-4H4M-5 4H5" stroke="#885b3b" strokeWidth="1.4"/>
+    {large?<><rect x="-3.5" y="-4.5" width="7" height="8" rx="1" fill={color} stroke="#35534f" strokeWidth=".8"/><path d="M-3 1L3-3M-3-3L3 1" stroke="#fff3cc" strokeWidth=".6" opacity=".65"/></>:<path d="M0-8V8M0-7L4 1H0" fill="#fff3d4" stroke="#795f43" strokeWidth=".85"/>}
+    <path d="M0-14v-4" stroke="#dfc49b" strokeWidth=".9"/>
+  </g>;
+}
 const PortMarker = memo(function PortMarker({ port }) {
   const a = parseVertexKey(port.vertices[0]);
   const b = parseVertexKey(port.vertices[1]);
@@ -360,26 +397,32 @@ const PortMarker = memo(function PortMarker({ port }) {
   const pa = vertexPixel(a.q, a.r, a.dir, HEX.SIZE);
   const pb = vertexPixel(b.q, b.r, b.dir, HEX.SIZE);
   const mid = { x: (pa.x + pb.x) / 2, y: (pa.y + pb.y) / 2 };
-  // Perpendicular to the coastal edge, turned towards the water.
-  const dx=pb.x-pa.x, dy=pb.y-pa.y, edgeLen=Math.hypot(dx,dy)||1;
-  let nx=dy/edgeLen, ny=-dx/edgeLen;
+  const dx=pb.x-pa.x,dy=pb.y-pa.y,edgeLen=Math.hypot(dx,dy)||1;
+  const ux=dx/edgeLen,uy=dy/edgeLen;
+  let nx=uy,ny=-ux;
   if(nx*mid.x+ny*mid.y<0){nx=-nx;ny=-ny;}
-  const s=HEX.SIZE, offset=s*.54;
-  const px=mid.x+nx*offset, py=mid.y+ny*offset;
   const {ratio,Icon,color}=PORT_BADGE[port.type]??PORT_BADGE.GENERIC;
-  const w=s*1.13,h=s*.59;
+  const wide=ratio==='3:1', half=edgeLen/2, end=wide?21:14;
+  // Upright, readable trading sign; separate from the rotated port artwork.
+  const signOffset=wide?55:40;
+  const px=mid.x+nx*signOffset,py=mid.y+ny*signOffset;
+  const w=wide?62:66,h=28;
   return (
-    <g data-port={port.type} transform={`translate(${px} ${py})`} aria-hidden="true">
-      {/* A pier from both legal shore corners to the harbour badge. */}
-      {[pa,pb].map((p,i)=><g key={i}>
-        <line x1={p.x-px} y1={p.y-py} x2={0} y2={0} stroke="#254b57" strokeWidth="5" strokeLinecap="round"/>
-        <line x1={p.x-px} y1={p.y-py} x2={0} y2={0} stroke="#e4c38b" strokeWidth="3" strokeLinecap="round"/>
-        <circle cx={p.x-px} cy={p.y-py} r="2.6" fill="#fff2d7" stroke="#7b5d3b" strokeWidth="1.2"/>
-      </g>)}
-      <rect x={-w/2} y={-h/2+2} width={w} height={h} rx="8" fill="#183b43" opacity=".55"/>
-      <rect x={-w/2} y={-h/2} width={w} height={h} rx="8" fill="#fff4d8" stroke={color} strokeWidth="2.5"/>
-      <Icon size={s*.47} x={-w/2+3} y={-s*.235}/>
-      <text x={w*.22} y="0" dominantBaseline="central" textAnchor="middle" fontFamily="Manrope,system-ui,sans-serif" fontSize={s*.31} fontWeight="900" fill="#25434a">{ratio}</text>
+    <g data-port={port.type} data-port-size={wide?'large':'small'} aria-hidden="true" pointerEvents="none">
+      <g transform={`matrix(${ux} ${uy} ${nx} ${ny} ${mid.x} ${mid.y})`}>
+        <DockWalkway x1={-half} y1={0} x2={-end} y2={23} width={wide?13:10}/>
+        <DockWalkway x1={half} y1={0} x2={end} y2={23} width={wide?13:10}/>
+        {wide&&<DockWalkway x1={0} y1={23} x2={0} y2={43} width={14} role="quay"/>}
+        <DockPlatform wide={wide}/>
+        <HarborBoat x={wide?-35:-23} y={wide?28:25} large={wide} color={color} angle={wide?-8:14}/>
+        {wide&&<HarborBoat x={32} y={32} large color={color} angle={12}/>}
+      </g>
+      <g transform={`translate(${px} ${py})`}>
+        <rect x={-w/2} y={-h/2+2} width={w} height={h} rx="7" fill="#183b43" opacity=".5"/>
+        <rect x={-w/2} y={-h/2} width={w} height={h} rx="7" fill="#fff4d8" stroke={color} strokeWidth="2.5"/>
+        <Icon size={24} x={-w/2+3} y={-12}/>
+        <text x={w*.22} y="0" dominantBaseline="central" textAnchor="middle" fontFamily="Manrope,system-ui,sans-serif" fontSize="17.5" fontWeight="900" fill="#25434a">{ratio}</text>
+      </g>
     </g>
   );
 });

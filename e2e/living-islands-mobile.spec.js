@@ -14,6 +14,12 @@ test('map zoom, living tiles and language switching work on a phone', async ({pa
   await expect(page.locator('.islands-resource[data-resource]')).toHaveCount(5);
   await expect(page.locator('.islands-resource-label')).toHaveCount(0);
   await expect(svg.locator('[data-port]')).toHaveCount(9);
+  const smallPort=svg.locator('[data-port-size=small]').first();
+  const largePort=svg.locator('[data-port-size=large]').first();
+  await expect(smallPort.locator('[data-dock-walkway]')).toHaveCount(2);
+  await expect(largePort.locator('[data-dock-walkway]')).toHaveCount(3);
+  await expect(largePort.locator('[data-dock-walkway=shore]')).toHaveCount(2);
+  await expect(largePort.locator('[data-port-boat]')).toHaveCount(2);
   await expect(svg.locator('[data-hex]')).toHaveCount(19);
   const robber=svg.locator('[data-robber=outlaw]');
   await expect(robber).toHaveCount(1);
