@@ -29,6 +29,7 @@ import { previewAccess } from './preview-access.js';
 import { Server, routePartykitRequest } from 'partyserver';
 import * as GameLogic from '../shared/gameLogic.js';
 import { validate } from './validate.js';
+import { identifyTrade, tradeExpired, checkTrade, counterTrade, resolveCounter } from '../shared/tradeOptions.js';
 import { nextBotWork, planBotAction, fallbackBotAction } from './bots.js';
 
 export class ClubCatanServer extends Server {
@@ -76,7 +77,9 @@ export class ClubCatanServer extends Server {
     const player=work&&this.game.players.find(p=>p.id===work.playerId);
     const failureKey=work&&this.botWorkKey(work);
     const stalled=player?.botFailureKey===failureKey && player?.botFailures>=3;
-    await this.ctx.storage.setAlarm(work&&!stalled?Math.max(now+delay,work.waitUntil??0):now+ClubCatanServer.TTL_CHECK_MS);
+    const botAlarm=work&&!stalled?Math.max(now+delay,work.waitUntil??0):now+ClubCatanServer.TTL_CHECK_MS;
+    const expires=this.game?.tradeOffer?.expiresAt;
+    await this.ctx.storage.setAlarm(expires?Math.min(botAlarm,Math.max(now+1,expires)):botAlarm);
   }
 
   botWorkKey(work){
@@ -135,6 +138,15 @@ export class ClubCatanServer extends Server {
     await this.armRoomAlarm(5000);
   }
 
+  async expireTradeIfNeeded(){
+    if(!tradeExpired(this.game))return false;
+    this.game.tradeOffer=null;
+    this.broadcast({type:'tradeCancelled',expired:true});
+    await this.persist();
+    this.broadcastGameState();
+    return true;
+  }
+
   /** Idle-room cleanup. Fires ~24 h after the last mutation. */
   async onAlarm() {
     const last = (await this.ctx.storage.get('lastActivity')) ?? 0;
@@ -145,6 +157,7 @@ export class ClubCatanServer extends Server {
       this.game = null;
       return;
     }
+    if(await this.expireTradeIfNeeded())return;
     const audience=[...this.getConnections()].some(c=>['player','spectator'].includes(c.state?.role));
     const work=audience?nextBotWork(this.game):null;
     const player=work&&this.game?.players.find(p=>p.id===work.playerId);
@@ -744,12 +757,13 @@ const HANDLERS = {
     this.ack(conn, ackId, result.success, result.success ? result : result.error);
   },
 
-  async proposeTrade(conn, { offer, request }, ackId) {
+  async proposeTrade(conn, { offer, request, timeoutSeconds=0 }, ackId) {
     const playerId = this.requirePlayer(conn, ackId);
     const game = this.requireGame(conn, ackId);
     if (!playerId || !game) return;
     const result = GameLogic.proposeTrade(game, playerId, offer, request);
     if (result.success) {
+      identifyTrade(game,crypto.randomUUID(),timeoutSeconds);
       this.broadcast({ type: 'tradeProposed', from: playerId, offer, request });
       await this.persist();
       this.broadcastGameState();
@@ -757,10 +771,14 @@ const HANDLERS = {
     this.ack(conn, ackId, result.success, result.success ? result : result.error);
   },
 
-  async respondToTrade(conn, { accept }, ackId) {
+  async respondToTrade(conn, { accept, tradeId }, ackId) {
     const playerId = this.requirePlayer(conn, ackId);
     const game = this.requireGame(conn, ackId);
     if (!playerId || !game) return;
+    if(await this.expireTradeIfNeeded())return this.ack(conn,ackId,false,'Trade offer expired');
+    const active=checkTrade(game,tradeId);
+    if(!active.success)return this.ack(conn,ackId,false,active.error);
+    if(game.tradeOffer.responses?.[playerId])return this.ack(conn,ackId,false,'You already responded to this offer');
     const result = GameLogic.respondToTrade(game, playerId, accept);
     if (result.success) {
       this.broadcast({
@@ -780,6 +798,31 @@ const HANDLERS = {
       this.broadcastGameState();
     }
     this.ack(conn, ackId, result.success, result.success ? result : result.error);
+  },
+
+  async counterTrade(conn,{tradeId,offer,request},ackId){
+    const playerId=this.requirePlayer(conn,ackId),game=this.requireGame(conn,ackId);
+    if(!playerId||!game)return;
+    if(await this.expireTradeIfNeeded())return this.ack(conn,ackId,false,'Trade offer expired');
+    const result=counterTrade(game,playerId,tradeId,offer,request);
+    if(result.success){
+      await this.persist();
+      this.broadcastGameState();
+    }
+    this.ack(conn,ackId,result.success,result.success?result:result.error);
+  },
+
+  async resolveCounter(conn,{tradeId,counterPlayerId,accept},ackId){
+    const playerId=this.requirePlayer(conn,ackId),game=this.requireGame(conn,ackId);
+    if(!playerId||!game)return;
+    if(await this.expireTradeIfNeeded())return this.ack(conn,ackId,false,'Trade offer expired');
+    const result=resolveCounter(game,playerId,tradeId,counterPlayerId,accept);
+    if(result.success){
+      if(result.traded)this.broadcast({type:'tradeAccepted',by:counterPlayerId});
+      await this.persist();
+      this.broadcastGameState();
+    }
+    this.ack(conn,ackId,result.success,result.success?result:result.error);
   },
 
   async cancelTrade(conn, _payload, ackId) {
