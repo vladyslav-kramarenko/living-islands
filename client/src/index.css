@@ -214,3 +214,11 @@
   .islands-shell .game-bottom-nav button{min-height:42px;padding:2px;gap:0}
   .islands-shell .game-bottom-nav .nav-tab-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 }
+
+/* Ships are triggered by confirmed port trades, not a timer loop. */
+.li-trade-ship{animation:li-trade-departure 14s linear both;will-change:transform,opacity}
+.li-trade-wake{animation:li-trade-wake 14s linear both}
+@keyframes li-trade-departure{0%{opacity:0;transform:translateY(0px)}5%{opacity:1;transform:translateY(0px)}12%{opacity:1;transform:translateY(0px)}25%{opacity:1;transform:translateY(90px)}86%{opacity:1;transform:translateY(900px)}100%{opacity:0;transform:translateY(1160px)}}
+@keyframes li-trade-wake{0%,12%{opacity:0}20%,86%{opacity:1}100%{opacity:0}}
+.living-paused .li-trade-ship,.living-paused .li-trade-wake{animation-play-state:paused}
+@media(prefers-reduced-motion:reduce){.li-trade-ship,.li-trade-wake{animation:none;opacity:0}}

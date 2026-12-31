@@ -12,6 +12,7 @@ import {
 import { Icons, ResourceIcons } from '../ui/icons';
 import { TerrainSymbol } from './TerrainSymbol';
 import { TerrainTile, TerrainTileDefs } from './TerrainTile';
+import { useGameStore } from '../../stores/gameStore';
 import { colorSeat } from '../../lib/game-ui';
 
 /**
@@ -156,6 +157,7 @@ export function HexBoard({ game, playerId, highlights, pending, onVertexClick, o
   const bounds = useMemo(() => boardBounds(hexes, HEX.SIZE, HEX.SIZE * 1.8), [hexes]);
 
   const camera = useBoardCamera(bounds);
+  const portVoyages=useGameStore(s=>s.portVoyages);
   const [motion, setMotion] = useState(() => !window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
 
   // Vertices that have buildings and edges that have roads — iterate engine
@@ -240,7 +242,7 @@ export function HexBoard({ game, playerId, highlights, pending, onVertexClick, o
       {/* GROUP-C2: port markers (rendered above tiles, below buildings). */}
       {Array.isArray(game.ports) ? (
         <g pointerEvents="none">
-          {game.ports.map((p, idx) => <PortMarker key={`port_${idx}`} port={p} hexes={game.hexes} />)}
+          {game.ports.map((p, idx) => <PortMarker key={`port_${idx}`} port={p} voyages={portVoyages.filter(v=>v.portIndex===idx)} />)}
         </g>
       ) : null}
 
@@ -519,7 +521,31 @@ function PortHouse({wide,Icon,ratio,color}){
     </g>
   </g>;
 }
-const PortMarker = memo(function PortMarker({ port }) {
+// A merchant vessel with a raised mainsail, cargo deck and a foamy wake.
+// Its travel path is along the port's outward sea normal, never across land.
+function TradeShip({wide,color,id}){
+  return <g data-port-voyage={id} transform={`translate(${wide?46:39} ${wide?57:43})`} pointerEvents="none">
+    <g className="li-trade-ship">
+      <g transform={wide?'scale(1.1)':'scale(.94)'}>
+        <g className="li-trade-wake" fill="none" strokeLinecap="round">
+          <path d="M-4-12Q-7-21-13-32M4-12Q7-21 13-32" stroke="#cee9d9" strokeWidth="1.3" opacity=".8"/>
+          <path d="M-3-17Q-6-26-7-39M3-17Q6-26 7-39" stroke="#e6f7ee" strokeWidth=".8" opacity=".48"/>
+          <path d="M0-16Q2-23-1-35" stroke="#b4d9da" strokeWidth="1" opacity=".6"/>
+        </g>
+        <ellipse cx="1" cy="1" rx="10" ry="19" fill="#112e41" opacity=".5"/>
+        <path d="M0 20Q-10 11-9 2L-8-12Q0-17 8-12L9 2Q10 11 0 20Z" fill="#69472f" stroke="#41372a" strokeWidth="1.2"/>
+        <path d="M0 16Q-7 10-6.5 1L-6-10Q0-13 6-10L6.5 1Q7 10 0 16Z" fill="#d8b47b" stroke="#9a653c" strokeWidth=".8"/>
+        <path d="M-6-6H6M-7 5H7" stroke="#9c6c42" strokeWidth="1"/>
+        <rect x="-4.5" y="-10" width="9" height="6" rx="1" fill={color} stroke="#4a3e31" strokeWidth=".8"/>
+        <path d="M0-7V14M0-5l-13 12L0 11Z" fill="#f8e9b9" stroke="#735c39" strokeWidth=".9"/>
+        <path d="M0-5l10 11L0 11Z" fill="#fff4d5" stroke="#735c39" strokeWidth=".85"/>
+        <path d="M0-7v-7l7 2-7 2" stroke="#6b5037" strokeWidth=".85" fill={color}/>
+        <path d="M0 16v4" stroke="#d9b984" strokeWidth="1"/>
+      </g>
+    </g>
+  </g>;
+}
+const PortMarker = memo(function PortMarker({ port, voyages=[] }) {
   const a = parseVertexKey(port.vertices[0]);
   const b = parseVertexKey(port.vertices[1]);
   if (!a || !b) return null;
@@ -543,7 +569,7 @@ const PortMarker = memo(function PortMarker({ port }) {
         {wide?<DockWalkway x1={0} y1={23} x2={0} y2={60} width={14} role="quay"/>:
           <g transform="translate(0 17)"><DockPlatform wide={false}/></g>}
         <DockPlatform wide={wide}/>
-
+        {voyages.map(v=><TradeShip key={v.id} id={v.id} wide={wide} color={color}/>)}
       </g>
       <g transform={`translate(${px} ${py})`}>
         <PortHouse wide={wide} Icon={Icon} ratio={ratio} color={color}/>

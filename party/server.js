@@ -615,6 +615,14 @@ const HANDLERS = {
     const result = GameLogic.bankTrade(game, playerId, giveResource, giveAmount, getResource);
     if (result.success) {
       await this.persist();
+      // Only a successful maritime trade through an owned port dispatches
+      // a decorative ship. The animation discloses no resource-card counts.
+      if (giveAmount===2 || giveAmount===3) {
+        const seat=game.players.findIndex(p=>p.id===playerId);
+        const port=GameLogic.getPlayerPorts(game,seat).find(p=>giveAmount===2?p.resource===giveResource:p.resource===null);
+        const portIndex=game.ports?.indexOf(port) ?? -1;
+        if(portIndex>=0)this.broadcast({type:'portTrade',portIndex,playerId});
+      }
       this.broadcastGameState();
     }
     this.ack(conn, ackId, result.success, result.success ? result : result.error);

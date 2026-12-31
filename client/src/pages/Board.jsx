@@ -1683,6 +1683,7 @@ function GameLogPanel({onClose}){
       case 'cityBuilt':return phrase(n+' built a city',n+' — город',n+' — місто');
       case 'robberMoved':return phrase('Robber moved','Разбойник перемещён','Розбійник переміщений');
       case 'turnEnded':return phrase(n+' ended their turn',n+' — ход завершён',n+' — хід завершено');
+      case 'portTrade':return phrase(n+' traded at a port',n+' — обмен в порту',n+' — обмін у порту');
       case 'tradeAccepted':return phrase('Trade completed','Обмен завершён','Обмін завершено');
       default:return title;
     }
