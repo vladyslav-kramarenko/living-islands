@@ -1,0 +1,62 @@
+# Dependencies
+node_modules/
+.pnp/
+.pnp.js
+
+# Build outputs
+dist/
+build/
+
+# Environment files
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Test coverage
+coverage/
+
+# Misc
+*.pem
+.cache/
+.wrangler/
+.dev.vars
+.claude/
+
+# Local design references (screenshots, DESIGN.md from inspiration projects).
+# Kept out of version control since they're ~2MB of images and not runtime code.
+images-inspiration/
+
+
+# Agent scratch directories — should never reach the repo
+.jules/
+.Jules/
+
+# Raw playtest artifacts (transcripts, per-run findings). Curated reports live
+# in docs/playtest/.
+playtest/reports/
+playtest/ui/reports/
+
+# Playwright output
+test-results/
+playwright-report/
+
+# Mirrored playtest harness node_modules (installed per run)
+playtest/ui/node_modules/

@@ -1,0 +1,41 @@
+name: Private Cloudflare preview
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: living-islands-preview
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            client/package-lock.json
+      - run: npm ci
+      - run: npm ci --prefix client
+      - run: node --test tests/test-preview-access.mjs
+      - run: npm run build
+        env:
+          LIVING_ISLANDS_PREVIEW: '1'
+      - name: Deploy password-protected preview
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          PREVIEW_PASSWORD: ${{ secrets.PREVIEW_PASSWORD }}
+        run: |
+          if [ -z "$CLOUDFLARE_ACCOUNT_ID" ] || [ -z "$CLOUDFLARE_API_TOKEN" ] || [ "${#PREVIEW_PASSWORD}" -lt 16 ]; then
+            echo "::error::Set required secrets; preview password must be at least 16 characters."
+            exit 1
+          fi
+          umask 077
+          SECRETS_FILE=$(mktemp)
+          trap 'rm -f "$SECRETS_FILE"' EXIT
+          node -e 'process.stdout.write(JSON.stringify({PREVIEW_PASSWORD:process.env.PREVIEW_PASSWORD}))' > "$SECRETS_FILE"
+          npx wrangler deploy --config wrangler.jsonc --secrets-file "$SECRETS_FILE"
