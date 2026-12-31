@@ -14,14 +14,14 @@ import { BottomNav, Button, Card, Chip, FactionStripe, PlayerAvatar, ResourceHUD
 import { Icons, ResourceIcons } from '../components/ui/icons';
 import { TradePreferences, TradeCountdown, useTradePreferences } from '../components/TradePreferences';
 import { tradeShortfall, wantedTrade } from '../lib/trade-preferences.js';
-import { HexBoard } from '../components/board/HexBoard';
+import { HexBoard, OceanDeskBackground } from '../components/board/HexBoard';
 import { HistoryPanel } from '../components/HistoryPanel';
 import { CitadelHUD } from '../components/CitadelHUD';
 import { TerrainHexBadge } from '../components/board/TerrainSymbol';
 import { canPlaceSettlement, canPlaceRoad, BUILDING_COSTS } from '../../../shared/gameLogic.js';
 import { isArchipelago, isCitadel, isSea, routeKindForEdge } from '../../../shared/expansion-rules.js';
 import { isVertexOnEdge } from '../lib/hex-math';
-import { RESOURCE_LABELS, colorSeat, factionBgForSeat, factionForSeat, findWinner, rollSummary, shouldShowTradeDialog } from '../lib/game-ui';
+import { RESOURCE_LABELS, colorSeat, factionBgForSeat, factionForSeat, findWinner, shouldShowTradeDialog } from '../lib/game-ui';
 
 const RESOURCE_ORDER = ['brick', 'lumber', 'wool', 'grain', 'ore'];
 const RESOURCE_TINTS = {
@@ -94,6 +94,16 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
   const archipelago=isArchipelago(game);
   const turnPhase = game?.turnPhase ?? 'roll';
   const myIndex = spectator ? -1 : players.findIndex((p) => p.id === playerId);
+  const playersViewport=useRef(null);
+  useLayoutEffect(()=>{
+    const strip=playersViewport.current;
+    const active=strip?.querySelector('[data-active-turn="true"]');
+    if(!strip||!active)return;
+    const a=active.getBoundingClientRect(),v=strip.getBoundingClientRect();
+    if(a.left<v.left)strip.scrollLeft+=a.left-v.left;
+    else if(a.right>v.right)strip.scrollLeft+=a.right-v.right;
+  },[currentIndex,players.length]);
+
 
   // When a 7 is rolled, the server sets `discardingPlayers` for anyone with
   // >7 cards. If I'm in that list, open the discard dialog.
@@ -156,9 +166,10 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
   const ownCounters=game?.tradeOffer?.from===myIndex?Object.keys(game.tradeOffer.counters??{}).length:0;
 
   // One action at a time (U37): a second tap while a request is in flight is
-  // ignored, so a double tap on Roll can't land on End Turn, which appears in
-  // the same spot a moment later. The ref blocks taps before React re-renders.
+  // ignored, including a double tap on the map dice. The ref blocks taps
+  // before React re-renders.
   const inFlightRef = useRef(false);
+  const rollGuardUntil = useRef(0);
   const [inFlight, setInFlight] = useState(false);
   const runAction = useCallback(async (fn) => {
     if (inFlightRef.current) return;
@@ -173,8 +184,10 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
   const locked = inFlight || !online;
 
   const rollDice = () => runAction(async () => {
+    rollGuardUntil.current = Date.now()+500;
     try { await client?.call('rollDice'); }
     catch (err) { pushNotification(friendlyError(err, tr("Roll failed"))); }
+    finally { rollGuardUntil.current=Date.now()+500; }
   });
 
   const endTurn = () => runAction(async () => {
@@ -195,7 +208,7 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
 
   const onHexClick = useCallback(
     async (hexKey) => {
-      if (!isRobberTurn || !client || isSea(game?.hexes?.[hexKey])) return;
+      if (!isRobberTurn || !client || Date.now()<rollGuardUntil.current || inFlightRef.current || isSea(game?.hexes?.[hexKey])) return;
       if (hexKey === game?.robber) {
         pushNotification(tr("Must move the robber to a different hex."));
         return;
@@ -224,7 +237,7 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
   // Vertex/edge clicks only update pending state. Server calls happen on Confirm.
   const onVertexClick = useCallback(
     (vKey, vertex) => {
-      if (!client || !isMyTurn) return;
+      if (!client || !isMyTurn || Date.now()<rollGuardUntil.current || inFlightRef.current) return;
       if (phase === 'setup') {
         // Once the settlement is locked in on the server, vertex taps become
         // no-ops — the user is in road-only mode.
@@ -260,7 +273,7 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
 
   const onEdgeClick = useCallback(
     (eKey) => {
-      if (!client || !isMyTurn) return;
+      if (!client || !isMyTurn || Date.now()<rollGuardUntil.current || inFlightRef.current) return;
       if (phase === 'setup') {
         if (!setupAnchor || !isVertexOnEdge(setupAnchor,eKey) || !canPlaceRoad({...game,setupTurn:{settlement:setupAnchor}},playerId,eKey).valid) return;
         setPendingSetup((prev) =>
@@ -384,26 +397,29 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
   };
 
   const winner = phase === 'finished' ? findWinner(players, game?.winner) : null;
+  const needsRoll = isMyTurn && phase === 'playing' && turnPhase === 'roll';
+  const turnCaption = phase === 'finished' ? null : !isMyTurn
+    ? phrase(`${players[currentIndex]?.name ?? '…'} is planning`, `Ходит ${players[currentIndex]?.name ?? '…'}`, `Ходить ${players[currentIndex]?.name ?? '…'}`)
+    : needsRoll ? tr("Your move") : null;
 
   return (
     <main className="islands-shell" data-panel-layout={panelLayout} style={{ touchAction: 'pan-y' }}>
       <ConnectionPill online={online} />
-      {/* Sticky header — backdrop-blur moved to an inner span (iOS Safari
-          routing bug on blur-filter containers could swallow touches). */}
+      <OceanDeskBackground/>
       <header className="islands-header">
-
-        <div className="islands-header-controls flex items-center justify-between gap-3">
-          <button type="button" aria-label={tr("Leave")} onClick={onLeave} className="rounded-full p-2 text-primary hover:bg-surface-container">
+        <div className="islands-header-controls">
+          <button type="button" aria-label={tr("Leave")} title={tr("Leave")} onClick={onLeave} className="islands-icon-button">
             <Icons.ArrowLeft size={20} />
           </button>
-          <div className="islands-title"><strong>Living Islands</strong><span>{archipelago&&isCitadel(game)?phrase('Archipelago + Citadel','Архипелаг + Цитадель','Архіпелаг + Цитадель'):archipelago?phrase("Archipelago","Архипелаг","Архіпелаг"):isCitadel(game)?phrase('Citadel','Цитадель','Цитадель'):""} {tr("ROOM")} {roomCode}</span></div>
-          <div className="flex items-center gap-1"><LanguageSwitch /><FullscreenToggle notify={pushNotification}/><button type="button" className="islands-layout-toggle" onClick={togglePanelLayout} aria-label={panelLayout==='bottom'?phrase('Move panels to side','Панель сбоку','Панель збоку'):phrase('Move panels to bottom','Панель снизу','Панель знизу')} title={panelLayout==='bottom'?phrase('Move panels to side','Панель сбоку','Панель збоку'):phrase('Move panels to bottom','Панель снизу','Панель знизу')}><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/>{panelLayout==='bottom'?<path d="M15 4v16M17 8h2m-2 4h2m-2 4h2"/>:<path d="M3 14h18M7 17h3m4 0h3"/>}</svg></button><SettingsMenu onLeave={onLeave} roomCode={roomCode} /></div>
-        </div>
-
-        <div className="islands-players no-scrollbar">
-          {players.map((p, i) => (
-            <PlayerPip key={p.id} player={p} seat={colorSeat(p, i)} isTurn={i === currentIndex} isYou={p.id === playerId} />
-          ))}
+          <div className="islands-players no-scrollbar" ref={playersViewport}>
+            {players.map((p, i) => (
+              <PlayerPip key={p.id} player={p} seat={colorSeat(p, i)} isTurn={i === currentIndex} isYou={p.id === playerId} />
+            ))}
+          </div>
+          <div className="islands-header-actions">
+            <FullscreenToggle notify={pushNotification}/>
+            <SettingsMenu onLeave={onLeave} roomCode={roomCode} panelLayout={panelLayout} togglePanelLayout={togglePanelLayout}/>
+          </div>
         </div>
 
         {spectator ? (
@@ -422,6 +438,8 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
               onEdgeClick={canPlaceNow && placementMode !== 'settlement' ? onEdgeClick : undefined}
               onHexClick={isRobberTurn ? onHexClick : undefined}
               highlights={boardHighlights}
+              status={turnCaption}
+              rollControl={needsRoll ? <MapRollButton onRoll={rollDice} disabled={locked} busy={inFlight}/> : null}
             />
             {canPlaceNow ? <div className="islands-mode" role="group" aria-label={tr("Placement tool")}>
               <span>{tr("Build")}</span>
@@ -434,9 +452,8 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
         )}
       </section>
 
-      {/* Bottom padding clears the fixed HUD (40 px) and nav (88 px) plus a
-          gap, so the turn card's button is never underneath them (F24). The
-          fixed-height game shell in Phase 3 replaces this. */}
+      {/* Only current decisions belong in this dock. The roll prompt lives
+          on the map; past results live in the history panel. */}
       <section className="islands-turn-pane">
         <TurnClockBadge game={game} playerId={playerId} />
         <CitadelHUD game={game} playerId={playerId} client={client} locked={locked}/>
@@ -449,10 +466,7 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
           setupAdjacencyOk={setupAdjacencyOk}
           pendingBuild={pendingBuild}
           hasPending={hasPending}
-          currentName={players[currentIndex]?.name}
-          rollLine={rollSummary(game, myIndex)}
           hasRolled={!!game?.hasRolledThisTurn}
-          onRoll={rollDice}
           onEndTurn={endTurn}
           onConfirm={() => runAction(confirmPlacement)}
           locked={locked}
@@ -596,7 +610,7 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
           })}
         />
       ) : null}
-      <RollCinematic/>
+      <RollCinematic playerId={playerId} players={players}/>
     </main>
   );
 }
@@ -612,10 +626,7 @@ function TurnCard({
   setupAdjacencyOk,
   pendingBuild,
   hasPending,
-  currentName,
-  rollLine,
   hasRolled,
-  onRoll,
   onEndTurn,
   onConfirm,
   onReset,
@@ -626,6 +637,7 @@ function TurnCard({
   pendingRouteKind = 'road',
 }) {
   useLanguage();
+  if (phase !== 'finished' && (!isMyTurn || (phase === 'playing' && turnPhase === 'roll'))) return null;
   const phaseLabel =
     phase === 'setup' ? tr("Preparing for Settlement") :
     phase === 'finished' ? tr("Expedition Ended") :
@@ -637,7 +649,7 @@ function TurnCard({
 
   let status;
   let warning = null;
-  if (!isMyTurn) status = phrase(`${currentName ?? '…'} is planning`, `Ходит ${currentName ?? '…'}`, `Ходить ${currentName ?? '…'}`);
+  if (phase === 'finished') status = tr("Expedition Ended");
   else if (phase === 'setup') {
     if (committed) {
       if (!pendingSetup?.edge) status = tr("Settlement placed. Tap an adjacent edge, then Confirm.");
@@ -673,19 +685,12 @@ function TurnCard({
     : false;
 
   return (
-    <Card tone="low" padded={false} className="islands-turn-card" data-compact-state={!isMyTurn&&phase!=="finished"?"waiting":phase==="playing"&&(turnPhase==="roll"||turnPhase==="main")&&!hasPending?"action":"detail"}>
+    <Card tone="low" padded={false} className="islands-turn-card" data-compact-state={phase==="playing"&&turnPhase==="main"&&!hasPending?"action":"detail"}>
       <p className="islands-phase">{phaseLabel}</p>
       <p className="islands-turn-status">{status}</p>
       {warning ? (
         <p className="text-xs font-semibold text-secondary">{warning}</p>
       ) : null}
-      {/* This turn's dice, from the game state (survives reloads, never
-          shows last turn's roll). Polite live region: screen readers hear
-          each roll without interrupting. */}
-      <div className="islands-roll-line text-sm font-semibold text-on-surface-variant" aria-live="polite" data-testid="roll-line">
-        {rollLine?.total != null ? <DiceResult roll={rollLine}/> : tr(rollLine?.text ?? '')}
-      </div>
-
       {/* Confirm + Reset appear whenever there's a pending placement (#7). */}
       {isMyTurn && hasPending ? (
         <>
@@ -710,10 +715,6 @@ function TurnCard({
         </>
       ) : null}
 
-      {isMyTurn && phase === 'playing' && turnPhase === 'roll' && !hasPending ? (
-        <Button className="w-full" icon={busy ? <Spinner /> : <span className="dice-button-pair" aria-hidden="true"><DiceFace value={3}/><DiceFace value={5} tone="gold"/></span>} onClick={onRoll} disabled={locked}>{tr("Roll the Dice")} </Button>
-      ) : null}
-
       {isMyTurn && phase === 'playing' && turnPhase === 'main' && !hasPending ? (
         <ArmedEndTurn onEndTurn={onEndTurn} disabled={!hasRolled || locked} busy={busy} />
       ) : null}
@@ -732,12 +733,28 @@ function DiceFace({value,tone='ivory'}){
     {(DICE_PIPS[value] ?? []).map(i=><circle key={i} cx={10+8*(i%3)} cy={9+8*Math.floor(i/3)} r="2.6" fill="#253f37"/>)}
   </svg>;
 }
-// Keep the transient cinematic out of the interactive board scroll tree.
-// Subscribing here also prevents the turn controls from re-rendering when
-// a previous player's overlay expires during a new player's first tap.
-function RollCinematic(){
+function MapRollButton({onRoll, disabled, busy}){
+  useLanguage();
+  return <button type="button" className="map-roll-button" data-testid="map-roll-button"
+    disabled={disabled} aria-label={tr("Roll the Dice")} aria-busy={busy} onClick={onRoll}>
+    <span className="map-roll-dice" aria-hidden="true">
+      <DiceFace value={3}/><DiceFace value={5} tone="gold"/>
+    </span>
+    <span className="map-roll-label">{busy?<Spinner/>:null}{tr("Roll the Dice")}</span>
+  </button>;
+}
+
+// The result is a brief, non-interactive event, never a persistent HUD row.
+function RollCinematic({playerId,players}){
+  useLanguage();
   const effect=useGameStore(s=>s.rollEffect);
-  return effect?createPortal(<DiceRollOverlay key={effect.id} effect={effect}/>,document.body):null;
+  const who=players.find(p=>p.id===effect?.playerId)?.name ?? phrase('Player','Игрок','Гравець');
+  const actor=effect?.playerId===playerId ? phrase('You rolled','Вы бросили','Ви кинули') : phrase(`${who} rolled`,`${who} бросил(а)`,`${who} кинув(ла)`);
+  const announcement=effect ? `${actor} ${effect.roll.die1} + ${effect.roll.die2} = ${effect.roll.total}` : '';
+  return <>
+    <span className="sr-only" aria-live="polite" aria-atomic="true" data-testid="roll-announcement">{announcement}</span>
+    {effect?createPortal(<DiceRollOverlay key={effect.id} effect={effect}/>,document.body):null}
+  </>;
 }
 function DiceRollOverlay({effect}){
   const {roll}=effect;
@@ -749,19 +766,6 @@ function DiceRollOverlay({effect}){
     </div>
   </div>;
 }
-function DiceResult({roll}){
-  const who=roll.mine?phrase('You rolled','Вы бросили','Ви кинули'):phrase(`${roll.who} rolled`,`${roll.who} бросил(а)`,`${roll.who} кинув(ла)`);
-  const both=!!DICE_PIPS[roll.die1]&&!!DICE_PIPS[roll.die2];
-  return <div className="dice-result">
-    <span className="sr-only" data-testid="roll-announcement">{who} {both?`${roll.die1} + ${roll.die2} = ${roll.total}`:roll.total}</span>
-    <span className="dice-result-who" aria-hidden="true">{who}</span>
-    <span className="dice-result-values" aria-hidden="true">
-      {both?<><DiceFace value={roll.die1}/><span className="dice-plus">+</span><DiceFace value={roll.die2} tone="gold"/><span className="dice-plus">=</span></>:null}
-      <strong className={`dice-total ${roll.total===7?'dice-seven':''}`}>{roll.total}</strong>
-    </span>
-  </div>;
-}
-
 function Spinner() {
   useLanguage();
   return (
@@ -774,7 +778,7 @@ function Spinner() {
 
 /**
  * End Turn ignores taps for its first 500 ms on screen (U37). It appears in
- * the spot Roll and Confirm just occupied, so a double tap would otherwise
+ * the spot Confirm just occupied, so a double tap would otherwise
  * end the turn before the player could build. A thin bar fills while it arms
  * so the button reads as "arming", not broken.
  */
@@ -798,7 +802,7 @@ function ArmedEndTurn({ onEndTurn, disabled, busy }) {
         disabled={disabled}
         aria-disabled={!armed || disabled}
       >{tr("End Turn")} </Button>
-      <span aria-hidden="true" className="mx-auto h-0.5 w-full overflow-hidden rounded-full bg-surface-high">
+      <span aria-hidden="true" className="mx-auto h-0.5 w-full overflow-hidden rounded-full bg-surface-high" style={{visibility:armed?'hidden':'visible'}}>
         <span
           className="block h-full bg-secondary/40 transition-[width] ease-linear motion-reduce:transition-none"
           style={{ width: filling ? '100%' : '0%', transitionDuration: `${END_TURN_ARM_MS}ms` }}
@@ -971,7 +975,7 @@ function FullscreenToggle({notify}) {
 
 // ---------- Settings dropdown ------------------------------------------
 
-function SettingsMenu({ onLeave, roomCode }) {
+function SettingsMenu({ onLeave, roomCode, panelLayout, togglePanelLayout }) {
   useLanguage();
   const [open,setOpen]=useState(false);
   const trigger=useRef(null);
@@ -987,6 +991,14 @@ function SettingsMenu({ onLeave, roomCode }) {
     <button ref={trigger} type="button" aria-label={tr('Settings')} aria-expanded={open} onClick={()=>setOpen(v=>!v)} className="settings-trigger"><Icons.Settings size={20}/></button>
     {open&&<section data-settings-dropdown className="settings-desk" aria-label={tr('Settings')}>
       <header className="settings-header"><div className="settings-title"><h2>{tr('Settings')}</h2><small>{tr('ROOM')} {roomCode}</small></div><button type="button" className="settings-close" aria-label={tr('Close')} onClick={()=>{setOpen(false);trigger.current?.focus();}}><Icons.X size={19}/></button></header>
+      <div className="settings-quick">
+        <LanguageSwitch/>
+        <button type="button" className="settings-panel-toggle" onClick={()=>{togglePanelLayout();setOpen(false);}}
+          aria-label={panelLayout==='bottom'?phrase('Move panels to side','Панель сбоку','Панель збоку'):phrase('Move panels to bottom','Панель снизу','Панель знизу')}>
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/>{panelLayout==='bottom'?<path d="M15 4v16M17 8h2m-2 4h2"/>:<path d="M3 14h18M7 17h3m4 0h3"/>}</svg>
+          {panelLayout==='bottom'?phrase('Panels on side','Панель сбоку','Панель збоку'):phrase('Panels at bottom','Панель снизу','Панель знизу')}
+        </button>
+      </div>
       <ArtPreference/>
       <div className="settings-controls">
         <MotionPreference/>

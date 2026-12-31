@@ -36,7 +36,8 @@ for(const mode of ['archipelago','combined'])test('select '+mode+', confirm a ma
   await expect(page.locator('[data-ship="built"]').first()).toBeVisible();
   await page.reload();
   await expect(page.locator('[data-ship="built"]').first()).toBeVisible();
-  await expect(page.getByText('THE ARCHIPELAGO',{exact:true})).toBeVisible();
+  await expect(page.locator('.island-map[data-map-mode="'+mode+'"]')).toBeVisible();
+  await expect(page.locator('[data-turn-caption]')).toBeVisible();
   if(mode==='combined')await expect(page.getByRole('button',{name:'Citadel projects'})).toBeVisible();
   await page.getByRole('button',{name:'Building costs',exact:true}).tap();
   const ref=page.getByRole('dialog',{name:'Building costs'});
