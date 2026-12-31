@@ -61,7 +61,7 @@ logSection('COVERAGE — every server handler has a validator');
     'createGame', 'joinGame', 'joinAsSpectator', 'reconnect',
     'startGame', 'shuffleBoard', 'rollDice', 'discardCards', 'moveRobber',
     'placeSettlement', 'placeRoad', 'upgradeToCity', 'buyDevCard', 'playDevCard',
-    'bankTrade', 'proposeTrade', 'respondToTrade', 'cancelTrade',
+    'bankTrade', 'proposeTrade', 'respondToTrade', 'cancelTrade', 'counterTrade', 'resolveCounter',
     'endTurn', 'endSpecialBuild', 'getPlayersOnHex', 'chatMessage', 'ping', 'leaveGame', 'updateSettings',
   ];
   for (const h of handlers) assert(typeof VALIDATORS[h] === 'function', `validator exists for ${h}`);

@@ -1,0 +1,21 @@
+/* Local presentation preferences. Game pace and server authority are unchanged. */
+:root[data-islands-motion="fast"] .li-dice-overlay,
+:root[data-islands-motion="fast"] .li-dice-grand-total{animation-duration:.85s!important}
+:root[data-islands-motion="fast"] .li-dice-tumble{animation-duration:.46s!important}
+:root[data-islands-motion="fast"] .li-harvest-glow{animation-duration:1s!important;animation-delay:.75s!important}
+:root[data-islands-motion="fast"] .li-resource-flight{animation-duration:.8s!important;animation-delay:.8s!important}
+:root[data-islands-motion="fast"] .li-build-rise,
+:root[data-islands-motion="fast"] .li-road-stones,
+:root[data-islands-motion="fast"] .li-road-work,
+:root[data-islands-motion="fast"] .li-construction-dust circle{animation-duration:.55s!important;animation-delay:0s!important}
+:root[data-islands-motion="fast"] .li-trade-ship,
+:root[data-islands-motion="fast"] .li-trade-wake{animation-duration:6s!important}
+:root[data-islands-motion="off"] .island-map-svg,
+:root[data-islands-motion="off"] .island-map-svg *{animation:none!important;transition:none!important}
+:root[data-islands-motion="off"] .li-dice-overlay,
+:root[data-islands-motion="off"] .li-harvest-glow,
+:root[data-islands-motion="off"] .li-resource-flight,
+:root[data-islands-motion="off"] .li-construction-dust,
+:root[data-islands-motion="off"] .li-road-work,
+:root[data-islands-motion="off"] .li-trade-ship,
+:root[data-islands-motion="off"] .li-trade-wake{display:none!important}
