@@ -46,6 +46,8 @@ export const BottomNav = forwardRef(function BottomNav(
             key={tab.id}
             type="button"
             aria-current={isActive ? 'page' : undefined}
+            aria-label={tab.label}
+            title={tab.label}
             className={btnClasses}
             onClick={() => {
               tab.onClick?.();
@@ -53,7 +55,7 @@ export const BottomNav = forwardRef(function BottomNav(
             }}
           >
             {tab.icon ? <span aria-hidden="true" className="flex">{tab.icon}</span> : null}
-            <span>{tab.label}</span>
+            <span className="nav-tab-label">{tab.label}</span>
           </button>
         );
       })}

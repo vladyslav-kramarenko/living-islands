@@ -366,12 +366,12 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
           routing bug on blur-filter containers could swallow touches). */}
       <header className="islands-header">
 
-        <div className="flex items-center justify-between gap-3">
+        <div className="islands-header-controls flex items-center justify-between gap-3">
           <button type="button" aria-label={tr("Leave")} onClick={onLeave} className="rounded-full p-2 text-primary hover:bg-surface-container">
             <Icons.ArrowLeft size={20} />
           </button>
           <div className="islands-title"><strong>Living Islands</strong><span>{tr("ROOM")} {roomCode}</span></div>
-          <div className="flex items-center gap-1"><LanguageSwitch /><SettingsMenu onLeave={onLeave} /></div>
+          <div className="flex items-center gap-1"><LanguageSwitch /><SettingsMenu onLeave={onLeave} roomCode={roomCode} /></div>
         </div>
 
         <div className="islands-players no-scrollbar">
@@ -399,7 +399,7 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
             />
             {canPlaceNow ? <div className="islands-mode" role="group" aria-label={tr("Placement tool")}>
               <span>{tr("Build")}</span>
-              {[['auto',tr("Auto")],['settlement',phase==='setup'?tr("Settlement"):tr("House / City")],['road',tr("Road")]].map(([id,label]) => <button type="button" key={id} aria-pressed={placementMode===id} disabled={id==='settlement' && !!committedSettlement} onClick={()=>setPlacementMode(id)}>{label}</button>)}
+              {[['auto',tr("Auto"),Icons.Hammer],['settlement',phase==='setup'?tr("Settlement"):tr("House / City"),Icons.Home],['road',tr("Road"),Icons.Road]].map(([id,label,Icon]) => <button type="button" key={id} aria-label={label} title={label} aria-pressed={placementMode===id} disabled={id==='settlement' && !!committedSettlement} onClick={()=>setPlacementMode(id)}><Icon size={19}/><span className="placement-tool-label">{label}</span></button>)}
               <small>{placementMode==='road'?tr("Tap a side"):placementMode==='settlement'?tr("Tap a corner"):tr("Corners & sides")}</small>
             </div> : null}
           </div>
@@ -496,15 +496,18 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
         />
       ) : null}
 
+      {activeTab === 'log' ? <GameLogPanel onClose={() => setActiveTab('board')}/> : null}
+
       <BottomNav
         className="game-bottom-nav"
         active={activeTab}
         onSelect={setActiveTab}
         tabs={[
-          { id: 'board', label: tr("Board"), icon: <Icons.Grid size={18} /> },
-          { id: 'trade', label: tr("Trade"), icon: <Icons.Swap size={18} /> },
-          { id: 'cards', label: tr("Cards"), icon: <Icons.Cards size={18} /> },
-          { id: 'status', label: tr("Status"), icon: <Icons.People size={18} /> },
+          { id: 'board', label: tr("Board"), icon: <Icons.Grid size={22} /> },
+          { id: 'trade', label: tr("Trade"), icon: <Icons.Swap size={22} /> },
+          { id: 'cards', label: tr("Cards"), icon: <Icons.Cards size={22} /> },
+          { id: 'status', label: tr("Status"), icon: <Icons.People size={22} /> },
+          { id: 'log', label: phrase("Game log","Журнал игры","Журнал гри"), icon: <Icons.Book size={22} /> },
         ]}
       />
 
@@ -625,7 +628,7 @@ function TurnCard({
     : false;
 
   return (
-    <Card tone="low" padded={false} className="islands-turn-card">
+    <Card tone="low" padded={false} className="islands-turn-card" data-compact-state={!isMyTurn&&phase!=="finished"?"waiting":phase==="playing"&&(turnPhase==="roll"||turnPhase==="main")&&!hasPending?"action":"detail"}>
       <p className="islands-phase">{phaseLabel}</p>
       <p className="islands-turn-status">{status}</p>
       {warning ? (
@@ -837,7 +840,7 @@ function PlayerPip({ player, seat, isTurn, isYou }) {
         </span>
         <span className="flex items-baseline gap-1">
           <span className="text-sm font-extrabold text-on-surface">{vp}</span>
-          <span className="text-[9px] font-bold uppercase tracking-wider text-on-surface/50">{tr("VP")}</span>
+          <span className="islands-player-vp-label text-[9px] font-bold uppercase tracking-wider text-on-surface/50">{tr("VP")}</span>
         </span>
       </span>
 
@@ -880,7 +883,7 @@ function EmptyBoard() {
 
 // ---------- Settings dropdown ------------------------------------------
 
-function SettingsMenu({ onLeave }) {
+function SettingsMenu({ onLeave, roomCode }) {
   useLanguage();
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -904,6 +907,7 @@ function SettingsMenu({ onLeave }) {
       </button>
       {open ? (
         <div data-settings-dropdown className="absolute right-0 top-full mt-2 w-48 rounded-xl bg-surface-container shadow-ambient ring-1 ring-outline-variant/30 overflow-hidden">
+          <p className="px-4 pt-3 pb-1 text-xs font-bold text-on-surface-variant">{tr("ROOM")} {roomCode}</p>
           <button
             type="button"
             className="w-full text-left px-4 py-3 text-sm font-semibold text-on-surface hover:bg-surface-high"
@@ -1662,6 +1666,35 @@ function ResourcePickerModal({ title, body, onPick, onCancel }) {
 // have left + the longest-road / largest-army badges. Sits on top of the
 // live gameState, so scores update as settlements, cities, roads, knights,
 // and dev-card VPs land — no polling, no refresh.
+
+// Recent public table events observed during this connection. No hidden
+// resource or private card data is recorded.
+function GameLogPanel({onClose}){
+  useLanguage();
+  const events=useGameStore(s=>s.gameLog);
+  const title=phrase("Game log","Журнал игры","Журнал гри");
+  const label=e=>{
+    const n=e.player||phrase("Player","Игрок","Гравець");
+    switch(e.type){
+      case 'gameStarted':return phrase('Expedition started','Игра началась','Гра почалася');
+      case 'diceRolled':return phrase(n+' rolled '+e.total,n+' — бросок '+e.total,n+' — кидок '+e.total);
+      case 'settlementPlaced':return phrase(n+' built a settlement',n+' — поселение',n+' — поселення');
+      case 'roadPlaced':return phrase(n+' built a road',n+' — дорога',n+' — дорога');
+      case 'cityBuilt':return phrase(n+' built a city',n+' — город',n+' — місто');
+      case 'robberMoved':return phrase('Robber moved','Разбойник перемещён','Розбійник переміщений');
+      case 'turnEnded':return phrase(n+' ended their turn',n+' — ход завершён',n+' — хід завершено');
+      case 'tradeAccepted':return phrase('Trade completed','Обмен завершён','Обмін завершено');
+      default:return title;
+    }
+  };
+  return createPortal(<div className="fixed inset-0 z-40 flex items-end justify-center bg-on-surface/40 backdrop-blur-sm pb-[max(12px,env(safe-area-inset-bottom))]" onClick={onClose}>
+    <section role="dialog" aria-modal="true" aria-label={title} className="w-full max-w-md mx-2 rounded-xl bg-surface p-4 max-h-[80dvh] overflow-y-auto" onClick={e=>e.stopPropagation()}>
+      <div className="flex items-center justify-between gap-2"><h2 className="text-lg font-bold">{title}</h2><button type="button" aria-label={tr("Close")} onClick={onClose} className="p-2"><Icons.X/></button></div>
+      <p className="text-xs text-on-surface-variant pb-3">{phrase("Recent actions from this connection","Последние действия с момента подключения","Останні дії з моменту підключення")}</p>
+      {events.length?<ol className="flex flex-col gap-1">{[...events].reverse().map((e,i)=><li key={i} className="flex items-center gap-2 rounded-lg bg-surface-low px-3 py-2 text-sm"><span className="text-xs text-on-surface-variant tabular-nums">{new Date(e.at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}</span><span>{label(e)}</span></li>)}</ol>:<p className="text-sm">{phrase("No recent actions yet","Пока нет новых действий","Поки немає нових дій")}</p>}
+    </section>
+  </div>,document.body);
+}
 
 function StatusPanel({ game, me, playerId, currentIndex, onClose }) {
   useLanguage();

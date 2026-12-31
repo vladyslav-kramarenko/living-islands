@@ -17,6 +17,7 @@ const initial = {
   chatMessages: [],
   pendingSteal: null,
   notifications: [],
+  gameLog: [],
 };
 
 const asDraft = (recipe) => (state) => mutate(state, recipe);
@@ -47,6 +48,11 @@ export const useGameStore = create((set, get) => ({
    * new server events show up as "unknown message type" warnings, not silent drops.
    */
   applyServerMessage: (msg) => {
+    if (['gameStarted','diceRolled','settlementPlaced','roadPlaced','cityBuilt','robberMoved','turnEnded','tradeAccepted'].includes(msg.type)) {
+      const player=get().game?.players?.find(p=>p.id===msg.playerId)?.name;
+      const event={type:msg.type,player,total:msg.type==='diceRolled'?msg.roll?.total:undefined,at:Date.now()};
+      set(asDraft(d=>{d.gameLog.push(event);if(d.gameLog.length>150)d.gameLog.shift();}));
+    }
     // Toasts are side effects (they schedule their own removal), so they go
     // through pushNotification after the state update rather than inside it.
     if (msg.type === 'achievementChanged') {

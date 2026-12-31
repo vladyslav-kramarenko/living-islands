@@ -39,6 +39,7 @@ export const Icons = {
   Cards: ({ size = 20, ...p }) => base(<><rect x="3" y="6" width="12" height="16" rx="2" transform="rotate(-8 9 14)" /><rect x="9" y="4" width="12" height="16" rx="2" /></>, size, p),
   People: ({ size = 20, ...p }) => base(<><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></>, size, p),
   Grid: ({ size = 20, ...p }) => base(<><rect x="3" y="3" width="7" height="7" /><rect x="14" y="3" width="7" height="7" /><rect x="14" y="14" width="7" height="7" /><rect x="3" y="14" width="7" height="7" /></>, size, p),
+  Road: ({size=20,...p}) => base(<><path d="M4 21L10 3h4l6 18z"/><path d="M12 6v3m0 3v3m0 3v2"/></>,size,p),
   Home: ({ size = 20, ...p }) => base(<><path d="M3 11l9-7 9 7v10a2 2 0 0 1-2 2h-4v-7H9v7H5a2 2 0 0 1-2-2z" /></>, size, p),
   Book: ({ size = 20, ...p }) => base(<><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20v3H6.5A2.5 2.5 0 0 1 4 17.5z" /><path d="M6.5 2H20v15H6.5A2.5 2.5 0 0 1 4 14.5v-10A2.5 2.5 0 0 1 6.5 2z" /></>, size, p),
   X: ({ size = 20, ...p }) => base(<><path d="M18 6L6 18" /><path d="M6 6l12 12" /></>, size, p),

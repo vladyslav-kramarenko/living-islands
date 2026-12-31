@@ -161,3 +161,45 @@
 @keyframes li-water-foam{0%,100%{opacity:.72}50%{opacity:1}}
 .living-paused .li-ocean-current,.living-paused .li-ocean-glints,.living-paused .li-ocean-foam{animation-play-state:paused}
 @media(prefers-reduced-motion:reduce){.li-ocean-current,.li-ocean-glints,.li-ocean-foam{animation:none!important}}
+
+/* Map-first phone layout: the active player's tint and dice replace repeated
+   prose; the score and game history stay accessible through icon tabs. */
+.islands-mode button{display:inline-flex;align-items:center;justify-content:center;gap:5px}
+@media(max-width:899px){
+  .islands-shell{gap:3px;padding: max(3px,env(safe-area-inset-top)) max(5px,env(safe-area-inset-right)) max(3px,env(safe-area-inset-bottom)) max(5px,env(safe-area-inset-left))}
+  .islands-header{padding:0 3px}
+  .islands-header-controls{gap:5px}
+  .islands-header-controls>button,.islands-settings-menu>button{padding:6px}
+  .islands-title strong{font-size:clamp(18px,4.7vw,22px)}
+  .islands-title>span{display:none}
+  .islands-players{margin-top:1px;padding:2px 1px;gap:4px}
+  .islands-player-card{padding:3px 5px;gap:4px;min-width:0;border-radius:9px}
+  .islands-player-card>span.flex{flex-direction:row;align-items:center;gap:4px}
+  .islands-player-card>span.flex>span:first-child{font-size:10px;max-width:44px;letter-spacing:.01em}
+  .islands-player-vp-label{display:none}
+  .islands-player-turn{height:15px;width:15px}
+  .map-toolbar{min-height:36px;padding:2px 5px;justify-content:flex-end}
+  .map-caption{margin-right:auto}
+  .map-caption small{display:none}
+  .map-tools button{min-height:34px;min-width:34px}
+  .islands-mode{padding:1px 3px}
+  .islands-mode>span,.islands-mode small,.placement-tool-label{display:none}
+  .islands-mode button{flex:1;min-height:36px;padding:0 8px}
+  .islands-turn-card{padding:4px 7px;gap:3px;box-shadow:none}
+  .islands-turn-card .islands-phase{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .islands-turn-card[data-compact-state="waiting"] .islands-turn-status,.islands-turn-card[data-compact-state="action"] .islands-turn-status,.islands-turn-card[data-compact-state="action"] .islands-roll-line:not(:has(.dice-result)),.islands-turn-card[data-compact-state="waiting"] .islands-roll-line:not(:has(.dice-result)),.islands-turn-card .dice-result-who{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .islands-turn-card[data-compact-state="waiting"]:not(:has(.dice-result)){min-height:0;padding:0;border:0;background:transparent}
+  .islands-turn-card[data-compact-state="action"]{flex-direction:row;align-items:center}
+  .islands-turn-card[data-compact-state="action"]>.islands-roll-line:has(.dice-result){flex:0 0 auto}
+  .islands-turn-card[data-compact-state="action"]>button,.islands-turn-card[data-compact-state="action"]>div.flex{flex:1;min-width:0}
+  .islands-turn-card .dice-result-values{gap:2px}
+  .islands-turn-card .dice-result .dice-face{width:30px;height:30px}
+  .islands-turn-card .dice-total{min-width:28px;height:28px;font-size:18px}
+  .islands-turn-card .dice-plus{font-size:12px}
+  .islands-turn-card button{min-height:39px;padding-top:4px;padding-bottom:4px}
+  .islands-shell .game-resource-hud{padding:2px;gap:3px}
+  .islands-resource{padding:2px;gap:3px}
+  .islands-shell .game-bottom-nav{padding:1px 3px;gap:3px;border-radius:10px}
+  .islands-shell .game-bottom-nav button{min-height:42px;padding:2px;gap:0}
+  .islands-shell .game-bottom-nav .nav-tab-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+}

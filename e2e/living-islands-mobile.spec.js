@@ -82,6 +82,10 @@ test('map zoom, living tiles and language switching work on a phone', async ({pa
   await expect(page.getByRole('button',{name:'Обмін',exact:true})).toBeVisible();
   await page.getByRole('combobox',{name:'Мова'}).selectOption('en');
   await expect(page.getByRole('button',{name:'Trade',exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Game log',exact:true}).tap();
+  await expect(page.getByRole('dialog',{name:'Game log'})).toBeVisible();
+  await page.getByRole('dialog',{name:'Game log'}).getByRole('button',{name:'Close'}).tap();
+  await expect(page.getByRole('dialog',{name:'Game log'})).toHaveCount(0);
   const turn=await page.locator('.islands-turn-pane').boundingBox();
   const resources=await page.locator('.game-resource-hud').boundingBox();
   expect(turn.y+turn.height).toBeLessThanOrEqual(resources.y);
