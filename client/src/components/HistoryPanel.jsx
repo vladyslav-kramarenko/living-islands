@@ -5,10 +5,11 @@ import {Button} from './ui';
 import {Icons,ResourceIcons} from './ui/icons';
 import {boardBounds,hexPolygonPoints,hexToPixel,vertexPixel,edgeEndpoints,parseVertexKey,parseEdgeKey} from '../lib/hex-math';
 import {colorSeat} from '../lib/game-ui';
+import {isArchipelago, isSea, routeKindForEdge} from '../../../shared/expansion-rules.js';
 
 const P='font-bold text-sm';
 const COLORS=['#9c4323','#3b5f7a','#a48a2e','#154212','#6b3b7a','#2f7a73'];
-const TERRAINS={forest:'#548352',fields:'#b99b44',hills:'#bc7951',pasture:'#99b55f',mountains:'#788c91',desert:'#dcbd80'};
+const TERRAINS={sea:'#276d84',forest:'#548352',fields:'#b99b44',hills:'#bc7951',pasture:'#99b55f',mountains:'#788c91',desert:'#dcbd80'};
 const RESOURCES=['brick','lumber','wool','grain','ore'];
 const color=(players,i)=>COLORS[colorSeat(players[i],i)]??'#555';
 const nameOf=(players,id)=>players.find(p=>p.id===id)?.name??phrase('Player','Игрок','Гравець');
@@ -47,11 +48,11 @@ function ReplayMap({frame,game}){
   return <div className="rounded-xl overflow-hidden bg-[#173d54]">
     <svg data-replay-board role="img" aria-label={phrase('Board at selected move','Карта выбранного хода','Карта вибраного ходу')} viewBox={[bounds.x,bounds.y,bounds.width,bounds.height].join(' ')} className="w-full max-h-[32dvh] block">
       {tiles.map(([key,h])=>{const c=hexToPixel(h.q,h.r,size);return <g key={key}>
-        <polygon points={hexPolygonPoints(h.q,h.r,size)} fill={TERRAINS[h.terrain]??'#829f83'} stroke="#e9dfbf" strokeWidth="1.5"/>
+        <polygon points={hexPolygonPoints(h.q,h.r,size)} fill={TERRAINS[h.terrain]??'#829f83'} stroke={isSea(h)?'#276d84':'#e9dfbf'} strokeWidth="1.5"/>
         {h.number>0?<g><circle cx={c.x} cy={c.y} r="13" fill="#f5ecd1"/><text x={c.x} y={c.y+5} textAnchor="middle" fontSize="14" fontWeight="bold" fill={h.number===6||h.number===8?'#a22d21':'#222'}>{h.number}</text></g>:null}
         {frame.robber===key?<g transform={`translate(${c.x+16},${c.y+13})`}><circle cy="-6" r="6" fill="#282528" stroke="#fff"/><path d="M-8,8 Q-10,-1 0,-3 Q10,-1 8,8Z" fill="#282528" stroke="#fff"/></g>:null}
       </g>})}
-      {frame.roads.map(([key,owner])=>{const e=parseEdgeKey(key);if(!e)return null;const {a,b}=edgeEndpoints(e.q,e.r,e.dir,size);return <g key={key}><line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#222" strokeWidth="7" strokeLinecap="round"/><line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={color(players,owner)} strokeWidth="4.5" strokeLinecap="round"/></g>})}
+      {frame.roads.map(([key,owner])=>{const e=parseEdgeKey(key);if(!e)return null;const {a,b}=edgeEndpoints(e.q,e.r,e.dir,size);return <g key={key}><line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#222" strokeWidth="7" strokeLinecap="round"/><line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={color(players,owner)} strokeDasharray={routeKindForEdge(game,key)==='ship'?'4 3':undefined} strokeWidth="4.5" strokeLinecap="round"/></g>})}
       {frame.vertices.map(([key,kind,owner])=>{const v=parseVertexKey(key);if(!v)return null;const p=vertexPixel(v.q,v.r,v.dir,size);return <g key={key} transform={`translate(${p.x},${p.y})`}>
         <path d={kind==='city'?'M-13 8V-6L-6-14 1-6V-12H9V8Z':'M-8 7V-3L0-11 8-3V7Z'} fill={color(players,owner)} stroke="#fcf7e5" strokeWidth="1.7"/>
       </g>})}
@@ -61,7 +62,7 @@ function ReplayMap({frame,game}){
     </div>
   </div>;
 }
-function Stats({stats,players,partial}){
+function Stats({stats,players,partial,archipelago=false}){
   if(!stats)return <p>{phrase('No recorded statistics for this game.','Для этой игры статистика не записана.','Для цієї гри статистика не записана.')}</p>;
   const rolls=stats.dice.reduce((sum,n)=>sum+n,0);
   const expected=n=>rolls*(6-Math.abs(n-7))/36;
@@ -77,7 +78,7 @@ function Stats({stats,players,partial}){
     </section>
     {players.map((p,i)=>{
       const s=stats.players[p.id];if(!s)return null;
-      const metrics=[[phrase('Settlements','Поселения','Поселення'),s.settlements],[phrase('Cities','Города','Міста'),s.cities],[phrase('Roads','Дороги','Дороги'),s.roads],[phrase('Cards bought','Куплено карт','Придбано карт'),s.devCards],[phrase('Bank trades','Банк','Банк'),s.bankTrades],[phrase('Port trades','Порты','Порти'),s.portTrades],[phrase('Player trades','Обмены','Обміни'),s.playerTrades],[tr('VP'),p.victoryPoints??0]];
+      const metrics=[[phrase('Settlements','Поселения','Поселення'),s.settlements],[phrase('Cities','Города','Міста'),s.cities],[archipelago?phrase('Routes','Маршруты','Маршрути'):phrase('Roads','Дороги','Дороги'),s.roads],[phrase('Cards bought','Куплено карт','Придбано карт'),s.devCards],[phrase('Bank trades','Банк','Банк'),s.bankTrades],[phrase('Port trades','Порты','Порти'),s.portTrades],[phrase('Player trades','Обмены','Обміни'),s.playerTrades],[tr('VP'),p.victoryPoints??0]];
       return <section key={p.id} className="rounded-xl bg-surface-low p-3">
         <h3 className="flex items-center gap-2 font-bold"><span className="w-3 h-3 rounded-full" style={{background:color(players,i)}}/>{p.name}</h3>
         <p className="text-xs text-on-surface-variant mt-2">{phrase('Resources produced by dice','Ресурсы с кубиков','Ресурси з кубиків')}</p>
@@ -123,7 +124,7 @@ export function HistoryPanel({game,client,onClose,showStats=false}){
       <header className="sticky -top-4 bg-surface z-10 pt-2 pb-2 flex items-center justify-between"><h2 className="font-extrabold text-lg">{title}</h2><button type="button" aria-label={tr('Close')} onClick={onClose} className="p-2"><Icons.X/></button></header>
       {game?.phase==='finished'?<nav className="flex gap-2 mb-3"><Button variant={tab==='history'?'primary':'secondary'} onClick={()=>setTab('history')}>{phrase('Replay','Повтор','Повтор')}</Button><Button variant={tab==='stats'?'primary':'secondary'} onClick={()=>setTab('stats')}>{phrase('Statistics','Статистика','Статистика')}</Button></nav>:null}
       {error?<p className="text-xs text-secondary mb-2">{phrase('History is temporarily unavailable.','История временно недоступна.','Історія тимчасово недоступна.')} <button className="underline" onClick={()=>load(undefined)}>{phrase('Retry','Повторить','Повторити')}</button></p>:null}
-      {tab==='stats'?<Stats stats={page?.stats} players={players} partial={page?.partial}/>:<>
+      {tab==='stats'?<Stats stats={page?.stats} players={players} partial={page?.partial} archipelago={isArchipelago(game)}/>:<>
         <p className="text-xs text-on-surface-variant pb-2">{phrase('Saved on the server. Choose any recorded action to view the board.','Сохранено на сервере. Выберите действие, чтобы увидеть карту.','Збережено на сервері. Виберіть дію, щоб побачити карту.')}</p>
         {page?.partial?<p className="text-xs mb-2">{phrase('This game started before history was available.','Эта игра началась до появления истории.','Ця гра почалася до появи історії.')}</p>:null}
         {page?.first>1?<p className="text-xs mb-2">{phrase('Earliest moves expired from the replay window.','Самые ранние ходы вышли из окна повтора.','Найраніші ходи вийшли з вікна повтору.')}</p>:null}

@@ -48,7 +48,8 @@ function missing(resources, cost) {
 /** Production value of a vertex = summed pips of its adjacent hexes. */
 export function vertexScore(view, vKey) {
   const hexes = GL.getVertexAdjacentHexes(view, vKey);
-  return hexes.reduce((acc, h) => acc + (h.number ? PIPS[h.number] || 0 : 0), 0);
+  const discovery=view.mode==='archipelago'&&view.phase!=='setup'&&!me(view).islandBonus&&hexes.some(h=>h.q>=2&&h.terrain!=='sea')?4:0;
+  return discovery+hexes.reduce((acc, h) => acc + (h.number ? PIPS[h.number] || 0 : 0), 0);
 }
 
 export function legalSettlementSpots(view, playerId, isSetup) {
@@ -138,9 +139,15 @@ export class Brain {
     return this.best(spots, (v) => vertexScore(view, v));
   }
 
+  chooseRoute(view, playerId) {
+    const spots=legalRoadSpots(view,playerId);
+    const ships=view.mode==='archipelago'&&this.strategy!=='random'&&!me(view).islandBonus
+      ?spots.filter(k=>GL.routeKindForEdge(view,k)==='ship'):[];
+    return this.pick(ships.length?ships:spots)??null;
+  }
+
   chooseSetupRoad(view, playerId) {
-    const spots = legalRoadSpots(view, playerId);
-    return this.pick(spots) ?? null;
+    return this.chooseRoute(view,playerId);
   }
 
   // ---------- robber / discard ----------
@@ -244,7 +251,7 @@ export class Brain {
 
     // Obligations created by dev cards come first.
     if (view.freeRoads > 0) {
-      const spot = this.pick(legalRoadSpots(view, playerId));
+      const spot = this.chooseRoute(view,playerId);
       if (spot) return { type: 'placeRoad', payload: { edgeKey: spot } };
       // No legal spot for a free road: fall through (engine keeps freeRoads;
       // the runner will flag it if this ever blocks ending the turn).
@@ -296,7 +303,7 @@ export class Brain {
       const noSettlementSpot = reachableSettlementSpots(view, playerId).length === 0;
       const wantRoad = noSettlementSpot || this.rng() < 0.3;
       if (wantRoad && p.settlements > 0) {
-        const spot = this.pick(legalRoadSpots(view, playerId));
+        const spot = this.chooseRoute(view,playerId);
         if (spot) return { type: 'placeRoad', payload: { edgeKey: spot } };
       }
     }
@@ -401,7 +408,7 @@ export class Brain {
       if (spot) return { type: 'placeSettlement', payload: { vertexKey: spot } };
     }
     if (canAfford(resources, COSTS.road) && p.roads > 0 && this.rng() < 0.5) {
-      const spot = this.pick(legalRoadSpots(view, playerId));
+      const spot = this.chooseRoute(view,playerId);
       if (spot) return { type: 'placeRoad', payload: { edgeKey: spot } };
     }
     if (canAfford(resources, COSTS.developmentCard) && view.devCardDeck > 0 && this.rng() < 0.5) {

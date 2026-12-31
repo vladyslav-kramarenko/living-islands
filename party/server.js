@@ -29,6 +29,7 @@ import { previewAccess } from './preview-access.js';
 import { Server, routePartykitRequest } from 'partyserver';
 import * as GameLogic from '../shared/gameLogic.js';
 import { validate } from './validate.js';
+import { isArchipelago } from '../shared/expansion-rules.js';
 import { refreshTurnClock } from '../shared/turn-clock.js';
 import { identifyTrade, tradeExpired, checkTrade, counterTrade, resolveCounter } from '../shared/tradeOptions.js';
 import { nextBotWork, planBotAction, fallbackBotAction } from './bots.js';
@@ -358,7 +359,7 @@ const HANDLERS = {
   // LOBBY
   // --------------------------------------------------------------------------
 
-  async createGame(conn, { playerName, isExtended = false, enableSpecialBuild = false, settings = {} }, ackId) {
+  async createGame(conn, { playerName, isExtended = false, enableSpecialBuild = false, settings = {}, mode = 'base', modeVersion = 1 }, ackId) {
     if (this.game) return this.ack(conn, ackId, false, 'A game already exists in this room');
     const playerId = crypto.randomUUID();
     const secret = crypto.randomUUID();
@@ -367,7 +368,9 @@ const HANDLERS = {
       { id: playerId, name: playerName, secret },
       isExtended,
       enableSpecialBuild,
-      settings
+      settings,
+      mode,
+      modeVersion
     );
     this.game.createdAt = Date.now();
     this.historyMeta = null;
@@ -381,9 +384,10 @@ const HANDLERS = {
     });
   },
 
-  async joinGame(conn, { playerName, joinToken }, ackId) {
+  async joinGame(conn, { playerName, joinToken, modeVersion }, ackId) {
     const game = this.requireGame(conn, ackId);
     if (!game) return;
+    if (isArchipelago(game)&&modeVersion!==game.modeVersion) return this.ack(conn,ackId,false,'Refresh to play this expansion');
 
     // Idempotent join (U53): the phone sends a per-room token it keeps in
     // localStorage. If that token already holds a seat (an earlier join whose
@@ -507,9 +511,10 @@ const HANDLERS = {
     this.broadcastGameState();
   },
 
-  async joinAsSpectator(conn, { playerName }, ackId) {
+  async joinAsSpectator(conn, { playerName, modeVersion }, ackId) {
     const game = this.requireGame(conn, ackId);
     if (!game) return;
+    if (isArchipelago(game)&&modeVersion!==game.modeVersion) return this.ack(conn,ackId,false,'Refresh to play this expansion');
     if (game.phase === 'waiting') {
       return this.ack(conn, ackId, false, 'Game has not started yet — join as a player instead');
     }
@@ -529,9 +534,10 @@ const HANDLERS = {
     await this.armRoomAlarm();
   },
 
-  async reconnect(conn, { playerId, secret }, ackId) {
+  async reconnect(conn, { playerId, secret, modeVersion }, ackId) {
     const game = this.requireGame(conn, ackId);
     if (!game) return;
+    if (isArchipelago(game)&&modeVersion!==game.modeVersion) return this.ack(conn,ackId,false,'Refresh to play this expansion');
     const player = game.players.find((p) => p.id === playerId);
     if (!player || player.botDifficulty) return this.ack(conn, ackId, false, 'Player not found in game');
     // Player IDs are public (every view carries them), so the seat is guarded

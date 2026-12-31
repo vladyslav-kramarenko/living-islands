@@ -12,6 +12,7 @@
  * reaching here (see onMessage), and types with no payload accept anything.
  */
 
+import { normalizeMode } from '../shared/expansion-rules.js';
 import { TRADE_TIMEOUTS } from '../shared/tradeOptions.js';
 import { DEV_CARDS, RESOURCE_KEYS, settingsError } from '../shared/gameLogic.js';
 
@@ -139,9 +140,23 @@ const DEV_CARD_VALUES = Object.values(DEV_CARDS);
 /** Message types that take no payload. Anything sent is ignored. */
 const NO_PAYLOAD = (_p) => ({});
 
+function modeCapability(p) {
+  if(p.modeVersion===undefined)return {};
+  if(p.modeVersion!==1)fail('Unsupported game mode version');
+  return {modeVersion:p.modeVersion};
+}
+
+function gameMode(p) {
+  if(p.expansions!==undefined) fail('Unsupported expansion combination');
+  if(p.mode===undefined&&p.modeVersion===undefined)return {};
+  if(p.mode===null||p.modeVersion===null)fail('Unsupported game mode or version');
+  try{return normalizeMode(p.mode,p.modeVersion);}catch(err){fail(err.message);}
+}
+
 export const VALIDATORS = {
   // lobby
   createGame: (p) => ({
+    ...gameMode(p),
     playerName: name(p.playerName),
     isExtended: optionalBool(p.isExtended, 'isExtended', false),
     // Off until the client has Special Building controls (F02/F29); see CreateExpeditionForm.
@@ -160,12 +175,14 @@ export const VALIDATORS = {
   },
   removeBot: (p) => ({playerId:playerId(p.playerId)}),
   joinGame: (p) => ({
+    ...modeCapability(p),
     playerName: name(p.playerName),
     joinToken: p.joinToken === undefined || p.joinToken === null ? undefined : playerId(p.joinToken, 'Join token'),
   }),
   leaveGame: NO_PAYLOAD,
-  joinAsSpectator: (p) => ({ playerName: name(p.playerName) }),
+  joinAsSpectator: (p) => ({ ...modeCapability(p), playerName: name(p.playerName) }),
   reconnect: (p) => ({
+    ...modeCapability(p),
     playerId: playerId(p.playerId),
     // Optional only for seats created before secrets existed (the server
     // mints one on that first reconnect). Everyone else must send it.

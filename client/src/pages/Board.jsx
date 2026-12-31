@@ -13,6 +13,7 @@ import { HexBoard } from '../components/board/HexBoard';
 import { HistoryPanel } from '../components/HistoryPanel';
 import { TerrainHexBadge } from '../components/board/TerrainSymbol';
 import { canPlaceSettlement, canPlaceRoad } from '../../../shared/gameLogic.js';
+import { isArchipelago, isSea, routeKindForEdge } from '../../../shared/expansion-rules.js';
 import { isVertexOnEdge } from '../lib/hex-math';
 import { RESOURCE_LABELS, colorSeat, factionBgForSeat, factionForSeat, findWinner, rollSummary, shouldShowTradeDialog } from '../lib/game-ui';
 
@@ -84,6 +85,7 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
   const currentIndex = game?.currentPlayerIndex ?? 0;
   const isMyTurn = !spectator && players[currentIndex]?.id === playerId;
   const phase = game?.phase ?? 'setup';
+  const archipelago=isArchipelago(game);
   const turnPhase = game?.turnPhase ?? 'roll';
   const myIndex = spectator ? -1 : players.findIndex((p) => p.id === playerId);
 
@@ -107,7 +109,7 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
     if (!isRobberTurn || !game?.hexes) return undefined;
     const blocked = new Set(game.robberBlocked ?? []);
     const hexes = {};
-    for (const k of Object.keys(game.hexes)) if (k !== game.robber && !blocked.has(k)) hexes[k] = true;
+    for (const k of Object.keys(game.hexes)) if (k !== game.robber && !blocked.has(k) && !isSea(game.hexes[k])) hexes[k] = true;
     return { hexes };
   }, [isRobberTurn, game?.hexes, game?.robber, game?.robberBlocked]);
 
@@ -116,13 +118,13 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
     if (!canPlaceNow) return undefined;
     const vertices = {}, edges = {};
     if (placementMode === 'settlement' || (phase === 'setup' && !setupAnchor && placementMode !== 'road')) {
-      for (const [key, v] of Object.entries(game?.vertices ?? {})) if (phase === 'setup' ? canPlaceSettlement(game, playerId, key, true).valid : (!v.building || (v.owner === myIndex && v.building === 'settlement'))) vertices[key] = true;
+      for (const [key, v] of Object.entries(game?.vertices ?? {})) if (phase === 'setup' ? canPlaceSettlement(game, playerId, key, true).valid : ((!v.building&&(!archipelago||canPlaceSettlement(game,playerId,key,false).valid)) || (v.owner === myIndex && v.building === 'settlement'))) vertices[key] = true;
     }
     if (placementMode === 'road' || (phase === 'setup' && setupAnchor && placementMode !== 'settlement')) {
-      for (const [key, e] of Object.entries(game?.edges ?? {})) if (!e.road && (phase !== 'setup' || (setupAnchor && isVertexOnEdge(setupAnchor,key) && canPlaceRoad({...game,setupTurn:{settlement:setupAnchor}},playerId,key).valid))) edges[key] = true;
+      for (const [key, e] of Object.entries(game?.edges ?? {})) if (!e.road && (phase === 'setup' ? (setupAnchor && isVertexOnEdge(setupAnchor,key) && canPlaceRoad({...game,setupTurn:{settlement:setupAnchor}},playerId,key).valid) : (!archipelago||canPlaceRoad(game,playerId,key).valid))) edges[key] = true;
     }
     return {vertices,edges};
-  }, [game, phase, canPlaceNow, isRobberTurn, robberHighlights, placementMode, setupAnchor, myIndex, playerId]);
+  }, [game, phase, canPlaceNow, isRobberTurn, robberHighlights, placementMode, setupAnchor, myIndex, playerId, archipelago]);
 
   // The board opens at the top. The scroll position used to carry over from
   // the lobby, hiding the top row of hexes under the header (U27).
@@ -187,7 +189,7 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
 
   const onHexClick = useCallback(
     async (hexKey) => {
-      if (!isRobberTurn || !client) return;
+      if (!isRobberTurn || !client || isSea(game?.hexes?.[hexKey])) return;
       if (hexKey === game?.robber) {
         pushNotification(tr("Must move the robber to a different hex."));
         return;
@@ -239,6 +241,7 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
         return;
       }
       if (!vertex?.building) {
+        if(archipelago&&!canPlaceSettlement(game,playerId,vKey,false).valid)return;
         setPendingBuild((prev) =>
           prev?.kind === 'settlement' && prev.key === vKey
             ? null
@@ -246,7 +249,7 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
         );
       }
     },
-    [client, isMyTurn, phase, turnPhase, myIndex, committedSettlement, game, playerId]
+    [client, isMyTurn, phase, turnPhase, myIndex, committedSettlement, game, playerId, archipelago]
   );
 
   const onEdgeClick = useCallback(
@@ -261,11 +264,12 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
       }
       if (phase !== 'playing') return;
       if (turnPhase === 'robber' || turnPhase === 'discard') return;
+      if(archipelago&&!canPlaceRoad(game,playerId,eKey).valid)return;
       setPendingBuild((prev) =>
         prev?.kind === 'road' && prev.key === eKey ? null : { kind: 'road', key: eKey }
       );
     },
-    [client, isMyTurn, phase, turnPhase, setupAnchor, game, playerId]
+    [client, isMyTurn, phase, turnPhase, setupAnchor, game, playerId, archipelago]
   );
 
   // ---- Confirm + Reset ---------------------------------------------------
@@ -386,7 +390,7 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
           <button type="button" aria-label={tr("Leave")} onClick={onLeave} className="rounded-full p-2 text-primary hover:bg-surface-container">
             <Icons.ArrowLeft size={20} />
           </button>
-          <div className="islands-title"><strong>Living Islands</strong><span>{tr("ROOM")} {roomCode}</span></div>
+          <div className="islands-title"><strong>Living Islands</strong><span>{archipelago?phrase("Archipelago","Архипелаг","Архіпелаг"):""} {tr("ROOM")} {roomCode}</span></div>
           <div className="flex items-center gap-1"><LanguageSwitch /><button type="button" className="islands-layout-toggle" onClick={togglePanelLayout} aria-label={panelLayout==='bottom'?phrase('Move panels to side','Панель сбоку','Панель збоку'):phrase('Move panels to bottom','Панель снизу','Панель знизу')} title={panelLayout==='bottom'?phrase('Move panels to side','Панель сбоку','Панель збоку'):phrase('Move panels to bottom','Панель снизу','Панель знизу')}><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/>{panelLayout==='bottom'?<path d="M15 4v16M17 8h2m-2 4h2m-2 4h2"/>:<path d="M3 14h18M7 17h3m4 0h3"/>}</svg></button><SettingsMenu onLeave={onLeave} roomCode={roomCode} /></div>
         </div>
 
@@ -415,7 +419,7 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
             />
             {canPlaceNow ? <div className="islands-mode" role="group" aria-label={tr("Placement tool")}>
               <span>{tr("Build")}</span>
-              {[['auto',tr("Auto"),Icons.Hammer],['settlement',phase==='setup'?tr("Settlement"):tr("House / City"),Icons.Home],['road',tr("Road"),Icons.Road]].map(([id,label,Icon]) => <button type="button" key={id} aria-label={label} title={label} aria-pressed={placementMode===id} disabled={id==='settlement' && !!committedSettlement} onClick={()=>setPlacementMode(id)}><Icon size={19}/><span className="placement-tool-label">{label}</span></button>)}
+              {[['auto',tr("Auto"),Icons.Hammer],['settlement',phase==='setup'?tr("Settlement"):tr("House / City"),Icons.Home],['road',archipelago?phrase('Route','Маршрут','Маршрут'):tr("Road"),Icons.Road]].map(([id,label,Icon]) => <button type="button" key={id} aria-label={label} title={label} aria-pressed={placementMode===id} disabled={id==='settlement' && !!committedSettlement} onClick={()=>setPlacementMode(id)}><Icon size={19}/><span className="placement-tool-label">{label}</span></button>)}
               <small>{placementMode==='road'?tr("Tap a side"):placementMode==='settlement'?tr("Tap a corner"):tr("Corners & sides")}</small>
             </div> : null}
           </div>
@@ -448,6 +452,8 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
           busy={inFlight}
           onReset={resetPending}
           discardLimit={game?.settings?.discardLimit ?? 7}
+          archipelago={archipelago}
+          pendingRouteKind={routeKindForEdge(game,pendingSetup.edge??pendingBuild?.key??'')}
         />
       </section>
 
@@ -604,6 +610,8 @@ function TurnCard({
   locked = false,
   busy = false,
   discardLimit = 7,
+  archipelago = false,
+  pendingRouteKind = 'road',
 }) {
   useLanguage();
   const phaseLabel =
@@ -624,22 +632,22 @@ function TurnCard({
       else if (!setupAdjacencyOk) {
         status = tr("Tap a different edge — it has to touch your settlement.");
         warning = tr("Road must connect to the settlement you just placed.");
-      } else status = tr("Ready — tap Confirm to place the road.");
+      } else status = pendingRouteKind==='ship'?phrase('Ready — tap Confirm to place the ship.','Подтвердите размещение корабля.','Підтвердьте розміщення корабля.'):tr("Ready — tap Confirm to place the road.");
     }
     else if (setupHasBoth && !setupAdjacencyOk) {
       status = tr("Move the road — it must touch your settlement");
       warning = tr("Roads must share a corner with your new settlement.");
     }
     else if (setupHasBoth) status = tr("Ready — tap Confirm to place both");
-    else if (pendingSetup?.vertex) status = tr("Tap an adjacent edge for your road");
+    else if (pendingSetup?.vertex) status = archipelago?phrase('Tap an adjacent side for your road or ship','Нажмите соседнюю сторону для дороги или корабля','Натисніть сусідню сторону для дороги чи корабля'):tr("Tap an adjacent edge for your road");
     else if (pendingSetup?.edge) status = tr("Tap a vertex for your settlement");
-    else status = tr("Tap a vertex and an edge — then Confirm");
+    else status = archipelago?phrase('Choose a corner on the home island, then an edge.','Выберите угол на главном острове, затем сторону.','Оберіть кут на головному острові, потім сторону.'):tr("Tap a vertex and an edge — then Confirm");
   }
   else if (turnPhase === 'discard') status = phrase(`Rolled a 7 — everyone with more than ${discardLimit} cards must discard`, `Выпало 7 — сброс карт при количестве больше ${discardLimit}`, `Випало 7 — скидання карт при кількості понад ${discardLimit}`);
   else if (turnPhase === 'robber') status = tr("Move the robber: tap a hex");
   else if (pendingBuild) {
-    const label = pendingBuild.kind === 'road' ? 'road' : pendingBuild.kind === 'city' ? 'city' : 'settlement';
-    status = phrase(`Tap Confirm to build the ${label}`, `Подтвердите: ${tr(label[0].toUpperCase()+label.slice(1))}`, `Підтвердьте: ${tr(label[0].toUpperCase()+label.slice(1))}`);
+    const label = pendingBuild.kind === 'road' ? pendingRouteKind : pendingBuild.kind === 'city' ? 'city' : 'settlement';
+    status = label==='ship'?phrase('Tap Confirm to build the ship','Подтвердите: корабль','Підтвердьте: корабель'):phrase(`Tap Confirm to build the ${label}`, `Подтвердите: ${tr(label[0].toUpperCase()+label.slice(1))}`, `Підтвердьте: ${tr(label[0].toUpperCase()+label.slice(1))}`);
   }
   else status = tr("Your move");
 
@@ -1802,6 +1810,7 @@ function StatusPanel({ game, me, playerId, currentIndex, onClose }) {
                 isMe={p.id === playerId}
                 isCurrent={p.seat === currentIndex}
                 victoryTarget={victoryTarget}
+                archipelago={isArchipelago(game)}
               />
             ))}
           </div>
@@ -1812,7 +1821,7 @@ function StatusPanel({ game, me, playerId, currentIndex, onClose }) {
   );
 }
 
-function PlayerScoreRow({ player, rank, isMe, isCurrent, victoryTarget }) {
+function PlayerScoreRow({ player, rank, isMe, isCurrent, victoryTarget, archipelago=false }) {
   useLanguage();
   const vp = player.victoryPoints ?? 0;
   const factionClass = factionBgForSeat(player.colorSlot ?? player.seat);
@@ -1864,12 +1873,13 @@ function PlayerScoreRow({ player, rank, isMe, isCurrent, victoryTarget }) {
           <div className="flex flex-wrap gap-1.5 text-[10px] font-bold uppercase tracking-wider">
             {player.hasLongestRoad ? <AchievementPill>{tr("Longest Road · +2")}</AchievementPill> : null}
             {player.hasLargestArmy ? <AchievementPill>{tr("Largest Army · +2")}</AchievementPill> : null}
+            {player.islandBonus?<AchievementPill>{phrase('New island · +2','Новый остров · +2','Новий острів · +2')}</AchievementPill>:null}
           </div>
 
           <div className="grid grid-cols-5 gap-2 text-center text-[11px]">
             <Stat label={tr("Settle")} value={settlementsPlaced} max={5} />
             <Stat label={tr("City")} value={citiesPlaced} max={4} />
-            <Stat label={tr("Roads")} value={roadsPlaced} max={15} />
+            <Stat label={archipelago?phrase("Routes","Маршруты","Маршрути"):tr("Roads")} value={roadsPlaced} max={15} />
             <Stat label={tr("Knights")} value={player.knightsPlayed ?? 0} />
             <Stat label={tr("Cards")} value={resourceCount} sub={totalDev ? `+${totalDev} dev` : undefined} />
           </div>

@@ -63,7 +63,7 @@ export class App {
   async playSetup(table) {
     for (let guard = 0; guard < 40 && table.view?.phase === 'setup'; guard++) {
       if (table.uiObligation() === 'setup') {
-        await expect(this.page.getByText(/Tap a vertex/)).toBeVisible({ timeout: 10_000 });
+        await expect(this.page.getByText(/Tap a vertex|Choose a corner on the home island/)).toBeVisible({ timeout: 10_000 });
         const ok = await this.placeSetupViaUi(table);
         if (!ok) throw new Error('setup placement via UI failed');
       } else {
@@ -139,11 +139,12 @@ export class App {
   }
 
   /** Landing → create a game through the UI. Resolves with the session. */
-  async createGame({ name = UI_NAME, extended = false } = {}) {
+  async createGame({ name = UI_NAME, extended = false, mode = 'base' } = {}) {
     await this.page.goto('/');
     await this.page.getByRole('button', { name: /Plan an Expedition/ }).first().tap();
     await this.dismissInstallHint();
     await this.page.getByPlaceholder('Name or nickname').fill(name);
+    if (mode==='archipelago') {await expect(this.page.getByRole('radio',{name:'Citadel'})).toBeDisabled();await this.page.getByRole('radio',{name:'Archipelago'}).check();}
     if (extended) await this.page.getByText('Large map',{exact:true}).tap();
     await this.page.getByRole('button', { name: /Start Planning/ }).tap();
     await expect(this.page.getByText('Share to Invite')).toBeVisible({ timeout: 15_000 });
