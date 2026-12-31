@@ -409,133 +409,84 @@ const Robber = memo(function Robber({ hex }) {
 
 // ---------- Road ------------------------------------------------------------
 
-const Road = memo(function Road({ eKey, ownerIndex }) {
-  const parsed = parseEdgeKey(eKey);
-  if (!parsed) return null;
-  const { a, b } = edgeEndpoints(parsed.q, parsed.r, parsed.dir, HEX.SIZE);
-  const color = FACTION_COLORS[ownerIndex ?? 0];
-  // Two-stroke trick: a fat cream "halo" behind a slightly thinner colored
-  // line. Roads always pop off the tile, even when faction color == terrain.
-  return (
-    <g>
-      <line
-        x1={a.x}
-        y1={a.y}
-        x2={b.x}
-        y2={b.y}
-        stroke="#fafaf3"
-        strokeWidth={11}
-        strokeLinecap="round"
-        vectorEffect="non-scaling-stroke"
-      />
-      <line
-        x1={a.x}
-        y1={a.y}
-        x2={b.x}
-        y2={b.y}
-        stroke={color}
-        strokeWidth={7}
-        strokeLinecap="round"
-        vectorEffect="non-scaling-stroke"
-      />
-    </g>
-  );
-});
+// Shared renderers for real and provisional pieces. Every stone and roof
+// is vector artwork, not a bitmap: details grow naturally with map zoom.
+function StoneRoad({eKey,ownerIndex,ghost=false}){
+  const parsed=parseEdgeKey(eKey);
+  if(!parsed)return null;
+  const {a,b}=edgeEndpoints(parsed.q,parsed.r,parsed.dir,HEX.SIZE);
+  const len=Math.hypot(b.x-a.x,b.y-a.y), angle=Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI;
+  const color=FACTION_COLORS[ownerIndex??0];
+  const stones=['#e9d8b6','#c9b38f','#d8c5a1','#bba985','#efe3c9'];
+  const count=Math.floor(len/8);
+  const step=(len-8)/count;
+  return <g data-road={ghost?'ghost':'built'} pointerEvents="none" opacity={ghost ? .62 : 1} transform={`translate(${a.x} ${a.y}) rotate(${angle})`}>
+    {/* Raised stone embankment, with broad faction-coloured curbs. */}
+    <rect x="-3" y="-7.5" width={len+6} height="19" rx="8" fill="#263d37" opacity=".36"/>
+    <rect x="-3" y="-9" width={len+6} height="18" rx="7.5" fill="#f7ecd1" stroke="#534b38" strokeWidth="1.1"/>
+    <rect x="-1.5" y="-7.8" width={len+3} height="15.6" rx="6" fill={color}/>
+    <rect x=".5" y="-4.7" width={len-1} height="9.4" rx="3" fill="#94826a"/>
+    {Array.from({length:count},(_,i)=>{
+      const x=4+i*step, w=step-.6;
+      return <g key={i}>
+        <rect x={x} y="-4.4" width={w} height="4.1" rx="1.1" fill={stones[i%stones.length]} stroke="#83715a" strokeWidth=".35"/>
+        <rect x={x+(i%2 ? .2 : 0)} y=".15" width={w-.2} height="4.1" rx="1" fill={stones[(i+2)%stones.length]} stroke="#83715a" strokeWidth=".35"/>
+        <path d={`M${x+1} -3.9h${Math.max(1,w-2)}`} stroke="#fff5db" strokeWidth=".45" opacity=".7"/>
+      </g>;
+    })}
+    <path d={`M4 -6H${len-4} M4 6H${len-4}`} stroke="#fff6da" strokeOpacity=".45" strokeWidth=".7" strokeLinecap="round"/>
+    {ghost&&<rect x="-3" y="-9" width={len+6} height="18" rx="7" fill="none" stroke="#fff9e8" strokeWidth="2" strokeDasharray="4 3"/>}
+  </g>;
+}
+const Road=memo(function Road(props){return <StoneRoad {...props}/>;});
+const GhostRoad=memo(function GhostRoad(props){return <StoneRoad {...props} ghost/>;});
 
-// ---------- Building (settlement or city) -----------------------------------
-
-const Building = memo(function Building({ vKey, v, colorIndex }) {
-  const parsed = parseVertexKey(vKey);
-  if (!parsed) return null;
-  const { x, y } = vertexPixel(parsed.q, parsed.r, parsed.dir, HEX.SIZE);
-  const color = FACTION_COLORS[colorIndex ?? v.owner ?? 0];
-  const isCity = v.building === 'city';
-  const s = HEX.SIZE * (isCity ? 0.22 : 0.18);
-
-  // Cream halo + dark outline so the faction-colored body is readable even
-  // when faction == terrain (red on hills, green on forest, gold on fields).
-  if (isCity) {
-    return (
-      <g transform={`translate(${x} ${y})`}>
-        <rect x={-s * 1.25} y={-s * 0.35} width={s * 2.5} height={s * 1.1} fill="#fafaf3" vectorEffect="non-scaling-stroke" />
-        <polygon points={`${-s * 1.25},${-s * 0.3} ${s * 1.25},${-s * 0.3} 0,${-s * 1.15}`} fill="#fafaf3" vectorEffect="non-scaling-stroke" />
-        <rect x={s * 0.22} y={-s * 0.95} width={s * 0.76} height={s * 0.75} fill="#fafaf3" vectorEffect="non-scaling-stroke" />
-        <rect x={-s * 1.1} y={-s * 0.2} width={s * 2.2} height={s * 0.9} fill={color} stroke="#1a1c18" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
-        <polygon points={`${-s * 1.1},${-s * 0.2} ${s * 1.1},${-s * 0.2} 0,${-s * 1.0}`} fill={color} stroke="#1a1c18" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
-        <rect x={s * 0.3} y={-s * 0.8} width={s * 0.6} height={s * 0.6} fill={color} stroke="#1a1c18" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
-      </g>
-    );
-  }
-  const housePoints = `${-s},${s * 0.55} ${-s},${-s * 0.35} 0,${-s * 0.95} ${s},${-s * 0.35} ${s},${s * 0.55}`;
-  const haloPoints = `${-s * 1.18},${s * 0.68} ${-s * 1.18},${-s * 0.45} 0,${-s * 1.15} ${s * 1.18},${-s * 0.45} ${s * 1.18},${s * 0.68}`;
-  return (
-    <g transform={`translate(${x} ${y})`}>
-      <polygon points={haloPoints} fill="#fafaf3" vectorEffect="non-scaling-stroke" />
-      <polygon
-        points={housePoints}
-        fill={color}
-        stroke="#1a1c18"
-        strokeWidth={1.5}
-        vectorEffect="non-scaling-stroke"
-      />
-    </g>
-  );
-});
-
-// ---------- Ghost placements (Confirm Move #7) -------------------------
-
-// Dashed, faded faction-colored ghost renders for a user's pending placement
-// that hasn't been committed to the server yet. Confirm commits, tap-elsewhere
-// replaces, tap-same clears.
-
-const GhostBuilding = memo(function GhostBuilding({ vKey, kind, ownerIndex }) {
-  const parsed = parseVertexKey(vKey);
-  if (!parsed) return null;
-  const { x, y } = vertexPixel(parsed.q, parsed.r, parsed.dir, HEX.SIZE);
-  const color = FACTION_COLORS[ownerIndex ?? 0];
-  const isCity = kind === 'city';
-  const s = HEX.SIZE * (isCity ? 0.22 : 0.18);
-  const housePoints = `${-s},${s * 0.55} ${-s},${-s * 0.35} 0,${-s * 0.95} ${s},${-s * 0.35} ${s},${s * 0.55}`;
-  return (
-    <g transform={`translate(${x} ${y})`} opacity={0.6}>
-      <polygon
-        points={housePoints}
-        fill={color}
-        fillOpacity={0.35}
-        stroke={color}
-        strokeWidth={2}
-        strokeDasharray="3 2"
-        vectorEffect="non-scaling-stroke"
-      />
-      {isCity ? (
-        <rect x={s * 0.3} y={-s * 0.8} width={s * 0.6} height={s * 0.6}
-          fill={color} fillOpacity={0.35} stroke={color} strokeWidth={2}
-          strokeDasharray="3 2" vectorEffect="non-scaling-stroke" />
-      ) : null}
-    </g>
-  );
-});
-
-const GhostRoad = memo(function GhostRoad({ eKey, ownerIndex }) {
-  const parsed = parseEdgeKey(eKey);
-  if (!parsed) return null;
-  const { a, b } = edgeEndpoints(parsed.q, parsed.r, parsed.dir, HEX.SIZE);
-  const color = FACTION_COLORS[ownerIndex ?? 0];
-  return (
-    <line
-      x1={a.x}
-      y1={a.y}
-      x2={b.x}
-      y2={b.y}
-      stroke={color}
-      strokeOpacity={0.55}
-      strokeWidth={7}
-      strokeLinecap="round"
-      strokeDasharray="5 4"
-      vectorEffect="non-scaling-stroke"
-    />
-  );
-});
+// Isometric masonry buildings, roofs painted in the owner's faction. Larger
+// silhouettes and cream foundation make buildings readable at overview scale.
+function Cottage({color,transform}){
+  return <g transform={transform} strokeLinejoin="round" strokeLinecap="round">
+    <path d="M-13 5L-5 11 14 4 14-9 -5-5 -13-9Z" fill="#bba07b" stroke="#594534" strokeWidth=".9"/>
+    <path d="M-13-9L-5-5V11L-13 5Z" fill="#f0ddba" stroke="#594534" strokeWidth=".9"/>
+    <path d="M-5-5L14-9V4L-5 11Z" fill="#d5b78d" stroke="#594534" strokeWidth=".9"/>
+    <path d="M-16-8L-7-19 3-15 -5-3Z" fill={color} stroke="#473f31" strokeWidth="1"/>
+    <path d="M-7-19L12-24 20-12 -5-3 3-15Z" fill={color} stroke="#473f31" strokeWidth="1"/>
+    <path d="M-7-19L12-24 20-12 -5-3 3-15Z" fill="#fff0ce" opacity=".2"/>
+    <path d="M-7-19L12-24" stroke="#fff7da" strokeWidth="1.25" opacity=".75"/>
+    <path d="M-2-15L15-19 M1-10L18-15" stroke="#2b2923" strokeWidth=".55" opacity=".37"/>
+    <path d="M-2 9v-7q2-4 5-1v6" fill="#795e42" stroke="#594534" strokeWidth=".65"/>
+    <path d="M6-2l4-1v4l-4 1zM-11-4l3 1V1l-3-1z" fill="#52737a" stroke="#594534" strokeWidth=".5"/>
+    <path d="M7-1l2 0" stroke="#fdf2d6" strokeWidth=".7"/>
+    <path d="M-13 2l8 5 19-7M-5 2l19-7" fill="none" stroke="#8b6e50" opacity=".33" strokeWidth=".5"/>
+  </g>;
+}
+function TownTower({color}){
+  return <g strokeLinejoin="round" strokeLinecap="round">
+    <path d="M-9-14L0-9 0 12-9 7Z" fill="#ead4ae" stroke="#594534" strokeWidth="1.1"/>
+    <path d="M0-9L12-14V8L0 12Z" fill="#bfa27d" stroke="#594534" strokeWidth="1.1"/>
+    <path d="M-11-14L1-29 14-14 1-8Z" fill={color} stroke="#473f31" strokeWidth="1.2"/>
+    <path d="M1-29L14-14 1-8Z" fill="#fff4d8" opacity=".22"/>
+    <path d="M-3-18L1-29 14-14" fill="none" stroke="#fff0d1" strokeOpacity=".6" strokeWidth=".9"/>
+    <path d="M1-29v-7l9 2-9 3" stroke="#473f31" strokeWidth=".9" fill={color}/>
+    <path d="M2 6v-6q3-4 5-2v6" fill="#594534"/>
+    <path d="M3-7l4-1v4l-4 1zM-7-7l4 2v4l-4-2z" stroke="#594534" strokeWidth=".5" fill="#526f78"/>
+    <path d="M-9-2L0 3l12-4M-9 3l9 5 12-4" stroke="#806749" strokeWidth=".6" opacity=".4" fill="none"/>
+  </g>;
+}
+function BuildingArt({vKey,kind,ownerIndex,ghost=false}){
+  const parsed=parseVertexKey(vKey);
+  if(!parsed)return null;
+  const {x,y}=vertexPixel(parsed.q,parsed.r,parsed.dir,HEX.SIZE);
+  const color=FACTION_COLORS[ownerIndex??0];
+  const city=kind==='city';
+  return <g data-building={kind} data-ghost={ghost?'true':undefined} pointerEvents="none" opacity={ghost ? .65 : 1} transform={`translate(${x} ${y})`}>
+    <ellipse cx="1" cy="6" rx={city?22:18} ry={city?12:9} fill="#243d35" opacity=".42"/>
+    <ellipse cx="0" cy="2" rx={city?23:19} ry={city?11:9} fill="#e8dec2" stroke={color} strokeWidth="2.6"/>
+    {city?<><Cottage color={color} transform="translate(9 0) scale(.78)"/><TownTower color={color}/><Cottage color={color} transform="translate(-9 5) scale(.7)"/></>:<Cottage color={color} transform="translate(-1 4)"/>}
+    {ghost&&<ellipse cx="0" cy="2" rx={city?24:20} ry={city?12:10} fill="none" stroke="#fffbed" strokeWidth="2" strokeDasharray="4 2"/>}
+  </g>;
+}
+const Building=memo(function Building({vKey,v,colorIndex}){return <BuildingArt vKey={vKey} kind={v.building} ownerIndex={colorIndex??v.owner}/>;});
+const GhostBuilding=memo(function GhostBuilding({vKey,kind,ownerIndex}){return <BuildingArt vKey={vKey} kind={kind} ownerIndex={ownerIndex} ghost/>;});
 
 // ---------- Key parsing -----------------------------------------------------
 
