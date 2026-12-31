@@ -90,6 +90,13 @@ test('map zoom, living tiles and language switching work on a phone', async ({pa
   const resources=await page.locator('.game-resource-hud').boundingBox();
   expect(turn.y+turn.height).toBeLessThanOrEqual(resources.y);
   await page.screenshot({path:test.info().outputPath('living-islands-mobile.png')});
+  // Desktop-site mode on a tall phone and a true desktop both devote the
+  // full width to the island, rather than wasting a third on a sidebar.
+  await page.setViewportSize({width:980,height:1500});
+  await expect.poll(async()=> (await page.locator('.island-map').boundingBox()).width).toBeGreaterThan(950);
+  await page.setViewportSize({width:1440,height:900});
+  await expect.poll(async()=> (await page.locator('.island-map').boundingBox()).width).toBeGreaterThan(1400);
+  await page.screenshot({path:test.info().outputPath('living-islands-desktop.png')});
 });
 
 test('large map selection is sent to the server and renders 30 tiles', async ({page,app,tableFor})=>{

@@ -94,21 +94,32 @@
 .islands-shell .game-bottom-nav {position:static;box-shadow:none;background:#f8f1e0;border:1px solid #dad0b8;border-radius:13px;gap:4px;padding:4px;min-width:0}
 .islands-shell .game-bottom-nav button {min-width:0;min-height:44px;flex:1;padding:4px 2px;gap:3px;border-radius:9px;font-size:9px;letter-spacing:.06em}
 @media (max-width:360px) { .map-caption small,.islands-mode small{display:none} .islands-resource{gap:3px}.islands-resource svg{width:28px;height:28px} .map-tools button{min-width:34px} }
-@media (min-width:900px) {
-  .islands-shell {grid-template: auto minmax(0,1fr) auto auto / minmax(0,1fr) minmax(260px,330px);max-width:1500px;margin:auto;gap:12px;padding:12px}
-  .islands-header {grid-column:1/-1;display:flex;gap:20px;align-items:center}
-  .islands-header>div:first-child {min-width:270px}
-  .islands-players {flex:1;margin:0}
-  .islands-board-pane {grid-column:1;grid-row:2/5;min-height:300px}
-  .islands-turn-pane {grid-column:2;grid-row:2;align-self:start}
-  .islands-turn-card {padding:18px}
-  .islands-turn-status {font-size:21px}
-  .islands-shell .game-resource-hud {grid-column:2;grid-row:3}
-  .islands-shell .game-bottom-nav {grid-column:2;grid-row:4}
-  .map-toolbar {padding:8px 12px}
-  .map-tools button {min-height:42px;min-width:44px}
+/* Wide landscape: the island occupies the full width. All persistent
+   controls share a shallow dock; no empty sidebar. A tall viewport always
+   gets the map-first portrait layout, even in a phone's desktop-site mode. */
+@media (min-width:900px) and (orientation:landscape) {
+  .islands-shell{grid-template:auto minmax(260px,1fr) auto / minmax(0,1fr) minmax(235px,310px) minmax(210px,280px);max-width:none;margin:0;gap:6px;padding:7px}
+  .islands-header{grid-column:1/-1;display:flex;gap:18px;align-items:center;padding:0 3px}
+  .islands-header>div:first-child{min-width:270px}
+  .islands-players{flex:1;margin:0}
+  .islands-board-pane{grid-column:1/-1;grid-row:2;min-height:0}
+  .islands-turn-pane{grid-column:1;grid-row:3;align-self:center;min-width:0}
+  .islands-turn-card{padding:5px 9px;gap:3px;box-shadow:none}
+  .islands-turn-status{font-size:14px}
+  .islands-turn-card[data-compact-state="action"]{flex-direction:row;align-items:center}
+  .islands-turn-card[data-compact-state="action"] .islands-roll-line:has(.dice-result){flex:0 0 auto}
+  .islands-turn-card[data-compact-state="action"]>button,.islands-turn-card[data-compact-state="action"]>div.flex{flex:1;min-width:0}
+  .islands-turn-card .islands-phase,.islands-turn-card[data-compact-state="action"] .islands-turn-status,.islands-turn-card[data-compact-state="waiting"] .islands-turn-status,.islands-turn-card[data-compact-state="action"] .islands-roll-line:not(:has(.dice-result)),.islands-turn-card[data-compact-state="waiting"] .islands-roll-line:not(:has(.dice-result)){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .islands-turn-card[data-compact-state="waiting"]:not(:has(.dice-result)){padding:0;border:0;background:transparent}
+  .islands-shell .game-resource-hud{grid-column:2;grid-row:3;align-self:center}
+  .islands-shell .game-bottom-nav{grid-column:3;grid-row:3;align-self:center}
+  .islands-shell .game-bottom-nav .nav-tab-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .map-toolbar{padding:3px 10px;min-height:39px}
+  .map-toolbar .map-caption small{display:none}
+  .map-tools button{min-height:36px;min-width:40px}
+  .islands-mode{justify-content:center}
 }
-@media (max-height: 590px) and (max-width:899px) {
+@media (max-height:590px) and (max-width:899px), (max-height:590px) and (orientation:portrait) {
   .islands-shell{height:auto;min-height:100dvh;grid-template-rows:auto minmax(340px,60dvh) auto auto auto}
 }
 .islands-language{display:inline-flex;align-items:center;gap:3px;min-height:36px;padding:0 6px;color:#275646;background:#f9f2df;border:1px solid #d0c7ae;border-radius:9px;font-weight:800}
@@ -165,7 +176,7 @@
 /* Map-first phone layout: the active player's tint and dice replace repeated
    prose; the score and game history stay accessible through icon tabs. */
 .islands-mode button{display:inline-flex;align-items:center;justify-content:center;gap:5px}
-@media(max-width:899px){
+@media(max-width:899px), (orientation:portrait){
   .islands-shell{gap:3px;padding: max(3px,env(safe-area-inset-top)) max(5px,env(safe-area-inset-right)) max(3px,env(safe-area-inset-bottom)) max(5px,env(safe-area-inset-left))}
   .islands-header{padding:0 3px}
   .islands-header-controls{gap:5px}
