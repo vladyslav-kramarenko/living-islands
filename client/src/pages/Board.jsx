@@ -1,8 +1,10 @@
+import './trade-desk.css';
 import {tr, phrase, useLanguage, LanguageSwitch} from '../lib/i18n.jsx';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { ArtPreference, useArtAsset } from '../lib/art-preference.jsx';
+import { PROP_PHOTOS } from '../lib/realistic-art.js';
 import { MotionPreference } from '../lib/motion-preference.jsx';
-import { ArtPreference } from '../lib/art-preference.jsx';
 import { TurnClockBadge, TurnAlertPreference, useTurnAlerts } from '../lib/turn-clock-ui.jsx';
 import { useGameStore } from '../stores/gameStore';
 import { friendlyError } from '../lib/partykit-client';
@@ -13,7 +15,7 @@ import { tradeShortfall, wantedTrade } from '../lib/trade-preferences.js';
 import { HexBoard } from '../components/board/HexBoard';
 import { HistoryPanel } from '../components/HistoryPanel';
 import { TerrainHexBadge } from '../components/board/TerrainSymbol';
-import { canPlaceSettlement, canPlaceRoad } from '../../../shared/gameLogic.js';
+import { canPlaceSettlement, canPlaceRoad, BUILDING_COSTS } from '../../../shared/gameLogic.js';
 import { isArchipelago, isSea, routeKindForEdge } from '../../../shared/expansion-rules.js';
 import { isVertexOnEdge } from '../lib/hex-math';
 import { RESOURCE_LABELS, colorSeat, factionBgForSeat, factionForSeat, findWinner, rollSummary, shouldShowTradeDialog } from '../lib/game-ui';
@@ -392,7 +394,7 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
             <Icons.ArrowLeft size={20} />
           </button>
           <div className="islands-title"><strong>Living Islands</strong><span>{archipelago?phrase("Archipelago","Архипелаг","Архіпелаг"):""} {tr("ROOM")} {roomCode}</span></div>
-          <div className="flex items-center gap-1"><LanguageSwitch /><button type="button" className="islands-layout-toggle" onClick={togglePanelLayout} aria-label={panelLayout==='bottom'?phrase('Move panels to side','Панель сбоку','Панель збоку'):phrase('Move panels to bottom','Панель снизу','Панель знизу')} title={panelLayout==='bottom'?phrase('Move panels to side','Панель сбоку','Панель збоку'):phrase('Move panels to bottom','Панель снизу','Панель знизу')}><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/>{panelLayout==='bottom'?<path d="M15 4v16M17 8h2m-2 4h2m-2 4h2"/>:<path d="M3 14h18M7 17h3m4 0h3"/>}</svg></button><SettingsMenu onLeave={onLeave} roomCode={roomCode} /></div>
+          <div className="flex items-center gap-1"><LanguageSwitch /><FullscreenToggle notify={pushNotification}/><button type="button" className="islands-layout-toggle" onClick={togglePanelLayout} aria-label={panelLayout==='bottom'?phrase('Move panels to side','Панель сбоку','Панель збоку'):phrase('Move panels to bottom','Панель снизу','Панель знизу')} title={panelLayout==='bottom'?phrase('Move panels to side','Панель сбоку','Панель збоку'):phrase('Move panels to bottom','Панель снизу','Панель знизу')}><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/>{panelLayout==='bottom'?<path d="M15 4v16M17 8h2m-2 4h2m-2 4h2"/>:<path d="M3 14h18M7 17h3m4 0h3"/>}</svg></button><SettingsMenu onLeave={onLeave} roomCode={roomCode} /></div>
         </div>
 
         <div className="islands-players no-scrollbar">
@@ -481,6 +483,7 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
           phase={phase}
           myIndex={myIndex}
           prefs={tradePrefs}
+          locked={!online}
           updatePrefs={updateTradePrefs}
           onClose={() => setActiveTab('board')}
           pushNotification={pushNotification}
@@ -495,6 +498,7 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
           prefs={tradePrefs}
           offer={game.tradeOffer}
           from={players[game.tradeOffer.from]}
+          seat={players[game.tradeOffer.from]?colorSeat(players[game.tradeOffer.from], game.tradeOffer.from):0}
           me={me}
           client={client}
           pushNotification={pushNotification}
@@ -525,6 +529,8 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
         />
       ) : null}
 
+      {activeTab === 'costs' ? <BuildingCostsPanel seat={me?colorSeat(me,myIndex):0} onClose={()=>setActiveTab('board')}/> : null}
+
       {activeTab === 'log' ? <HistoryPanel game={game} client={client} onClose={() => setActiveTab('board')}/> : null}
 
       <BottomNav
@@ -536,6 +542,7 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
           { id: 'trade', label: tr("Trade"), icon: <Icons.Swap size={22} /> },
           { id: 'cards', label: tr("Cards"), icon: <Icons.Cards size={22} /> },
           { id: 'status', label: tr("Status"), icon: <Icons.People size={22} /> },
+          { id: 'costs', label: phrase('Building costs','Стоимость строительства','Вартість будівництва'), icon: <Icons.Hammer size={22} /> },
           { id: 'log', label: phrase("Game log","Журнал игры","Журнал гри"), icon: <Icons.Book size={22} /> },
         ]}
       />
@@ -934,56 +941,109 @@ function EmptyBoard() {
   );
 }
 
+// Fullscreen the document, not the map: body-level trade portals stay visible.
+function FullscreenToggle({notify}) {
+  useLanguage();
+  const [active,setActive]=useState(()=>!!document.fullscreenElement);
+  useEffect(()=>{
+    const sync=()=>setActive(!!document.fullscreenElement);
+    document.addEventListener('fullscreenchange',sync);
+    return ()=>document.removeEventListener('fullscreenchange',sync);
+  },[]);
+  if(!document.fullscreenEnabled||!document.documentElement.requestFullscreen) return null;
+  const label=active?phrase('Exit fullscreen','Выйти из полного экрана','Вийти з повноекранного режиму'):phrase('Enter fullscreen','На весь экран','На весь екран');
+  const toggle=async()=>{
+    try{
+      if(document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    }catch{notify(phrase('Fullscreen is unavailable in this browser.','Полный экран недоступен в этом браузере.','Повноекранний режим недоступний у цьому браузері.'));}
+  };
+  return <button type="button" className="islands-fullscreen-toggle" aria-label={label} title={label} aria-pressed={active} onClick={toggle}>
+    <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+      {active?<path d="M4 9h5V4m11 5h-5V4M4 15h5v5m11-5h-5v5"/>:<path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/>}
+    </svg>
+  </button>;
+}
+
 // ---------- Settings dropdown ------------------------------------------
 
 function SettingsMenu({ onLeave, roomCode }) {
   useLanguage();
-  const [open, setOpen] = useState(false);
-  useEffect(() => {
-    if (!open) return;
-    const onDoc = (e) => {
-      if (!e.target.closest?.('[data-settings-menu]')) setOpen(false);
-    };
-    document.addEventListener('mousedown', onDoc);
-    return () => document.removeEventListener('mousedown', onDoc);
-  }, [open]);
-  return (
-    <div data-settings-menu className="islands-settings-menu relative">
-      <button
-        type="button"
-        aria-label={tr("Settings")}
-        aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
-        className="rounded-full p-2 text-primary hover:bg-surface-container"
-      >
-        <Icons.Settings size={20} />
-      </button>
-      {open ? (
-        <div data-settings-dropdown className="absolute right-0 top-full mt-2 w-48 rounded-xl bg-surface-container shadow-ambient ring-1 ring-outline-variant/30 overflow-hidden">
-          <p className="px-4 pt-3 pb-1 text-xs font-bold text-on-surface-variant">{tr("ROOM")} {roomCode}</p>
-          <MotionPreference />
-          <ArtPreference />
-          <TurnAlertPreference />
-          <button
-            type="button"
-            className="w-full text-left px-4 py-3 text-sm font-semibold text-on-surface hover:bg-surface-high"
-            onClick={() => { setOpen(false); onLeave(); }}
-          >{tr("Leave expedition")} </button>
-        </div>
-      ) : null}
-    </div>
-  );
+  const [open,setOpen]=useState(false);
+  const trigger=useRef(null);
+  useEffect(()=>{
+    if(!open)return;
+    const onDoc=e=>{if(!e.target.closest?.('[data-settings-menu]'))setOpen(false);};
+    const onKey=e=>{if(e.key==='Escape'){setOpen(false);trigger.current?.focus();}};
+    document.addEventListener('pointerdown',onDoc);
+    document.addEventListener('keydown',onKey);
+    return ()=>{document.removeEventListener('pointerdown',onDoc);document.removeEventListener('keydown',onKey);};
+  },[open]);
+  return <div data-settings-menu className="islands-settings-menu relative">
+    <button ref={trigger} type="button" aria-label={tr('Settings')} aria-expanded={open} onClick={()=>setOpen(v=>!v)} className="settings-trigger"><Icons.Settings size={20}/></button>
+    {open&&<section data-settings-dropdown className="settings-desk" aria-label={tr('Settings')}>
+      <header className="settings-header"><div className="settings-title"><h2>{tr('Settings')}</h2><small>{tr('ROOM')} {roomCode}</small></div><button type="button" className="settings-close" aria-label={tr('Close')} onClick={()=>{setOpen(false);trigger.current?.focus();}}><Icons.X size={19}/></button></header>
+      <ArtPreference/>
+      <div className="settings-controls">
+        <MotionPreference/>
+        <TurnAlertPreference/>
+      </div>
+      <button type="button" className="settings-leave" onClick={()=>{setOpen(false);onLeave();}}><Icons.ArrowLeft size={18}/>{tr('Leave expedition')}</button>
+    </section>}
+  </div>;
+}
+
+// Read-only visual reference. The same engine constants validate purchases.
+function BuildingCostsPanel({seat,onClose}) {
+  useLanguage();
+  const heading=phrase('Building costs','Стоимость строительства','Вартість будівництва');
+  const items=[
+    ['road',tr('Road')],
+    ['settlement',tr('Settlement')],
+    ['city',tr('City')],
+    ['developmentCard',phrase('Development card','Карта развития','Карта розвитку')],
+  ];
+  return createPortal(<div className="trade-market-backdrop" onClick={onClose}>
+    <section className="trade-desk trade-market cost-reference" role="dialog" aria-label={heading} onClick={e=>e.stopPropagation()}>
+      <header className="trade-desk-header"><span className="trade-heading-icon"><Icons.Hammer size={22}/></span><h2>{heading}</h2><button type="button" className="trade-icon-button" aria-label={tr('Close')} onClick={onClose}><Icons.X size={20}/></button></header>
+      <div className="trade-desk-scroll">
+        {items.map(([kind,label])=><div className="cost-row" data-cost={kind} key={kind}>
+          <div className="cost-building" title={label} role="img" aria-label={label}><CostBuildingIcon kind={kind} seat={seat}/></div>
+          <span className="cost-equals" aria-hidden="true">=</span>
+          <RepeatedResourceCost cost={BUILDING_COSTS[kind]}/>
+        </div>)}
+      </div>
+    </section>
+  </div>,document.body);
+}
+
+function RepeatedResourceCost({cost}) {
+  return <div className="cost-resources" role="img" aria-label={RESOURCE_ORDER.filter(r=>cost[r]).map(r=>cost[r]+' '+tr(RESOURCE_LABELS[r])).join(', ')}>
+    {RESOURCE_ORDER.flatMap(r=>Array.from({length:cost[r]??0},(_,i)=>{
+      const Icon=ResourceIcons[r];return <span className="cost-resource" data-resource={r} key={r+i} title={tr(RESOURCE_LABELS[r])}><Icon size={31}/></span>;
+    }))}
+  </div>;
+}
+
+function CostBuildingIcon({kind,seat}) {
+  const art=kind==='settlement'?PROP_PHOTOS.cottages[seat]:kind==='city'?PROP_PHOTOS.cities[seat]:null;
+  const ready=useArtAsset(art);
+  if(ready)return <img className="cost-building-image" src={art} alt=""/>;
+  if(kind==='road')return <Icons.Road size={32}/>;
+  if(kind==='developmentCard')return <Icons.Cards size={32}/>;
+  if(kind==='city')return <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true" fill="#c8b18c" stroke="#39584a" strokeWidth="1.5" strokeLinejoin="round"><path d="M3 28V14l8-8 8 8v14zm15 0V10l6-6 5 6v18z"/><path d="M7 17h5v5H7zm15-4h4v5h-4zm-9 15v-6h4v6z" fill="#6c8979"/></svg>;
+  return <Icons.Home size={32}/>;
 }
 
 // ---------- Trade panel (bank + player-to-player) -----------------------
 
-function TradePanel({ me, game, client, isMyTurn, turnPhase, phase, myIndex, prefs, updatePrefs, onClose, pushNotification }) {
+function TradePanel({ me, game, client, isMyTurn, turnPhase, phase, myIndex, prefs, updatePrefs, onClose, pushNotification, locked=false }) {
   useLanguage();
   const [giveResource, setGiveResource] = useState(null);
   const [getResource, setGetResource] = useState(null);
   const [busy, setBusy] = useState(false);
 
-  const tradable = phase === 'playing' && isMyTurn && turnPhase === 'main';
+  const tradable = !locked && phase === 'playing' && isMyTurn && turnPhase === 'main';
   const ratios = game?.tradeRatios ?? {};
   const resources = me?.resources ?? {};
   const giveRatio = giveResource ? (ratios[giveResource] ?? 4) : null;
@@ -997,7 +1057,7 @@ function TradePanel({ me, game, client, isMyTurn, turnPhase, phase, myIndex, pre
     (resources[giveResource] ?? 0) >= (giveRatio ?? 4);
 
   const submit = async () => {
-    if (!canSubmit) return;
+    if (!canSubmit || busy) return;
     setBusy(true);
     try {
       await client.call('bankTrade', {
@@ -1028,7 +1088,7 @@ function TradePanel({ me, game, client, isMyTurn, turnPhase, phase, myIndex, pre
     setMode(next);
   };
 
-  const disabledCopy = !tradable
+  const disabledCopy = locked ? phrase('Reconnecting…','Восстанавливаем связь…','Відновлюємо зв’язок…') : !tradable
     ? (phase !== 'playing'
         ? tr("Trading opens after the setup phase.")
         : !isMyTurn
@@ -1039,285 +1099,160 @@ function TradePanel({ me, game, client, isMyTurn, turnPhase, phase, myIndex, pre
     : null;
 
   return createPortal(
-    <div
-      className="fixed inset-0 z-40 flex items-end justify-center bg-on-surface/40 backdrop-blur-sm"
-      onClick={onClose}
-    >
-      <div
-        className="w-full max-w-md mx-2 mb-[calc(96px+env(safe-area-inset-bottom))]"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <Card
-          tone="surface"
-          className="flex flex-col gap-3 max-h-[min(calc(100dvh-88px-env(safe-area-inset-bottom)-96px),720px)] overflow-y-auto"
-          padded={false}
-        >
-          {/* Sticky header inside the scrollable sheet */}
-          <div className="sticky top-0 z-10 -mx-0 px-5 pt-5 pb-3 bg-surface rounded-t-xl">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-on-surface">{tr("Marketplace")}</h2>
-              <button
-                type="button"
-                aria-label={tr("Close")}
-                onClick={onClose}
-                className="rounded-full p-1.5 text-on-surface-variant hover:bg-surface-container"
-              >
-                <Icons.X size={18} />
-              </button>
+    <div className="trade-market-backdrop" onClick={onClose}>
+      <section className="trade-desk trade-market" aria-label={tr("Marketplace")} role="dialog" onClick={e=>e.stopPropagation()}>
+        <header className="trade-desk-header">
+          <span className="trade-heading-icon"><Icons.Swap size={23}/></span>
+          <h2>{tr("Marketplace")}</h2>
+          <button type="button" className="trade-icon-button" aria-label={tr("Close")} onClick={onClose}><Icons.X size={20}/></button>
+        </header>
+        <div className="trade-tabs" role="tablist">
+          <TabButton active={mode === 'bank'} onClick={() => switchMode('bank')} label={tr("Bank")} icon={<Icons.Anchor size={19}/>}/>
+          <TabButton active={mode === 'players'} onClick={() => switchMode('players')} label={tr("With Players")} icon={<Icons.People size={19}/>}/>
+        </div>
+        <div className="trade-desk-scroll">
+          {disabledCopy && <p className="trade-notice" role="status">{disabledCopy}</p>}
+          {mode==='bank'?<>
+            <TradeRow label={tr("I give")} tone="give" selected={giveResource} onSelect={r=>{setGiveResource(r);if(r===getResource)setGetResource(null);}} resources={resources} ratios={ratios} disabled={!tradable||busy}/>
+            <TradeRow label={phrase('I receive','Получаю','Отримую')} tone="get" selected={getResource} onSelect={setGetResource} bank={game?.bank} exclude={giveResource} disabled={!tradable||busy}/>
+            {giveResource && getResource && <TradeExchange give={{[giveResource]:giveRatio}} receive={{[getResource]:1}} hand={resources}/>}
+            <div className="trade-actions">
+              <TradeAction onClick={onClose}>{tr("Cancel")}</TradeAction>
+              <TradeAction primary onClick={submit} disabled={!canSubmit||busy}>{busy?tr("Trading…"):tr("Complete Trade")}</TradeAction>
             </div>
-            {/* Segmented tabs */}
-            <div className="mt-3 inline-flex items-center rounded-full bg-surface-high p-0.5" role="tablist">
-              <TabButton active={mode === 'bank'} onClick={() => switchMode('bank')} label={tr("Bank")} />
-              <TabButton active={mode === 'players'} onClick={() => switchMode('players')} label={tr("With Players")} />
-            </div>
-          </div>
-
-          <div className="px-5 pb-5 flex flex-col gap-4">
-            {disabledCopy ? (
-              <p className="text-sm text-on-surface-variant">{disabledCopy}</p>
-            ) : null}
-
-            {mode === 'bank' ? (
-              <>
-                <p className="text-xs text-on-surface-variant">{tr("Trade with the bank. Ratio reflects the ports you sit on — 2:1 on a matching port, 3:1 on a generic, 4:1 otherwise.")} </p>
-                <TradeRow
-                  label={tr("I give")}
-                  selected={giveResource}
-                  onSelect={setGiveResource}
-                  resources={resources}
-                  ratios={ratios}
-                  disabled={!tradable}
-                />
-                <TradeRow
-                  label={tr("I want")}
-                  selected={getResource}
-                  onSelect={setGetResource}
-                  bank={game?.bank}
-                  disabled={!tradable}
-                />
-                {giveResource && getResource && giveResource !== getResource ? (
-                  <div className="rounded-md bg-surface-low p-3 text-sm text-on-surface">{tr("Trade")} <span className="font-bold text-primary"><ResourceAmount resource={giveResource} count={giveRatio}/></span>{' '}{tr("for")} <span className="font-bold text-primary"><ResourceAmount resource={getResource} count={1}/></span>
-                    {(resources[giveResource] ?? 0) < giveRatio ? (
-                      <span className="ml-2 text-secondary font-semibold">{tr("— need")} {giveRatio - (resources[giveResource] ?? 0)} {tr("more")}</span>
-                    ) : null}
-                  </div>
-                ) : null}
-                <div className="flex justify-end gap-2">
-                  <Button variant="tertiary" onClick={onClose}>{tr("Cancel")}</Button>
-                  <Button onClick={submit} disabled={!canSubmit || busy}>
-                    {busy ? tr("Trading…") : tr("Complete Trade")}
-                  </Button>
-                </div>
-              </>
-            ) : (
-              <>
-                <p className="text-xs text-on-surface-variant">{tr("Offer cards to the other players. Anyone can accept or decline.")} </p>
-                <TradePreferences prefs={prefs} update={updatePrefs}/>
-                <PlayerTradeSection
-                  me={me}
-                  game={game}
-                  client={client}
-                  myIndex={myIndex}
-                  tradable={tradable}
-                  onClose={onClose}
-                  pushNotification={pushNotification}
-                />
-              </>
-            )}
-          </div>
-        </Card>
-      </div>
-    </div>,
-    document.body
+          </>:<>
+            <PlayerTradeSection me={me} game={game} client={client} myIndex={myIndex} tradable={tradable} locked={locked} pushNotification={pushNotification}/>
+            <TradePreferences prefs={prefs} update={updatePrefs}/>
+          </>}
+        </div>
+      </section>
+    </div>,document.body
   );
 }
 
-// Small pill-tab component for the Marketplace's Bank / Players switch.
-function TabButton({ active, onClick, label }) {
-  useLanguage();
-  return (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={active}
-      onClick={onClick}
-      className={[
-        'rounded-full px-4 py-1.5 text-xs font-extrabold uppercase tracking-wider transition-colors',
-        active ? 'bg-primary text-on-primary shadow-ambient' : 'text-on-surface-variant hover:text-on-surface',
-      ].join(' ')}
-    >
-      {label}
-    </button>
-  );
+function TabButton({active,onClick,label,icon}) {
+  return <button type="button" role="tab" aria-selected={active} onClick={onClick}>{icon}{label}</button>;
+}
+
+const EMPTY = { brick: 0, lumber: 0, wool: 0, grain: 0, ore: 0 };
+const cleanTradeBundle=b=>Object.fromEntries(Object.entries(b).filter(([,n])=>n>0));
+const totalTradeBundle=b=>RESOURCE_ORDER.reduce((n,r)=>n+(b?.[r]??0),0);
+const overlapTrade=(a,b)=>RESOURCE_ORDER.some(r=>a?.[r]>0&&b?.[r]>0);
+
+function TradeAction({primary=false,danger=false,children,...props}) {
+  return <button type="button" className={'trade-action'+(primary?' trade-action-primary':danger?' trade-action-danger':'')} {...props}>{children}</button>;
+}
+function TradeExchange({give,receive,hand}) {
+  const side=(bundle,tone,sign,label)=><div className={'trade-exchange-side trade-'+tone}>
+    <h3>{label}</h3>
+    <div className="trade-exchange-items">
+      {RESOURCE_ORDER.filter(r=>bundle?.[r]>0).map(r=>{
+        const Icon=ResourceIcons[r],n=bundle[r];
+        const insufficient=tone==='give'&&hand&&(hand[r]??0)<n;
+        return <span className="trade-exchange-token" key={r} data-resource={r} data-insufficient={insufficient?'true':undefined}
+          role="img" aria-label={sign+n+' '+tr(RESOURCE_LABELS[r])} title={tr(RESOURCE_LABELS[r])}>
+          <Icon size={34}/><strong>{sign}{n}</strong>
+        </span>;
+      })}
+    </div>
+  </div>;
+  return <div className="trade-exchange">
+    {side(give,'give','−',tr('You give'))}
+    <span className="trade-exchange-arrow" aria-hidden="true"><Icons.Swap size={20}/></span>
+    {side(receive,'get','+',phrase('You receive','Вы получаете','Ви отримуєте'))}
+  </div>;
+}
+function MissingTrade({missing}) {
+  return Object.keys(missing).length>0?<p className="trade-notice trade-notice-warning" role="status">{phrase('Missing','Не хватает','Бракує')}: {describeBundle(missing)}</p>:null;
 }
 
 // ---------- Player trade builder ---------------------------------------
-
-const EMPTY = { brick: 0, lumber: 0, wool: 0, grain: 0, ore: 0 };
-
-function PlayerTradeSection({ me, game, client, myIndex, tradable, onClose, pushNotification }) {
+function PlayerTradeSection({me,game,client,myIndex,tradable,locked,pushNotification}) {
   useLanguage();
-  const [offer, setOffer] = useState({ ...EMPTY });
-  const [request, setRequest] = useState({ ...EMPTY });
-  const [busy, setBusy] = useState(false);
-  const myOffer = game?.tradeOffer?.from === myIndex ? game.tradeOffer : null;
+  const [offer,setOffer]=useState({...EMPTY});
+  const [request,setRequest]=useState({...EMPTY});
+  const [busy,setBusy]=useState(false);
+  const myOffer=game?.tradeOffer?.from===myIndex?game.tradeOffer:null;
   const [timeoutSeconds,setTimeoutSeconds]=useState(0);
-  const resources = me?.resources ?? {};
-
-  const adjust = (target, setTarget, resource, delta, max) => {
-    setTarget((prev) => {
-      const curr = prev[resource] ?? 0;
-      const next = Math.max(0, curr + delta);
-      if (max !== undefined && next > max) return prev;
-      return { ...prev, [resource]: next };
-    });
-  };
-
-  const totalOffer = RESOURCE_ORDER.reduce((s, r) => s + (offer[r] ?? 0), 0);
-  const totalRequest = RESOURCE_ORDER.reduce((s, r) => s + (request[r] ?? 0), 0);
-  // Official rules (F14): give at least one card, ask for at least one, and
-  // never the same resource on both sides.
-  const sameOnBothSides = RESOURCE_ORDER.some((r) => (offer[r] ?? 0) > 0 && (request[r] ?? 0) > 0);
-  const canPropose =
-    tradable &&
-    !myOffer &&
-    totalOffer > 0 &&
-    totalRequest > 0 &&
-    !sameOnBothSides &&
-    RESOURCE_ORDER.every((r) => (resources[r] ?? 0) >= (offer[r] ?? 0));
-
-  const propose = async () => {
-    if (!canPropose) return;
+  const resources=me?.resources??{};
+  const sameOnBothSides=overlapTrade(offer,request);
+  const missing=tradeShortfall(resources,offer);
+  const canPropose=tradable&&!myOffer&&totalTradeBundle(offer)>0&&totalTradeBundle(request)>0&&!sameOnBothSides&&!Object.keys(missing).length;
+  const propose=async()=>{
+    if(!canPropose||busy)return;
     setBusy(true);
-    try {
-      // Strip zeros — server expects non-empty amounts only.
-      const clean = (obj) =>
-        Object.fromEntries(Object.entries(obj).filter(([, v]) => v > 0));
-      await client.call('proposeTrade', { offer: clean(offer), request: clean(request), timeoutSeconds });
-      setOffer({ ...EMPTY });
-      setRequest({ ...EMPTY });
-    } catch (err) {
-      pushNotification(friendlyError(err, tr("Could not propose")));
-    } finally {
-      setBusy(false);
-    }
+    try{
+      await client.call('proposeTrade',{offer:cleanTradeBundle(offer),request:cleanTradeBundle(request),timeoutSeconds});
+      setOffer({...EMPTY});setRequest({...EMPTY});
+    }catch(err){pushNotification(friendlyError(err,tr('Could not propose')));}
+    finally{setBusy(false);}
   };
-
-  const cancel = async () => {
+  const cancel=async()=>{
+    if(busy||locked)return;
     setBusy(true);
-    try { await client.call('cancelTrade'); }
-    catch (err) { pushNotification(friendlyError(err, tr("Could not cancel"))); }
-    finally { setBusy(false); }
+    try{await client.call('cancelTrade');}
+    catch(err){pushNotification(friendlyError(err,tr('Could not cancel')));}
+    finally{setBusy(false);}
   };
-
-  if (myOffer) {
-    return (
-      <div className="mt-3 rounded-md bg-surface-low p-3 flex flex-col gap-3">
-        <div className="text-sm text-on-surface">
-          <p className="font-bold flex justify-between items-center gap-2">{tr("Your offer is on the table.")}<TradeCountdown expiresAt={myOffer.expiresAt}/></p>
-          <p className="mt-1 text-on-surface-variant">{tr("You give")} {describeBundle(myOffer.offer)} {tr("· You want")} {describeBundle(myOffer.request)}
-          </p>
-        </div>
-        {game.players.filter((_,i)=>i!==myIndex).map(p=><p key={p.id} className="text-xs flex justify-between gap-2"><span>{p.name}</span><strong>{myOffer.responses?.[p.id]==='decline'?tr('Decline'):myOffer.responses?.[p.id]==='counter'?phrase('Counteroffer','Встречное','Зустрічна'):phrase('Pending','Ожидание','Очікування')}</strong></p>)}
-        {Object.entries(myOffer.counters??{}).map(([id,c])=>{
-          const missing=tradeShortfall(resources,c.request);
-          const resolve=async accept=>{
-            setBusy(true);
-            try{await client.call('resolveCounter',{tradeId:myOffer.id,counterPlayerId:id,accept});}
-            catch(err){pushNotification(friendlyError(err,phrase('Could not complete counteroffer','Не удалось выполнить встречный обмен','Не вдалося виконати зустрічний обмін')));}
-            finally{setBusy(false);}
-          };
-          return <div key={id} className="rounded-lg bg-surface p-3 flex flex-col gap-2">
-            <strong className="text-sm">{game.players.find(p=>p.id===id)?.name} · {phrase('Counteroffer','Встречное предложение','Зустрічна пропозиція')}</strong>
-            <p className="text-sm">{tr('You give')} {describeBundle(c.request)}</p><p className="text-sm">{tr('You want')} {describeBundle(c.offer)}</p>
-            {Object.keys(missing).length>0&&<p className="text-xs font-semibold text-secondary">{phrase('Missing','Не хватает','Бракує')} {describeBundle(missing)}</p>}
-            <div className="flex justify-end gap-2"><Button variant="secondary" disabled={busy} onClick={()=>resolve(false)}>{tr('Decline')}</Button><Button disabled={busy||Object.keys(missing).length>0} onClick={()=>resolve(true)}>{tr('Accept')}</Button></div>
-          </div>;
-        })}
-        <Button variant="secondary" onClick={cancel} disabled={busy}>{tr("Cancel Offer")}</Button>
-      </div>
-    );
-  }
-
-  return (
-    <div className="mt-3 flex flex-col gap-3">
-      <BundleBuilder
-        label={tr("You give")}
-        bundle={offer}
-        resources={resources}
-        setBundle={setOffer}
-        limit
-        disabled={!tradable || busy}
-      />
-      <BundleBuilder
-        label={tr("You want")}
-        bundle={request}
-        setBundle={setRequest}
-        disabled={!tradable || busy}
-      />
-      {sameOnBothSides ? (
-        <p className="text-xs font-semibold text-secondary">{tr("You can’t give and ask for the same resource.")}</p>
-      ) : null}
-      <label className="flex justify-between items-center gap-2 text-sm">
-        {phrase('Offer expires after','Предложение истекает через','Пропозиція спливає через')}
-        <select value={timeoutSeconds} onChange={e=>setTimeoutSeconds(Number(e.target.value))} className="rounded-md bg-surface-high px-3 py-2">
-          <option value={0}>{phrase('No limit','Без ограничения','Без обмеження')}</option>{[15,30,60].map(n=><option key={n} value={n}>{n} {phrase('sec','сек','сек')}</option>)}
-        </select>
-      </label>
-      <Button onClick={propose} disabled={!canPropose || busy}>
-        {busy ? tr("Offering…") : tr("Offer to everyone")}
-      </Button>
-    </div>
-  );
+  if(myOffer)return <div className="trade-stack">
+    <div className="trade-status-heading"><strong>{tr('Your offer is on the table.')}</strong><TradeCountdown expiresAt={myOffer.expiresAt}/></div>
+    <TradeExchange give={myOffer.offer} receive={myOffer.request} hand={resources}/>
+    <div className="trade-replies">{game.players.map((p,i)=>i===myIndex?null:<div key={p.id}>
+      <PlayerAvatar seat={colorSeat(p,i)} name={p.name} size={25}/><span>{p.name}</span>
+      <strong>{myOffer.responses?.[p.id]==='decline'?tr('Decline'):myOffer.responses?.[p.id]==='counter'?phrase('Counteroffer','Встречное','Зустрічна'):phrase('Pending','Ожидание','Очікування')}</strong>
+    </div>)}</div>
+    {Object.entries(myOffer.counters??{}).map(([id,c])=>{
+      const missing=tradeShortfall(resources,c.request);
+      const i=game.players.findIndex(p=>p.id===id),p=game.players[i];
+      const resolve=async accept=>{
+        if(locked||busy)return;
+        setBusy(true);
+        try{await client.call('resolveCounter',{tradeId:myOffer.id,counterPlayerId:id,accept});}
+        catch(err){pushNotification(friendlyError(err,phrase('Could not complete counteroffer','Не удалось выполнить встречный обмен','Не вдалося виконати зустрічний обмін')));}
+        finally{setBusy(false);}
+      };
+      return <section key={id} className="trade-counter-card trade-stack">
+        <div className="trade-status-heading"><PlayerAvatar seat={p?colorSeat(p,i):0} name={p?.name} size={30}/><strong>{p?.name} · {phrase('Counteroffer','Встречное предложение','Зустрічна пропозиція')}</strong></div>
+        <TradeExchange give={c.request} receive={c.offer} hand={resources}/>
+        <MissingTrade missing={missing}/>
+        <div className="trade-actions"><TradeAction danger disabled={busy||locked} onClick={()=>resolve(false)}>{tr('Decline')}</TradeAction><TradeAction primary disabled={busy||locked||!!Object.keys(missing).length} onClick={()=>resolve(true)}>{tr('Accept')}</TradeAction></div>
+      </section>;
+    })}
+    <TradeAction danger onClick={cancel} disabled={busy||locked}>{tr('Cancel Offer')}</TradeAction>
+  </div>;
+  return <div className="trade-stack">
+    <BundleBuilder label={tr('You give')} tone="give" bundle={offer} opposite={request} resources={resources} setBundle={setOffer} disabled={!tradable||busy}/>
+    <BundleBuilder label={tr('You want')} tone="get" bundle={request} opposite={offer} setBundle={setRequest} disabled={!tradable||busy}/>
+    {sameOnBothSides&&<p className="trade-notice trade-notice-warning">{tr('You can’t give and ask for the same resource.')}</p>}
+    <MissingTrade missing={missing}/>
+    <label className="trade-timeout"><span>{phrase('Offer expires after','Предложение истекает через','Пропозиція спливає через')}</span>
+      <select value={timeoutSeconds} disabled={!tradable||busy} onChange={e=>setTimeoutSeconds(Number(e.target.value))}>
+        <option value={0}>{phrase('No limit','Без ограничения','Без обмеження')}</option>{[15,30,60].map(n=><option key={n} value={n}>{n} {phrase('sec','сек','сек')}</option>)}
+      </select>
+    </label>
+    <TradeAction primary onClick={propose} disabled={!canPropose||busy}>{busy?tr('Offering…'):tr('Offer to everyone')}</TradeAction>
+  </div>;
 }
 
-function BundleBuilder({ label, bundle, resources, setBundle, limit = false, disabled }) {
-  useLanguage();
-  return (
-    <div>
-      <p className="text-xs font-bold uppercase tracking-wider text-on-surface/60 mb-2">{label}</p>
-      <div className="flex flex-col gap-1.5">
-        {RESOURCE_ORDER.map((r) => {
-          const Icon = ResourceIcons[r];
-          const tint = HUD_TINTS[r] ?? 'text-on-surface';
-          const count = bundle[r] ?? 0;
-          const have = resources?.[r];
-          const max = limit && resources ? resources[r] : undefined;
-          return (
-            <div key={r} className="flex items-center justify-between rounded-md bg-surface p-2 px-3">
-              <span className="flex items-center gap-2">
-                <span className={`shrink-0 ${tint}`} aria-hidden="true">{Icon ? <Icon size={28} /> : null}</span>
-                <span className="flex flex-col">
-                  <span className="sr-only">{tr(RESOURCE_LABELS[r])}</span>
-                  {have !== undefined ? <span className="text-[10px] text-on-surface-variant">{tr("have")} {have}</span> : null}
-                </span>
-              </span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  disabled={disabled || count <= 0}
-                  onClick={() => setBundle((p) => ({ ...p, [r]: Math.max(0, (p[r] ?? 0) - 1) }))}
-                  className="h-7 w-7 rounded-full bg-surface-high text-on-surface font-bold disabled:opacity-30"
-                  aria-label={`Less ${tr(RESOURCE_LABELS[r])}`}
-                >−</button>
-                <span className="min-w-[1.5ch] text-center text-sm font-extrabold">{count}</span>
-                <button
-                  type="button"
-                  disabled={disabled || (max !== undefined && count >= max)}
-                  onClick={() => setBundle((p) => ({
-                    ...p,
-                    [r]: (max !== undefined ? Math.min(max, (p[r] ?? 0) + 1) : (p[r] ?? 0) + 1),
-                  }))}
-                  className="h-7 w-7 rounded-full bg-surface-high text-on-surface font-bold disabled:opacity-30"
-                  aria-label={`More ${tr(RESOURCE_LABELS[r])}`}
-                >+</button>
-              </div>
-            </div>
-          );
-        })}
-      </div>
+function BundleBuilder({label,tone,bundle,opposite,resources,setBundle,disabled}) {
+  const adjust=(r,delta,max)=>setBundle(prev=>({...prev,[r]:delta<0?Math.max(0,(prev[r]??0)-1):Math.min(max,(prev[r]??0)+1)}));
+  return <fieldset className={'trade-builder trade-'+tone}>
+    <legend>{label} <span className="trade-total">{totalTradeBundle(bundle)}</span></legend>
+    <div className="trade-resource-grid">
+      {RESOURCE_ORDER.map(r=>{
+        const Icon=ResourceIcons[r],count=bundle[r]??0,have=resources?.[r]??0;
+        const max=resources?have:Infinity;
+        const name=tr(RESOURCE_LABELS[r]);
+        return <div key={r} className="trade-builder-tile" data-selected={count>0} data-insufficient={count>max}>
+          <button type="button" className="trade-add" disabled={disabled||count>=max||opposite?.[r]>0} aria-label={label+': '+phrase('Add','Добавить','Додати')+' '+name} title={name}
+            onClick={()=>adjust(r,1,max)}><Icon size={32}/><span className="trade-qty" aria-hidden="true">{count}</span><span className="trade-plus" aria-hidden="true">+</span></button>
+          {resources&&<span className="trade-have">{tr('have')} {have}</span>}
+          <button type="button" className="trade-remove" disabled={disabled||count<=0} aria-label={label+': '+phrase('Remove','Убрать','Прибрати')+' '+name} onClick={()=>adjust(r,-1,max)}>−</button>
+          <output className="sr-only" aria-live="polite">{name}: {count}</output>
+        </div>;
+      })}
     </div>
-  );
+  </fieldset>;
 }
 
 function ResourceAmount({resource,count}) {
@@ -1333,7 +1268,7 @@ function describeBundle(bundle) {
 
 // ---------- Incoming trade modal (renders for all non-proposers) --------
 
-function IncomingTradeModal({offer,from,me,client,prefs,pushNotification,locked=false}){
+function IncomingTradeModal({offer,from,seat,me,client,prefs,pushNotification,locked=false}){
   useLanguage();
   const [busy,setBusy]=useState(false);
   const [expanded,setExpanded]=useState(()=>!prefs.quiet&&wantedTrade(offer,prefs));
@@ -1342,79 +1277,62 @@ function IncomingTradeModal({offer,from,me,client,prefs,pushNotification,locked=
   const [want,setWant]=useState({...EMPTY});
   const missing=tradeShortfall(me?.resources,offer.request);
   const canAccept=Object.keys(missing).length===0;
-  const clean=b=>Object.fromEntries(Object.entries(b).filter(([,n])=>n>0));
-  const counterValid=Object.keys(clean(give)).length>0&&Object.keys(clean(want)).length>0&&
-    !RESOURCE_ORDER.some(r=>give[r]>0&&want[r]>0)&&Object.keys(tradeShortfall(me?.resources,give)).length===0;
+  const counterMissing=tradeShortfall(me?.resources,give);
+  const counterValid=totalTradeBundle(give)>0&&totalTradeBundle(want)>0&&!overlapTrade(give,want)&&Object.keys(counterMissing).length===0;
   const submit=async(type,payload)=>{
+    if(busy||locked)return;
     setBusy(true);
     try{await client.call(type,{...payload,...(offer.id?{tradeId:offer.id}:{})});}
     catch(err){pushNotification(friendlyError(err,tr('Trade response failed')));}
     finally{setBusy(false);}
   };
-  return createPortal(<div className="fixed z-50 bottom-[calc(110px+env(safe-area-inset-bottom))] left-3 w-[calc(100%-24px)] max-w-sm pointer-events-none" aria-label={tr('Incoming Offer')}>
-    {expanded?<Card tone="surface" className="pointer-events-auto shadow-lg flex flex-col gap-3 max-h-[65dvh] overflow-y-auto">
-      <div className="flex items-start justify-between gap-2">
-        <div><p className="text-xs font-bold uppercase tracking-wide text-on-surface/50">{tr('Incoming Offer')} <TradeCountdown expiresAt={offer.expiresAt}/></p>
-        <h2 className="text-lg font-bold text-on-surface">{from?.name??tr('Someone')} {tr('proposes a trade')}</h2></div>
-        <button type="button" onClick={()=>setExpanded(false)} aria-label={phrase('Minimize offer','Свернуть обмен','Згорнути обмін')} className="rounded-full bg-surface-high p-2 font-bold">−</button>
+  const name=from?.name??tr('Someone');
+  return createPortal(<aside className="trade-incoming-dock" aria-label={tr('Incoming Offer')}>
+    {expanded?<section className="trade-desk trade-incoming">
+      <header className="trade-desk-header">
+        <PlayerAvatar name={name} seat={seat} size={34}/>
+        <div className="trade-sender"><span>{counter?phrase('Counteroffer','Встречное предложение','Зустрічна пропозиція'):tr('Incoming Offer')}</span><h2 title={name}>{name}</h2></div>
+        <TradeCountdown expiresAt={offer.expiresAt}/>
+        <button type="button" onClick={()=>setExpanded(false)} aria-label={phrase('Minimize offer','Свернуть обмен','Згорнути обмін')} className="trade-icon-button">−</button>
+      </header>
+      <div className="trade-desk-scroll">
+        {!counter?<>
+          <TradeExchange give={offer.request} receive={offer.offer} hand={me?.resources}/>
+          <MissingTrade missing={missing}/>
+        </>:<>
+          <BundleBuilder label={tr('You give')} tone="give" bundle={give} opposite={want} resources={me?.resources??{}} setBundle={setGive} disabled={locked||busy}/>
+          <BundleBuilder label={tr('You want')} tone="get" bundle={want} opposite={give} setBundle={setWant} disabled={locked||busy}/>
+          <MissingTrade missing={counterMissing}/>
+        </>}
       </div>
-      {!counter?<div className="rounded-md bg-surface-low p-3 text-sm space-y-1">
-        <p>{tr('They give:')} {describeBundle(offer.offer)}</p><p>{tr('They want:')} {describeBundle(offer.request)}</p>
-        {!canAccept&&<p className="text-xs text-secondary font-semibold">{tr("You don't have what they're asking for.")} {phrase('Missing','Не хватает','Бракує')}: {describeBundle(missing)}</p>}
-      </div>:<div className="flex flex-col gap-2">
-        <BundleBuilder label={tr('You give')} bundle={give} resources={me?.resources} setBundle={setGive} limit disabled={locked||busy}/>
-        <BundleBuilder label={tr('You want')} bundle={want} setBundle={setWant} disabled={locked||busy}/>
-      </div>}
-      <div className="flex flex-wrap justify-end gap-2">
-        {counter?<><Button variant="tertiary" onClick={()=>setCounter(false)}>{tr('Cancel')}</Button><Button disabled={!counterValid||locked||busy} onClick={()=>submit('counterTrade',{offer:clean(give),request:clean(want)})}>{phrase('Send counteroffer','Отправить встречное','Надіслати зустрічну')}</Button></>:
-        <><Button variant="secondary" disabled={busy||locked} onClick={()=>submit('respondToTrade',{accept:false})}>{tr('Decline')}</Button>
-        {offer.id&&<Button variant="tertiary" disabled={locked||busy} onClick={()=>{setGive({...EMPTY,...offer.request});setWant({...EMPTY,...offer.offer});setCounter(true);}}>{phrase('Counter','Встречное','Зустрічна')}</Button>}
-        <Button disabled={busy||locked||!canAccept} onClick={()=>submit('respondToTrade',{accept:true})}>{tr('Accept')}</Button></>}
-      </div>
-    </Card>:<button type="button" onClick={()=>setExpanded(true)} className="pointer-events-auto rounded-full bg-primary text-on-primary shadow-lg px-4 py-3 font-bold text-sm inline-flex items-center gap-2">
-      <Icons.Swap size={20}/>{tr('Incoming Offer')} · {from?.name}<TradeCountdown expiresAt={offer.expiresAt}/>
+      <footer className="trade-actions">
+        {counter?<><TradeAction onClick={()=>setCounter(false)}>{tr('Cancel')}</TradeAction><TradeAction primary disabled={!counterValid||locked||busy} onClick={()=>submit('counterTrade',{offer:cleanTradeBundle(give),request:cleanTradeBundle(want)})}>{phrase('Send counteroffer','Отправить встречное','Надіслати зустрічну')}</TradeAction></>:
+        <><TradeAction danger disabled={busy||locked} onClick={()=>submit('respondToTrade',{accept:false})}>{tr('Decline')}</TradeAction>
+        {offer.id&&<TradeAction disabled={locked||busy} onClick={()=>{setGive({...EMPTY,...offer.request});setWant({...EMPTY,...offer.offer});setCounter(true);}}>{phrase('Counter','Встречное','Зустрічна')}</TradeAction>}
+        <TradeAction primary disabled={busy||locked||!canAccept} onClick={()=>submit('respondToTrade',{accept:true})}>{tr('Accept')}</TradeAction></>}
+      </footer>
+    </section>:<button type="button" onClick={()=>setExpanded(true)} className="trade-minimized">
+      <Icons.Swap size={20}/><span>{tr('Incoming Offer')} · {name}</span><TradeCountdown expiresAt={offer.expiresAt}/>
     </button>}
-  </div>,document.body);
+  </aside>,document.body);
 }
 
-function TradeRow({ label, selected, onSelect, resources, ratios, bank, disabled }) {
-  useLanguage();
-  return (
-    <div>
-      <p className="text-xs font-bold uppercase tracking-wider text-on-surface/60 mb-2">{label}</p>
-      <div className="grid grid-cols-5 gap-2">
-        {RESOURCE_ORDER.map((r) => {
-          const Icon = ResourceIcons[r];
-          const active = selected === r;
-          const count = resources?.[r];
-          const ratio = ratios?.[r];
-          const left = bank?.[r];
-          const empty = left === 0; // the bank has none to give (F12)
-          return (
-            <button
-              key={r}
-              type="button"
-              disabled={disabled || empty}
-              onClick={() => onSelect(active ? null : r)}
-              className={[
-                'flex flex-col items-center gap-0.5 rounded-md px-2 py-2 text-xs font-bold transition-all',
-                active ? 'bg-primary text-on-primary shadow-ambient -translate-y-0.5' : 'bg-surface-high text-on-surface',
-                disabled || empty ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer hover:bg-surface-highest',
-              ].join(' ')}
-            >
-              <span aria-hidden="true" className={active ? 'text-on-primary' : HUD_TINTS[r] ?? ''}>
-                {Icon ? <Icon size={28} /> : null}
-              </span>
-              <span className="sr-only">{tr(RESOURCE_LABELS[r])}</span>
-              {count !== undefined ? <span className="text-[10px] opacity-80">{tr("have")} {count}</span> : null}
-              {ratio !== undefined ? <span className="text-[10px] opacity-80">{ratio}:1</span> : null}
-              {left !== undefined ? <span className="text-[10px] opacity-80">{empty ? tr("bank empty") : `bank ${left}`}</span> : null}
-            </button>
-          );
-        })}
-      </div>
+function TradeRow({label,tone,selected,onSelect,resources,ratios,bank,exclude,disabled}) {
+  return <fieldset className={'trade-builder trade-'+tone}>
+    <legend>{label}</legend>
+    <div className="trade-resource-grid">
+      {RESOURCE_ORDER.map(r=>{
+        const Icon=ResourceIcons[r],active=selected===r,have=resources?.[r]??0,ratio=ratios?.[r]??4,left=bank?.[r];
+        const unavailable=r===exclude||left===0||(resources&&have<ratio);
+        return <button key={r} type="button" className="trade-bank-tile" aria-pressed={active} disabled={disabled||unavailable} aria-label={label+': '+tr(RESOURCE_LABELS[r])}
+          title={tr(RESOURCE_LABELS[r])} onClick={()=>onSelect(active?null:r)}>
+          <Icon size={34}/>
+          <strong>{resources?ratio+':1':'+1'}</strong>
+          {resources?<small>{tr('have')} {have}</small>:left!==undefined?<small>{tr('Bank')} {left}</small>:null}
+        </button>;
+      })}
     </div>
-  );
+  </fieldset>;
 }
 
 // ---------- Dev card panel ---------------------------------------------
@@ -1543,7 +1461,7 @@ function DevCardPanel({ me, game, client, isMyTurn, turnPhase, phase, onClose, p
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-lg font-bold text-on-surface">{tr("Development Cards")}</h2>
-              <p className="text-xs text-on-surface-variant">{tr("Costs")} <strong>{tr("1 Ore · 1 Hay · 1 Sheep")}</strong> {tr("per card.")} {deckLeft} {tr("left in the deck.")} </p>
+              <div className="flex items-center flex-wrap gap-2 mt-1"><RepeatedResourceCost cost={BUILDING_COSTS.developmentCard}/><span className="text-xs text-on-surface-variant">{deckLeft} {tr("left in the deck.")}</span></div>
             </div>
             <button
               type="button"
