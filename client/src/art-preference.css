@@ -1,0 +1,23 @@
+/* Keep the hand's five recognizably shaped photographs large on phones.
+ * The count badge replaces the old side-by-side space; accessible name stays
+ * on the resource chip, not on the decorative image. */
+html[data-islands-art="realistic"] .game-resource-hud .islands-resource{
+  position:relative;min-height:49px;padding:2px 4px;overflow:visible;
+  align-items:center;justify-content:center;gap:0;
+  background:linear-gradient(145deg,#fffaf0,#e8dcc0);
+}
+html[data-islands-art="realistic"] .game-resource-hud .islands-resource svg{
+  width:44px;height:44px;max-width:100%;flex-shrink:0;
+  filter:drop-shadow(0 1px 1px #53402240);
+}
+html[data-islands-art="realistic"] .game-resource-hud .islands-resource-count{
+  position:absolute;right:1px;bottom:1px;min-width:19px;height:19px;padding:0 3px;
+  display:flex;align-items:center;justify-content:center;
+  border-radius:6px;background:#244839;color:#fffbe9;border:1px solid #f8f1d8;
+  font-size:13px;line-height:1;font-weight:900;box-shadow:0 1px 2px #32382c40;
+}
+@media(max-width:360px){
+  html[data-islands-art="realistic"] .game-resource-hud .islands-resource{min-height:44px;padding:1px 2px}
+  html[data-islands-art="realistic"] .game-resource-hud .islands-resource svg{width:40px;height:40px}
+}
+html[data-islands-art="realistic"] .inline-resource svg{width:27px;height:27px}

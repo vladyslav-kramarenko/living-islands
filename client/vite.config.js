@@ -46,6 +46,12 @@ export default defineConfig({
         navigateFallback: '/index.html',
         runtimeCaching: [
           {
+            // Optional art assets are cached on first use, not installed with the default SVG mode.
+            urlPattern: ({url,sameOrigin}) => sameOrigin && /\/assets\/[^/]+\.webp$/.test(url.pathname),
+            handler: 'CacheFirst',
+            options: {cacheName:'living-islands-realistic-art',expiration:{maxEntries:35,maxAgeSeconds:30*24*60*60}},
+          },
+          {
             // Realtime traffic to the room Durable Object is never cached.
             urlPattern: ({ url }) => url.pathname.startsWith('/parties/'),
             handler: 'NetworkOnly',

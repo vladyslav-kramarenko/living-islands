@@ -1,6 +1,7 @@
 import { test, expect, waitFor } from './fixtures.js';
 
 test('map zoom, living tiles and language switching work on a phone', async ({page,app,tableFor,browserName}) => {
+  await page.addInitScript(()=>localStorage.setItem('islands-art-style-v1','illustrated'));
   const session=await app.createGame();
   const table=tableFor(session.roomCode);
   table.uiPlayerId=session.playerId;
@@ -114,6 +115,7 @@ test('map zoom, living tiles and language switching work on a phone', async ({pa
 });
 
 test('large map selection is sent to the server and renders 30 tiles', async ({page,app,tableFor})=>{
+  await page.addInitScript(()=>localStorage.setItem('islands-art-style-v1','illustrated'));
   const session=await app.createGame({extended:true});
   const table=tableFor(session.roomCode);
   table.uiPlayerId=session.playerId;
