@@ -19,11 +19,27 @@ const tree = (x,y,s,phase) => group(x,y,s,
   path('M0 -40 -9 -22 -3 -24 0 -20Z','#6ba979')+
   path('M-12 -17 -16 -8 0 -3 0 -12Z','#38845f')));
 const sheep = (x,y,s,phase) => group(x,y,s,
-  anim('wander',phase,ellipse(0,3,10,3,'#3e5835',.24)+
-    path('M-5 0v5 M4 0v5 M-1 0v4 M7 0v4','none','stroke="#67534b" stroke-width="1.8" stroke-linecap="round"')+
-    path('M-9 -3Q-12 -9 -6 -10Q-5 -15 1 -12Q7 -15 10 -9Q15 -8 10 -2Q6 2 -3 0Q-8 2 -9 -3Z','#f5e9d2')+
-    path('M-8 -5Q-2 -1 9 -4Q10 2 2 2Q-7 2 -8 -5Z','#d3c2a6')+
-    anim('graze',phase,ellipse(10,-6,4.5,4,'#584e4b')+ellipse(12,-7,1,1,'#f8ebd7'))));
+  anim('wander',phase,
+    `<g data-pasture-sheep="true" transform="scale(${phase%2?-1:1} 1)">`+
+    ellipse(0,4,13,4,'#3e5835',.23)+
+    // Four hooves, not just rectangular pegs.
+    path('M-7 0l-1 6h2.4L-4 0ZM-1 0v6h2L3 0ZM4 0l-1 5h2l2-5ZM8-1l1 6h2V-1Z','#786755')+
+    path('M-8 6h2.4M-1 6h2M3 5h2M9 5h2','none','stroke="#4b4338" stroke-width="1.4" stroke-linecap="round"')+
+    // Layered cream fleece with scalloped silhouette.
+    path('M-11-3Q-15-7-11-10Q-12-14-6-14Q-3-18 2-15Q7-17 9-12Q14-12 14-7Q16-3 10 0Q7 3 2 1Q-2 4-7 1Q-12 2-11-3Z','#f8ebd2')+
+    path('M-11-4Q-7-1-3-2Q1 1 5-2Q9-1 13-5Q14-1 10 0Q7 3 2 1Q-2 4-7 1Q-12 2-11-4Z','#c9b99a')+
+    ellipse(-7,-9,3.9,3.4,'#fff4df',.72)+ellipse(2,-11,4.4,3.6,'#fff4df',.69)+
+    anim('graze',phase,
+      // Three-quarter face: two ears, two small eyes and a distinct muzzle.
+      path('M7-10Q2-13 3-9Q4-6 8-7M15-10Q20-13 19-9Q18-6 15-7','#62574d','stroke="#4d473d" stroke-width=".55"')+
+      path('M7-12Q10-15 14-12Q17-11 17-6Q16-1 12 0Q8 0 6-5Q5-9 7-12Z','#817367','stroke="#50483e" stroke-width=".7"')+
+      path('M8-12Q10-15 14-12L14-10 9-10Z','#ead9ba')+
+      ellipse(9,-7.4,.9,1.1,'#302d27')+ellipse(14.2,-7.4,.9,1.1,'#302d27')+
+      ellipse(9.1,-7.7,.3,.3,'#fff5de')+ellipse(14.3,-7.7,.3,.3,'#fff5de')+
+      ellipse(11.7,-2.9,3.3,2.3,'#b99d8a')+
+      ellipse(10.6,-3.2,.55,.42,'#5a4d43')+ellipse(12.8,-3.2,.55,.42,'#5a4d43')+
+      path('M11.7-2.5v1.1','none','stroke="#625047" stroke-width=".55" stroke-linecap="round"'))+
+    '</g>'));
 const wheat = (x,y,s,phase) => group(x,y,s,anim('wheat',phase,
   path('M0 0 Q-2 -12 1 -24 M0 -8 L-6 -14 M0 -13 L6 -19','none','stroke="#a8772c" stroke-width="1.4" stroke-linecap="round"')+
   path('M1 -24Q-4 -25 -2 -18Q2 -15 1 -24ZM-1 -15Q-8 -20 -7 -13Q-4 -9 -1 -15ZM2 -17Q9 -23 8 -16Q5 -12 2 -17Z','#ffe09a')+
@@ -101,7 +117,7 @@ export const terrainCss = `
 .li-bob{animation:li-bob 4s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
 @keyframes li-sway{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(9deg)}}
 @keyframes li-wander{0%,100%{transform:translate(0,0)}45%,60%{transform:translate(17px,7px)}}
-@keyframes li-graze{0%,100%{transform:rotate(0)}45%,65%{transform:rotate(28deg)}}
+@keyframes li-graze{0%,100%{transform:rotate(0)}45%,65%{transform:rotate(16deg)}}
 @keyframes li-drift{0%,100%{transform:translateX(-16px)}50%{transform:translateX(19px)}}
 @keyframes li-dust{0%,100%{transform:translateX(-16px);opacity:.15}50%{transform:translateX(20px);opacity:.85}}
 @keyframes li-bird{0%,100%{transform:translate(-19px,5px)}50%{transform:translate(22px,-7px)}}
