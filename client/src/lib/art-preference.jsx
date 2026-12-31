@@ -2,8 +2,8 @@ import {useEffect,useSyncExternalStore} from 'react';
 import {phrase,useLanguage} from './i18n.jsx';
 const KEY='islands-art-style-v1';
 const VALID=new Set(['illustrated','realistic']);
-const normalize=value=>VALID.has(value)?value:'illustrated';
-let style='illustrated';
+const normalize=value=>VALID.has(value)?value:'realistic';
+let style='realistic';
 try{style=normalize(localStorage.getItem(KEY))}catch{}
 const subscribers=new Set();
 const subscribe=fn=>{subscribers.add(fn);return ()=>subscribers.delete(fn)};

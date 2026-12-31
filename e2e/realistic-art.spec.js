@@ -1,6 +1,6 @@
 import {test,expect,waitFor} from './fixtures.js';
 
-test('realistic art is opt-in, uses local terrain/resource photos, preserves zoom and can revert',async({page,app,tableFor})=>{
+test('realistic art is default, uses local terrain/resource photos, preserves zoom and can revert',async({page,app,tableFor})=>{
   const asked=[];
   page.on('request',request=>{if(request.url().includes('.webp'))asked.push(request.url())});
   const session=await app.createGame({extended:true});
@@ -12,13 +12,9 @@ test('realistic art is opt-in, uses local terrain/resource photos, preserves zoo
   const board=page.locator('svg.island-map-svg');
   await expect(board).toBeVisible();
   const n=Object.keys(table.view.hexes).length;
-  await expect(board).toHaveAttribute('data-art-style','illustrated');
-  expect(asked).toHaveLength(0);
-  await page.getByRole('button',{name:'Settings'}).tap();
-  await page.getByLabel('Art style').selectOption('realistic');
-  await page.getByRole('button',{name:'Settings'}).tap();
   await expect(board).toHaveAttribute('data-art-style','realistic');
   await expect(board.locator('[data-terrain-photo]')).toHaveCount(n);
+  expect(asked.length).toBeGreaterThan(0);
   await expect(page.locator('.game-resource-hud [data-resource-photo]')).toHaveCount(5);
   await expect(board.locator('[data-hex]')).toHaveCount(n);
   await expect(board.locator('[data-port-photo]')).toHaveCount(table.view.ports.length);
@@ -43,9 +39,18 @@ test('realistic art is opt-in, uses local terrain/resource photos, preserves zoo
   await page.reload();
   await expect(board).toHaveAttribute('data-art-style','realistic');
   await expect(board.locator('[data-terrain-photo]')).toHaveCount(n);
+  await page.screenshot({path:test.info().outputPath('realistic-mobile.png'),animations:'disabled'});
   await page.getByRole('button',{name:'Settings'}).tap();
   await page.getByLabel('Art style').selectOption('illustrated');
   await page.getByRole('button',{name:'Settings'}).tap();
   await expect(board.locator('[data-terrain-photo]')).toHaveCount(0);
   await expect(board.locator('[data-terrain-lighting]')).toHaveCount(n);
+  await page.screenshot({path:test.info().outputPath('illustrated-mobile.png'),animations:'disabled'});
+  await page.reload();
+  await expect(board).toHaveAttribute('data-art-style','illustrated');
+  await expect(board.locator('[data-terrain-lighting]')).toHaveCount(n);
+  await page.getByRole('button',{name:'Settings'}).tap();
+  await page.getByLabel('Art style').selectOption('realistic');
+  await page.getByRole('button',{name:'Settings'}).tap();
+  await expect(board.locator('[data-terrain-photo]')).toHaveCount(n);
 });

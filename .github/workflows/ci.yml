@@ -100,6 +100,16 @@ jobs:
         run: npm run test:e2e
         env:
           CI: true
+      - name: Upload private mobile artwork comparison
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile-art-comparison
+          path: |
+            test-results/**/realistic-mobile.png
+            test-results/**/illustrated-mobile.png
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Upload Playwright traces
         if: failure()
         uses: actions/upload-artifact@v4
