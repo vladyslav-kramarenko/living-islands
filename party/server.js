@@ -31,6 +31,7 @@ import * as GameLogic from '../shared/gameLogic.js';
 import { validate } from './validate.js';
 import { identifyTrade, tradeExpired, checkTrade, counterTrade, resolveCounter } from '../shared/tradeOptions.js';
 import { nextBotWork, planBotAction, fallbackBotAction } from './bots.js';
+import { appendHistory, historyKey, historyPageBounds, HISTORY_META_KEY } from '../shared/history.js';
 
 export class ClubCatanServer extends Server {
   // Let the Durable Object hibernate between messages. Idle rooms cost nothing
@@ -41,6 +42,7 @@ export class ClubCatanServer extends Server {
 
   /** Authoritative game object. Loaded in onStart, written by persist(). */
   game = null;
+  historyMeta = null;
 
   // Spectators join once the game is already running. They receive gameState
   // updates but their hands/dev cards aren't rendered (we send the
@@ -56,6 +58,7 @@ export class ClubCatanServer extends Server {
   /** Runs on first start and after every hibernation wake / eviction. */
   async onStart() {
     this.game = (await this.ctx.storage.get('game')) ?? null;
+    this.historyMeta = this.game ? (await this.ctx.storage.get(HISTORY_META_KEY)) ?? null : null;
   }
 
   /**
@@ -63,8 +66,18 @@ export class ClubCatanServer extends Server {
    * or a `wrangler deploy` mid-game loses nothing. One row write per call.
    * Also (re)arms the idle-cleanup alarm.
    */
-  async persist() {
-    await this.ctx.storage.put({ game: this.game, lastActivity: Date.now() });
+  async persist(historyEvent = null) {
+    const values={game:this.game,lastActivity:Date.now()};
+    const addition=appendHistory(this.historyMeta,this.game??{},historyEvent);
+    if(addition){
+      values[HISTORY_META_KEY]=addition.meta;
+      values[historyKey(addition.record.seq)]=addition.record;
+    }
+    await this.ctx.storage.put(values);
+    if(addition){
+      this.historyMeta=addition.meta;
+      if(addition.prune)await this.ctx.storage.delete(addition.prune);
+    }
     await this.armRoomAlarm();
   }
 
@@ -140,9 +153,10 @@ export class ClubCatanServer extends Server {
 
   async expireTradeIfNeeded(){
     if(!tradeExpired(this.game))return false;
+    const playerId=this.game.players[this.game.tradeOffer?.from]?.id;
     this.game.tradeOffer=null;
     this.broadcast({type:'tradeCancelled',expired:true});
-    await this.persist();
+    await this.persist({type:'tradeCancelled',playerId});
     this.broadcastGameState();
     return true;
   }
@@ -352,6 +366,7 @@ const HANDLERS = {
       settings
     );
     this.game.createdAt = Date.now();
+    this.historyMeta = null;
     this.bindPlayer(conn, playerId);
     await this.persist();
     this.ack(conn, ackId, true, {
@@ -555,7 +570,7 @@ const HANDLERS = {
     const result = GameLogic.startGame(game);
     if (result.success) {
       this.broadcast({ type: 'gameStarted', turnOrder: result.turnOrder });
-      await this.persist();
+      await this.persist({type:'gameStarted',playerId});
       this.broadcastGameState();
     }
     this.ack(conn, ackId, result.success, result.success ? result : result.error);
@@ -616,7 +631,7 @@ const HANDLERS = {
         // players wondering why a roll paid nothing.
         this.broadcast({ type: 'bankShortage', fromRoll: result.roll.total, shortages: result.shortages });
       }
-      await this.persist();
+      await this.persist({type:'diceRolled',playerId,total:result.roll.total,gains:result.resourceGains});
       this.broadcastGameState();
     }
     this.ack(conn, ackId, result.success, result.success ? result : result.error);
@@ -628,7 +643,7 @@ const HANDLERS = {
     if (!playerId || !game) return;
     const result = GameLogic.discardCards(game, playerId, resources);
     if (result.success) {
-      await this.persist();
+      await this.persist({type:'cardsDiscarded',playerId});
       this.broadcastGameState();
     }
     this.ack(conn, ackId, result.success, result.success ? result : result.error);
@@ -646,7 +661,7 @@ const HANDLERS = {
         this.sendToPlayer(thief, { type: 'stealResult', variant: 'stole', resource, otherPlayer: victimName });
         this.sendToPlayer(victim, { type: 'stealResult', variant: 'stolen', resource, otherPlayer: thiefName });
       }
-      await this.persist();
+      await this.persist({type:'robberMoved',playerId});
       this.broadcastGameState();
     }
     this.ack(conn, ackId, result.success, result.success ? result : result.error);
@@ -666,7 +681,7 @@ const HANDLERS = {
       this.broadcast({ type: 'settlementPlaced', vertexKey, playerId });
       // A settlement can cut someone's road and move Longest Road (F06).
       this.maybeBroadcastAchievement('longestRoad', priorLongestRoad, game.longestRoadPlayer);
-      await this.persist();
+      await this.persist({type:'settlementPlaced',playerId});
       this.broadcastGameState();
     }
     this.ack(conn, ackId, result.success, result.success ? result : result.error);
@@ -682,7 +697,7 @@ const HANDLERS = {
     if (result.success) {
       this.broadcast({ type: 'roadPlaced', edgeKey, playerId });
       this.maybeBroadcastAchievement('longestRoad', priorLongestRoad, game.longestRoadPlayer);
-      await this.persist();
+      await this.persist({type:'roadPlaced',playerId});
       this.broadcastGameState();
     }
     this.ack(conn, ackId, result.success, result.success ? result : result.error);
@@ -695,7 +710,7 @@ const HANDLERS = {
     const result = GameLogic.upgradeToCity(game, playerId, vertexKey);
     if (result.success) {
       this.broadcast({ type: 'cityBuilt', vertexKey, playerId });
-      await this.persist();
+      await this.persist({type:'cityBuilt',playerId});
       this.broadcastGameState();
     }
     this.ack(conn, ackId, result.success, result.success ? result : result.error);
@@ -711,7 +726,7 @@ const HANDLERS = {
     if (!playerId || !game) return;
     const result = GameLogic.buyDevCard(game, playerId);
     if (result.success) {
-      await this.persist();
+      await this.persist({type:'devCardBought',playerId});
       this.broadcastGameState();
     }
     this.ack(conn, ackId, result.success, result.success ? result : result.error);
@@ -727,7 +742,7 @@ const HANDLERS = {
       // What the card did, so every phone can say it (U34).
       this.broadcast({ type: 'devCardPlayed', cardType, playerId, ...(result.played ?? {}) });
       this.maybeBroadcastAchievement('largestArmy', priorLargestArmy, game.largestArmyPlayer);
-      await this.persist();
+      await this.persist({type:'devCardPlayed',playerId});
       this.broadcastGameState();
     }
     this.ack(conn, ackId, result.success, result.success ? result : result.error);
@@ -743,7 +758,7 @@ const HANDLERS = {
     if (!playerId || !game) return;
     const result = GameLogic.bankTrade(game, playerId, giveResource, giveAmount, getResource);
     if (result.success) {
-      await this.persist();
+      await this.persist({type:giveAmount===2||giveAmount===3?'portTrade':'bankTrade',playerId});
       // Only a successful maritime trade through an owned port dispatches
       // a decorative ship. The animation discloses no resource-card counts.
       if (giveAmount===2 || giveAmount===3) {
@@ -765,7 +780,7 @@ const HANDLERS = {
     if (result.success) {
       identifyTrade(game,crypto.randomUUID(),timeoutSeconds);
       this.broadcast({ type: 'tradeProposed', from: playerId, offer, request });
-      await this.persist();
+      await this.persist({type:'tradeProposed',playerId});
       this.broadcastGameState();
     }
     this.ack(conn, ackId, result.success, result.success ? result : result.error);
@@ -779,13 +794,14 @@ const HANDLERS = {
     const active=checkTrade(game,tradeId);
     if(!active.success)return this.ack(conn,ackId,false,active.error);
     if(game.tradeOffer.responses?.[playerId])return this.ack(conn,ackId,false,'You already responded to this offer');
+    const counterpartyId=game.players[game.tradeOffer?.from]?.id;
     const result = GameLogic.respondToTrade(game, playerId, accept);
     if (result.success) {
       this.broadcast({
         type: result.traded ? 'tradeAccepted' : 'tradeDeclined',
         by: playerId,
       });
-      await this.persist();
+      await this.persist({type:result.traded?'tradeAccepted':'tradeDeclined',playerId,counterpartyId});
       this.broadcastGameState();
     } else if (result.voided) {
       // The proposer no longer holds the offered cards. The engine left the
@@ -794,7 +810,7 @@ const HANDLERS = {
       const proposer = game.players[game.tradeOffer?.from]?.name ?? 'The proposer';
       game.tradeOffer = null;
       this.broadcast({ type: 'tradeVoided', reason: `${proposer} no longer has the cards` });
-      await this.persist();
+      await this.persist({type:'tradeVoided',playerId});
       this.broadcastGameState();
     }
     this.ack(conn, ackId, result.success, result.success ? result : result.error);
@@ -806,7 +822,7 @@ const HANDLERS = {
     if(await this.expireTradeIfNeeded())return this.ack(conn,ackId,false,'Trade offer expired');
     const result=counterTrade(game,playerId,tradeId,offer,request);
     if(result.success){
-      await this.persist();
+      await this.persist({type:'tradeProposed',playerId});
       this.broadcastGameState();
     }
     this.ack(conn,ackId,result.success,result.success?result:result.error);
@@ -819,7 +835,7 @@ const HANDLERS = {
     const result=resolveCounter(game,playerId,tradeId,counterPlayerId,accept);
     if(result.success){
       if(result.traded)this.broadcast({type:'tradeAccepted',by:counterPlayerId});
-      await this.persist();
+      await this.persist({type:result.traded?'tradeAccepted':'tradeDeclined',playerId:result.traded?counterPlayerId:playerId,counterpartyId:result.traded?playerId:null});
       this.broadcastGameState();
     }
     this.ack(conn,ackId,result.success,result.success?result:result.error);
@@ -832,7 +848,7 @@ const HANDLERS = {
     const result = GameLogic.cancelTrade(game, playerId);
     if (result.success) {
       this.broadcast({ type: 'tradeCancelled' });
-      await this.persist();
+      await this.persist({type:'tradeCancelled',playerId});
       this.broadcastGameState();
     }
     this.ack(conn, ackId, result.success, result.success ? result : result.error);
@@ -859,7 +875,7 @@ const HANDLERS = {
       } else {
         this.broadcast({ type: 'turnEnded', playerId });
       }
-      await this.persist();
+      await this.persist({type:'turnEnded',playerId});
       this.broadcastGameState();
     }
     this.ack(conn, ackId, result.success, result.success ? result : result.error);
@@ -883,7 +899,7 @@ const HANDLERS = {
           currentBuilder: game.players[game.specialBuildIndex]?.id,
         });
       }
-      await this.persist();
+      await this.persist({type:'specialBuildEnded',playerId});
       this.broadcastGameState();
     }
     this.ack(conn, ackId, result.success, result.success ? result : result.error);
@@ -892,6 +908,23 @@ const HANDLERS = {
   // --------------------------------------------------------------------------
   // QUERIES
   // --------------------------------------------------------------------------
+
+  /** Same read permissions as the room's board; no per-seat secrets or hands. */
+  async getHistory(conn,{before},ackId) {
+    if(!['player','spectator'].includes(conn.state?.role))return this.ack(conn,ackId,false,'Not in a game');
+    const game=this.requireGame(conn,ackId);
+    if(!game)return;
+    const meta=this.historyMeta;
+    const {start,end}=historyPageBounds(meta,before);
+    const keys=Array.from({length:Math.max(0,end-start+1)},(_,i)=>historyKey(start+i));
+    const stored=keys.length?await this.ctx.storage.get(keys):new Map();
+    const records=keys.map(k=>stored.get(k)).filter(Boolean);
+    this.ack(conn,ackId,true,{
+      records,latest:meta?.last??0,first:meta?.first??1,
+      hasMore:!!meta&&start>meta.first,partial:meta?.partial??true,
+      stats:game.phase==='finished'?meta?.stats??null:null,
+    });
+  },
 
   async getPlayersOnHex(conn, { hexKey }, ackId) {
     const playerId = this.requirePlayer(conn, ackId);

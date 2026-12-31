@@ -225,6 +225,11 @@ export const VALIDATORS = {
   ping: NO_PAYLOAD,
 
   // queries / chat
+  getHistory: (p) => {
+    if(p.before==null)return {};
+    if(!Number.isSafeInteger(p.before)||p.before<1)fail('Invalid history cursor');
+    return {before:p.before};
+  },
   getPlayersOnHex: (p) => ({ hexKey: hexKey(p.hexKey) }),
   chatMessage: (p) => ({ message: chat(p.message) }),
 };
