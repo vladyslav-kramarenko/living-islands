@@ -961,41 +961,28 @@ function FullscreenToggle({notify}) {
 
 function SettingsMenu({ onLeave, roomCode }) {
   useLanguage();
-  const [open, setOpen] = useState(false);
-  useEffect(() => {
-    if (!open) return;
-    const onDoc = (e) => {
-      if (!e.target.closest?.('[data-settings-menu]')) setOpen(false);
-    };
-    document.addEventListener('mousedown', onDoc);
-    return () => document.removeEventListener('mousedown', onDoc);
-  }, [open]);
-  return (
-    <div data-settings-menu className="islands-settings-menu relative">
-      <button
-        type="button"
-        aria-label={tr("Settings")}
-        aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
-        className="rounded-full p-2 text-primary hover:bg-surface-container"
-      >
-        <Icons.Settings size={20} />
-      </button>
-      {open ? (
-        <div data-settings-dropdown className="absolute right-0 top-full mt-2 w-48 rounded-xl bg-surface-container shadow-ambient ring-1 ring-outline-variant/30 overflow-hidden">
-          <p className="px-4 pt-3 pb-1 text-xs font-bold text-on-surface-variant">{tr("ROOM")} {roomCode}</p>
-          <ArtPreference />
-          <MotionPreference />
-          <TurnAlertPreference />
-          <button
-            type="button"
-            className="w-full text-left px-4 py-3 text-sm font-semibold text-on-surface hover:bg-surface-high"
-            onClick={() => { setOpen(false); onLeave(); }}
-          >{tr("Leave expedition")} </button>
-        </div>
-      ) : null}
-    </div>
-  );
+  const [open,setOpen]=useState(false);
+  const trigger=useRef(null);
+  useEffect(()=>{
+    if(!open)return;
+    const onDoc=e=>{if(!e.target.closest?.('[data-settings-menu]'))setOpen(false);};
+    const onKey=e=>{if(e.key==='Escape'){setOpen(false);trigger.current?.focus();}};
+    document.addEventListener('pointerdown',onDoc);
+    document.addEventListener('keydown',onKey);
+    return ()=>{document.removeEventListener('pointerdown',onDoc);document.removeEventListener('keydown',onKey);};
+  },[open]);
+  return <div data-settings-menu className="islands-settings-menu relative">
+    <button ref={trigger} type="button" aria-label={tr('Settings')} aria-expanded={open} onClick={()=>setOpen(v=>!v)} className="settings-trigger"><Icons.Settings size={20}/></button>
+    {open&&<section data-settings-dropdown className="settings-desk" aria-label={tr('Settings')}>
+      <header className="settings-header"><div className="settings-title"><h2>{tr('Settings')}</h2><small>{tr('ROOM')} {roomCode}</small></div><button type="button" className="settings-close" aria-label={tr('Close')} onClick={()=>{setOpen(false);trigger.current?.focus();}}><Icons.X size={19}/></button></header>
+      <ArtPreference/>
+      <div className="settings-controls">
+        <MotionPreference/>
+        <TurnAlertPreference/>
+      </div>
+      <button type="button" className="settings-leave" onClick={()=>{setOpen(false);onLeave();}}><Icons.ArrowLeft size={18}/>{tr('Leave expedition')}</button>
+    </section>}
+  </div>;
 }
 
 // Read-only visual reference. The same engine constants validate purchases.

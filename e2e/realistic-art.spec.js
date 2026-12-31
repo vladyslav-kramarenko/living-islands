@@ -57,7 +57,9 @@ test('realistic art is default, uses local terrain/resource photos, preserves zo
   await expect(board.locator('[data-terrain-photo]')).toHaveCount(n);
   await page.screenshot({path:test.info().outputPath('realistic-mobile.png'),animations:'disabled'});
   await page.getByRole('button',{name:'Settings'}).tap();
-  await page.getByLabel('Art style').selectOption('illustrated');
+  await expect(page.getByRole('button',{name:'Realistic',exact:true})).toHaveAttribute('aria-pressed','true');
+  await page.getByRole('button',{name:'Illustrated',exact:true}).tap();
+  await expect(page.getByRole('button',{name:'Illustrated',exact:true})).toHaveAttribute('aria-pressed','true');
   await page.getByRole('button',{name:'Settings'}).tap();
   await expect(board.locator('[data-terrain-photo]')).toHaveCount(0);
   await expect(board.locator('.li-photo-window')).toHaveCount(0);
@@ -67,7 +69,7 @@ test('realistic art is default, uses local terrain/resource photos, preserves zo
   await expect(board).toHaveAttribute('data-art-style','illustrated');
   await expect(board.locator('[data-terrain-lighting]')).toHaveCount(n);
   await page.getByRole('button',{name:'Settings'}).tap();
-  await page.getByLabel('Art style').selectOption('realistic');
+  await page.getByRole('button',{name:'Realistic',exact:true}).tap();
   await page.getByRole('button',{name:'Settings'}).tap();
   await expect(board.locator('[data-terrain-photo]')).toHaveCount(n);
 });

@@ -1,5 +1,7 @@
 import {useEffect,useSyncExternalStore} from 'react';
 import {phrase,useLanguage} from './i18n.jsx';
+import {TERRAIN_PHOTOS} from './realistic-art.js';
+import {terrainArt,WIDTH,HEIGHT} from './living-terrain.js';
 const KEY='islands-art-style-v1';
 const VALID=new Set(['illustrated','realistic']);
 const normalize=value=>VALID.has(value)?value:'realistic';
@@ -21,13 +23,26 @@ export function setArtStyle(value){
 export function ArtPreference(){
   useLanguage();
   const value=useArtStyle();
-  return <label className="flex flex-col gap-1 px-4 py-3 text-xs font-bold text-on-surface-variant">
-    {phrase('Art style','Стиль графики','Стиль графіки')}
-    <select className="rounded-lg border border-outline-variant bg-surface p-2 text-sm text-on-surface" aria-label={phrase('Art style','Стиль графики','Стиль графіки')} value={value} onChange={e=>setArtStyle(e.currentTarget.value)}>
-      <option value="illustrated">{phrase('Illustrated','Иллюстрации','Ілюстрації')}</option>
-      <option value="realistic">{phrase('Realistic','Реалистичная','Реалістична')}</option>
-    </select>
-  </label>;
+  const options=[
+    ['illustrated',phrase('Illustrated','Мультяшная','Мультяшна')],
+    ['realistic',phrase('Realistic','Реалистичная','Реалістична')],
+  ];
+  const label=phrase('Art style','Стиль графики','Стиль графіки');
+  return <section className="settings-art" role="group" aria-label={label}>
+    <h3>{label}</h3>
+    <div className="settings-art-options">
+      {options.map(([id,name])=><button type="button" key={id} className="settings-art-option" aria-label={name} aria-pressed={value===id} onClick={()=>setArtStyle(id)}>
+        <span className="settings-art-preview">
+          {id==='realistic'?<img src={TERRAIN_PHOTOS.forest} alt="" loading="lazy"/>:
+            <svg className="settings-art-illustration" viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+              <g dangerouslySetInnerHTML={{__html:terrainArt('forest',42)}}/>
+            </svg>}
+          {value===id&&<span className="settings-art-check" aria-hidden="true">✓</span>}
+        </span>
+        <span className="settings-art-label">{name}</span>
+      </button>)}
+    </div>
+  </section>;
 }
 
 // Preload each unique local image at most once, and only when selected.
