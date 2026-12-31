@@ -19,7 +19,7 @@ test('map zoom, living tiles and language switching work on a phone', async ({pa
   await expect(smallPort.locator('[data-dock-walkway]')).toHaveCount(2);
   await expect(largePort.locator('[data-dock-walkway]')).toHaveCount(3);
   await expect(largePort.locator('[data-dock-walkway=shore]')).toHaveCount(2);
-  await expect(largePort.locator('[data-port-boat]')).toHaveCount(2);
+  await expect(svg.locator('[data-port-boat]')).toHaveCount(0);
   await expect(smallPort.locator('[data-port-building=mini-fort] [data-port-sign="2:1"]')).toHaveCount(1);
   await expect(largePort.locator('[data-port-building=fort] [data-port-sign="3:1"]')).toHaveCount(1);
   await expect(smallPort.locator('[data-port-tower]')).toHaveCount(2);

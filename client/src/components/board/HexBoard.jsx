@@ -478,16 +478,6 @@ function DockPlatform({wide}){
     {[-1,1].map(sign=><g key={sign}><rect x={sign*w/2-2} y={-h/2-1} width="4" height={h+2} rx="1.3" fill="#6c472b" stroke="#513823" strokeWidth=".75"/><circle cx={sign*w/2} cy={-h/2} r="1.5" fill="#f1ca91"/></g>)}
   </g>;
 }
-function HarborBoat({x,y,angle=0,large=false,color}){
-  return <g transform={`translate(${x} ${y}) rotate(${angle}) scale(${large?1.15:.92})`} data-port-boat={large?'cargo':'skiff'}>
-    <ellipse cx="1" cy="2" rx="7.7" ry="17" fill="#193c49" opacity=".5"/>
-    <path d="M0-16Q8-7 7 5L5 12Q0 16-5 12L-7 5Q-8-7 0-16Z" fill="#76482f" stroke="#3f3b2b" strokeWidth="1.1"/>
-    <path d="M0-12Q5-6 4.5 5L3.5 10Q0 13-3.5 10L-4.5 5Q-5-6 0-12Z" fill="#e6bf86" stroke="#a16b42" strokeWidth=".8"/>
-    <path d="M-4-4H4M-5 4H5" stroke="#885b3b" strokeWidth="1.4"/>
-    {large?<><rect x="-3.5" y="-4.5" width="7" height="8" rx="1" fill={color} stroke="#35534f" strokeWidth=".8"/><path d="M-3 1L3-3M-3-3L3 1" stroke="#fff3cc" strokeWidth=".6" opacity=".65"/></>:<path d="M0-8V8M0-7L4 1H0" fill="#fff3d4" stroke="#795f43" strokeWidth=".85"/>}
-    <path d="M0-14v-4" stroke="#dfc49b" strokeWidth=".9"/>
-  </g>;
-}
 // Neutral trading buildings stand on their own sea platforms, distinct from
 // faction-coloured houses on land. The exchange sign is part of the facade.
 function PortHouse({wide,Icon,ratio,color}){
@@ -553,8 +543,7 @@ const PortMarker = memo(function PortMarker({ port }) {
         {wide?<DockWalkway x1={0} y1={23} x2={0} y2={60} width={14} role="quay"/>:
           <g transform="translate(0 17)"><DockPlatform wide={false}/></g>}
         <DockPlatform wide={wide}/>
-        <HarborBoat x={wide?-35:-23} y={wide?28:25} large={wide} color={color} angle={wide?-8:14}/>
-        {wide&&<HarborBoat x={32} y={32} large color={color} angle={12}/>}
+
       </g>
       <g transform={`translate(${px} ${py})`}>
         <PortHouse wide={wide} Icon={Icon} ratio={ratio} color={color}/>
