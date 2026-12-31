@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import * as GL from '../shared/gameLogic.js';
 import {validate} from '../party/validate.js';
+import {nextBotWork,planBotAction} from '../party/bots.js';
 import {identifyTrade,tradeExpired,checkTrade,counterTrade,resolveCounter} from '../shared/tradeOptions.js';
 import {normalizeTradePrefs,tradeShortfall,wantedTrade,shouldAutoDecline} from '../client/src/lib/trade-preferences.js';
 
@@ -64,5 +65,15 @@ const make=()=>{
  assert(validate('resolveCounter',{tradeId:pid(99),counterPlayerId:pid(2),accept:true}).ok);
  assert(!validate('resolveCounter',{tradeId:pid(99),counterPlayerId:pid(2),accept:'yes'}).ok);
  assert(validate('respondToTrade',{accept:false}).ok);
+}
+{
+ const g=make();g.players[0].botDifficulty='hard';g.players[0].botTradeUntil=Date.now()+9000;
+ g.tradeOffer.expiresAt=Date.now()+30000;
+ assert(counterTrade(g,pid(2),pid(99),{ore:2},{lumber:1}).success);
+ assert(GL.respondToTrade(g,pid(3),false).success);
+ const work=nextBotWork(g);assert.equal(work.kind,'counter');
+ const action=planBotAction(GL.getPlayerView(g,pid(1)),work,'hard',{seed:42});
+ assert.equal(action.type,'resolveCounter');assert(validate(action.type,action.payload).ok);
+ assert(resolveCounter(g,pid(1),pid(99),pid(2),action.payload.accept).success);
 }
 console.log('Trade options: expiration, counters, privacy, affordability, validation and preferences passed.');
