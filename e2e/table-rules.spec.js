@@ -43,7 +43,7 @@ test('house rules chosen on the Create screen reach the lobby and the server', a
   await table.addBots(1);
   await waitFor(() => table.view?.settings);
   expect(table.view.settings).toEqual({
-    dice: 'balanced', friendlyRobber: true, hideBank: true, victoryPoints: 12, discardLimit: 9, robberFreeRounds: 2,
+    dice: 'balanced', friendlyRobber: true, hideBank: true, victoryPoints: 12, discardLimit: 9, robberFreeRounds: 2, clockMode: 'off',
   });
 });
 

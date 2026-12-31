@@ -11,7 +11,7 @@ import { vertexPixel, edgeEndpoints, hexToPixel, parseVertexKey, parseEdgeKey, H
 /** SVG user-space point → viewport CSS px, scrolling the board into view first. */
 export async function toScreen(page, ux, uy) {
   return page.evaluate(
-    ({ ux, uy }) => {
+    async ({ ux, uy }) => {
       const svg = document.querySelector('svg[aria-label="Catan board"]');
       if (!svg) return null;
       const pt = svg.createSVGPoint();
@@ -30,21 +30,40 @@ export async function toScreen(page, ux, uy) {
         }
         return { top, bottom: bottom - 12 };
       };
-      let p = pt.matrixTransform(svg.getScreenCTM());
-      let b = band();
-      if (p.y < b.top || p.y > b.bottom) {
-        window.scrollBy(0, p.y - (b.top + b.bottom) / 2);
-        p = pt.matrixTransform(svg.getScreenCTM());
-        b = band();
+      // A turn transition changes panel height, then ResizeObserver updates
+      // the camera's viewBox. Wait for the rendered point to settle across
+      // two frames before firing the actual touchscreen tap.
+      let p, b, last, stable=0;
+      for(let i=0;i<12;i++){
+        await new Promise(resolve=>requestAnimationFrame(resolve));
+        p=pt.matrixTransform(svg.getScreenCTM());
+        b=band();
+        if(p.y<b.top||p.y>b.bottom){
+          const delta=p.y-(b.top+b.bottom)/2;
+          const shell=svg.closest('.islands-shell');
+          if(shell&&shell.scrollHeight>shell.clientHeight)shell.scrollBy(0,delta);
+          else window.scrollBy(0,delta);
+        }
+        if(last&&Math.hypot(last.x-p.x,last.y-p.y)<.15)stable++;
+        else stable=0;
+        last=p;
+        if(stable>=2&&p.y>=b.top&&p.y<=b.bottom)break;
       }
-      return { x: p.x, y: p.y, clear: p.y >= b.top && p.y <= b.bottom };
+      p=pt.matrixTransform(svg.getScreenCTM());b=band();
+      const hit=document.elementFromPoint(p.x,p.y);
+      return {
+        x:p.x,y:p.y,clear:p.y>=b.top&&p.y<=b.bottom,
+        hitBoard:svg.contains(hit),
+        hit:hit?.closest('[data-vertex],[data-edge],[data-hex]')?.outerHTML.slice(0,160)??hit?.tagName,
+      };
     },
     { ux, uy }
   );
 }
 
 async function tapAt(page, pt) {
-  if (!pt) return false;
+  if (!pt) throw new Error('Board did not render a touchscreen point');
+  if (!pt.clear || !pt.hitBoard) throw new Error('Board point obstructed: '+JSON.stringify(pt));
   await page.touchscreen.tap(pt.x, pt.y);
   return true;
 }

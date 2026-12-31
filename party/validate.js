@@ -12,6 +12,7 @@
  * reaching here (see onMessage), and types with no payload accept anything.
  */
 
+import { TRADE_TIMEOUTS } from '../shared/tradeOptions.js';
 import { DEV_CARDS, RESOURCE_KEYS, settingsError } from '../shared/gameLogic.js';
 
 export class ValidationError extends Error {}
@@ -207,16 +208,28 @@ export const VALIDATORS = {
     giveAmount: amount(p.giveAmount, 'Give amount'),
     getResource: resourceKey(p.getResource),
   }),
-  proposeTrade: (p) => ({
-    offer: resourceMap(p.offer, 'offer'),
-    request: resourceMap(p.request, 'request'),
+  proposeTrade: (p) => {
+    if(p.timeoutSeconds!==undefined && !TRADE_TIMEOUTS.includes(p.timeoutSeconds))fail('Invalid trade timeout');
+    return {offer:resourceMap(p.offer,'offer'),request:resourceMap(p.request,'request'),
+      ...(p.timeoutSeconds!==undefined?{timeoutSeconds:p.timeoutSeconds}:{})};
+  },
+  respondToTrade: (p) => ({ accept: bool(p.accept, 'accept'), ...(p.tradeId!==undefined?{tradeId:playerId(p.tradeId,'Trade')}:{}) }),
+  counterTrade: (p) => ({
+    tradeId:playerId(p.tradeId,'Trade'),offer:resourceMap(p.offer,'offer'),request:resourceMap(p.request,'request'),
   }),
-  respondToTrade: (p) => ({ accept: bool(p.accept, 'accept') }),
+  resolveCounter: (p) => ({
+    tradeId:playerId(p.tradeId,'Trade'),counterPlayerId:playerId(p.counterPlayerId),accept:bool(p.accept,'accept'),
+  }),
 
   // liveness
   ping: NO_PAYLOAD,
 
   // queries / chat
+  getHistory: (p) => {
+    if(p.before==null)return {};
+    if(!Number.isSafeInteger(p.before)||p.before<1)fail('Invalid history cursor');
+    return {before:p.before};
+  },
   getPlayersOnHex: (p) => ({ hexKey: hexKey(p.hexKey) }),
   chatMessage: (p) => ({ message: chat(p.message) }),
 };

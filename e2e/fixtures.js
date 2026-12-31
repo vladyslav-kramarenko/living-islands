@@ -67,9 +67,14 @@ export class App {
         const ok = await this.placeSetupViaUi(table);
         if (!ok) throw new Error('setup placement via UI failed');
       } else {
-        await table.runBotsUntilUi({ timeoutMs: 15_000 });
+        await table.runBotsUntilUi({ timeoutMs: 15_000, whilePhase: 'setup' });
       }
     }
+    expect(table.view?.phase).toBe('playing');
+    // Assert the actual setup boundary, not a later bot turn that happened
+    // to land before the browser's first roll.
+    expect(Object.values(table.view.vertices).filter(v=>v.building).length).toBe(table.view.players.length*2);
+    expect(Object.values(table.view.edges).filter(e=>e.road).length).toBe(table.view.players.length*2);
   }
 
   /**
@@ -192,8 +197,14 @@ export class App {
     const myRoads = () => Object.values(table.view.edges).filter((e) => e.road && e.owner === ui).length;
     const before = myRoads();
     await tapVertex(this.page, vKey);
+    // Assert each real touchscreen tap, so a dropped corner tap is detected
+    // immediately (and isn't hidden behind a long wait for disabled Confirm).
+    await expect(this.page.locator('[data-placement-preview=settlement]')).toBeVisible();
     await tapEdge(this.page, eKey);
-    await this.page.getByRole('button', { name: 'Confirm' }).tap();
+    await expect(this.page.locator('[data-placement-preview=road]')).toBeVisible();
+    const confirm=this.page.getByRole('button', { name: 'Confirm' });
+    await expect(confirm).toBeEnabled();
+    await confirm.tap();
     return !!(await waitFor(() => myRoads() > before, 8000));
   }
 }

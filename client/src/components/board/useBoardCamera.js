@@ -6,8 +6,9 @@ const point = e => ({ x: e.clientX, y: e.clientY });
 const mid = (a,b) => ({x:(a.x+b.x)/2, y:(a.y+b.y)/2});
 const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
 
-export function useBoardCamera(bounds) {
+export function useBoardCamera(bounds, onTouchTap) {
   const svg = useRef(null), pointers = useRef(new Map()), dragged = useRef(false), start = useRef(null);
+  const handledTouch=useRef(false);
   const [ratio, setRatio] = useState(bounds.width / bounds.height);
   const fit = fitBounds(bounds, ratio);
   const [state, setState] = useState(() => ({ zoom:1, cx:fit.cx, cy:fit.cy }));
@@ -50,7 +51,7 @@ export function useBoardCamera(bounds) {
   const down = e => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     const ps = pointers.current;
-    if (!ps.size) { dragged.current = false; start.current = point(e); }
+    if (!ps.size) { dragged.current = false; handledTouch.current=false; start.current = point(e); }
     ps.set(e.pointerId, point(e));
     if (ps.size > 1) dragged.current = true;
   };
@@ -73,9 +74,19 @@ export function useBoardCamera(bounds) {
     }
     ps.set(e.pointerId,now);
   };
-  const up = e => { pointers.current.delete(e.pointerId); };
+  const up = e => {
+    const ps=pointers.current;
+    const isTap=e.pointerType==='touch'&&ps.size===1&&ps.has(e.pointerId)&&!dragged.current&&distance(point(e),start.current??point(e))<=7;
+    ps.delete(e.pointerId);
+    // Mobile WebKit may drop the synthetic click after SVG compositing or
+    // target updates. Act directly on a completed short touch. The next
+    // compatibility click is swallowed so a selection cannot toggle twice.
+    if(isTap&&onTouchTap)handledTouch.current=onTouchTap(e.target)===true;
+  };
   const cancel = e => { pointers.current.delete(e.pointerId); dragged.current = true; };
-  const click = e => { if (dragged.current) { e.preventDefault(); e.stopPropagation(); } };
+  const click = e => {
+    if (dragged.current || handledTouch.current) { e.preventDefault(); e.stopPropagation(); handledTouch.current=false; }
+  };
   const width = fit.width/state.zoom, height = fit.height/state.zoom;
   // Clamp after an orientation/size change without resetting the zoom.
   const cx = clamp(state.cx,fit.cx-(fit.width-width)/2,fit.cx+(fit.width-width)/2);

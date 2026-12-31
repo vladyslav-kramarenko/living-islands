@@ -136,6 +136,12 @@ test('large map selection is sent to the server and renders 30 tiles', async ({p
   await expect(house.locator('[data-cottage=hex-house]')).toHaveCount(1);
   await expect(house.locator('[data-building-foundation=hex]')).toHaveCount(1);
   await expect(page.getByRole('button',{name:'Confirm',exact:true})).toBeDisabled();
+  // Touch selection is deterministic: one real tap, one state change. A
+  // synthetic compatibility click must not toggle the selection a second time.
+  await tapVertex(page,vKey);
+  await expect(house).toHaveCount(0);
+  await tapVertex(page,vKey);
+  await expect(house).toHaveAttribute('data-selected-key',vKey);
   await tapEdge(page,eKey);
   const road=page.locator('[data-placement-preview=road]');
   await expect(road).toHaveAttribute('data-selected-key',eKey);

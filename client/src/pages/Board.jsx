@@ -1,12 +1,16 @@
 import {tr, phrase, useLanguage, LanguageSwitch} from '../lib/i18n.jsx';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { MotionPreference } from '../lib/motion-preference.jsx';
+import { TurnClockBadge, TurnAlertPreference, useTurnAlerts } from '../lib/turn-clock-ui.jsx';
 import { useGameStore } from '../stores/gameStore';
 import { friendlyError } from '../lib/partykit-client';
 import { BottomNav, Button, Card, Chip, FactionStripe, PlayerAvatar, ResourceHUD } from '../components/ui';
 import { Icons, ResourceIcons } from '../components/ui/icons';
+import { TradePreferences, TradeCountdown, useTradePreferences } from '../components/TradePreferences';
+import { tradeShortfall, wantedTrade } from '../lib/trade-preferences.js';
 import { HexBoard } from '../components/board/HexBoard';
+import { HistoryPanel } from '../components/HistoryPanel';
 import { TerrainHexBadge } from '../components/board/TerrainSymbol';
 import { canPlaceSettlement, canPlaceRoad } from '../../../shared/gameLogic.js';
 import { isVertexOnEdge } from '../lib/hex-math';
@@ -126,7 +130,9 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
 
   // Clear pending placements whenever turn ownership or phase flips so a
   // pending ghost doesn't leak into someone else's turn after end-turn.
-  useEffect(() => {
+  // Before paint: a player's first tap must not race a deferred passive
+  // effect that clears their new selection on the turn-ownership change.
+  useLayoutEffect(() => {
     setPendingSetup({ vertex: null, edge: null });
     setPendingBuild(null);
     setPlacementMode('auto');
@@ -137,6 +143,9 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
   // The seat is usable only while this socket is bound on the server. While
   // it isn't, every action is disabled and the pill explains why (U21).
   const online = !!connection?.bound;
+  useTurnAlerts({ game, playerId, roomCode, ready: online && !spectator });
+  const [tradePrefs,updateTradePrefs]=useTradePreferences(playerId,game,me,client,online,pushNotification);
+  const ownCounters=game?.tradeOffer?.from===myIndex?Object.keys(game.tradeOffer.counters??{}).length:0;
 
   // One action at a time (U37): a second tap while a request is in flight is
   // ignored, so a double tap on Roll can't land on End Turn, which appears in
@@ -419,6 +428,7 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
           gap, so the turn card's button is never underneath them (F24). The
           fixed-height game shell in Phase 3 replaces this. */}
       <section className="islands-turn-pane">
+        <TurnClockBadge game={game} playerId={playerId} />
         <TurnCard
           phase={phase}
           turnPhase={turnPhase}
@@ -463,14 +473,19 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
           turnPhase={turnPhase}
           phase={phase}
           myIndex={myIndex}
+          prefs={tradePrefs}
+          updatePrefs={updateTradePrefs}
           onClose={() => setActiveTab('board')}
           pushNotification={pushNotification}
         />
         </div>
       ) : null}
 
-      {shouldShowTradeDialog(game?.tradeOffer, myIndex, playerId) ? (
+      {ownCounters>0&&activeTab!=='trade' ? createPortal(<button type="button" className="fixed z-40 right-3 bottom-[calc(110px+env(safe-area-inset-bottom))] rounded-full shadow-lg bg-primary text-on-primary px-4 py-3 font-bold text-sm" onClick={()=>setActiveTab('trade')}>{phrase('Counteroffers','Встречные предложения','Зустрічні пропозиції')} · {ownCounters}</button>,document.body):null}
+      {shouldShowTradeDialog(game?.tradeOffer, myIndex, playerId) && !game?.tradeOffer?.responses?.[playerId] ? (
         <IncomingTradeModal
+          key={game.tradeOffer.id ?? game.tradeOffer.from}
+          prefs={tradePrefs}
           offer={game.tradeOffer}
           from={players[game.tradeOffer.from]}
           me={me}
@@ -503,7 +518,7 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
         />
       ) : null}
 
-      {activeTab === 'log' ? <GameLogPanel onClose={() => setActiveTab('board')}/> : null}
+      {activeTab === 'log' ? <HistoryPanel game={game} client={client} onClose={() => setActiveTab('board')}/> : null}
 
       <BottomNav
         className="game-bottom-nav"
@@ -539,6 +554,8 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
           winner={winner}
           players={players}
           myPlayerId={playerId}
+          game={game}
+          client={client}
           onLeave={onLeave}
         />
       ) : null}
@@ -936,6 +953,7 @@ function SettingsMenu({ onLeave, roomCode }) {
         <div data-settings-dropdown className="absolute right-0 top-full mt-2 w-48 rounded-xl bg-surface-container shadow-ambient ring-1 ring-outline-variant/30 overflow-hidden">
           <p className="px-4 pt-3 pb-1 text-xs font-bold text-on-surface-variant">{tr("ROOM")} {roomCode}</p>
           <MotionPreference />
+          <TurnAlertPreference />
           <button
             type="button"
             className="w-full text-left px-4 py-3 text-sm font-semibold text-on-surface hover:bg-surface-high"
@@ -949,7 +967,7 @@ function SettingsMenu({ onLeave, roomCode }) {
 
 // ---------- Trade panel (bank + player-to-player) -----------------------
 
-function TradePanel({ me, game, client, isMyTurn, turnPhase, phase, myIndex, onClose, pushNotification }) {
+function TradePanel({ me, game, client, isMyTurn, turnPhase, phase, myIndex, prefs, updatePrefs, onClose, pushNotification }) {
   useLanguage();
   const [giveResource, setGiveResource] = useState(null);
   const [getResource, setGetResource] = useState(null);
@@ -988,7 +1006,7 @@ function TradePanel({ me, game, client, isMyTurn, turnPhase, phase, myIndex, onC
   };
 
   // Hard-split tabs so a Bank bundle can't accidentally broadcast to players (#1).
-  const [mode, setMode] = useState('bank'); // 'bank' | 'players'
+  const [mode, setMode] = useState(()=>game?.tradeOffer?.from===myIndex?'players':'bank'); // 'bank' | 'players'
 
   // Reset the currently-active pane's in-progress state when the user flips tabs.
   const switchMode = (next) => {
@@ -1084,6 +1102,7 @@ function TradePanel({ me, game, client, isMyTurn, turnPhase, phase, myIndex, onC
             ) : (
               <>
                 <p className="text-xs text-on-surface-variant">{tr("Offer cards to the other players. Anyone can accept or decline.")} </p>
+                <TradePreferences prefs={prefs} update={updatePrefs}/>
                 <PlayerTradeSection
                   me={me}
                   game={game}
@@ -1132,6 +1151,7 @@ function PlayerTradeSection({ me, game, client, myIndex, tradable, onClose, push
   const [request, setRequest] = useState({ ...EMPTY });
   const [busy, setBusy] = useState(false);
   const myOffer = game?.tradeOffer?.from === myIndex ? game.tradeOffer : null;
+  const [timeoutSeconds,setTimeoutSeconds]=useState(0);
   const resources = me?.resources ?? {};
 
   const adjust = (target, setTarget, resource, delta, max) => {
@@ -1163,7 +1183,7 @@ function PlayerTradeSection({ me, game, client, myIndex, tradable, onClose, push
       // Strip zeros — server expects non-empty amounts only.
       const clean = (obj) =>
         Object.fromEntries(Object.entries(obj).filter(([, v]) => v > 0));
-      await client.call('proposeTrade', { offer: clean(offer), request: clean(request) });
+      await client.call('proposeTrade', { offer: clean(offer), request: clean(request), timeoutSeconds });
       setOffer({ ...EMPTY });
       setRequest({ ...EMPTY });
     } catch (err) {
@@ -1184,10 +1204,26 @@ function PlayerTradeSection({ me, game, client, myIndex, tradable, onClose, push
     return (
       <div className="mt-3 rounded-md bg-surface-low p-3 flex flex-col gap-3">
         <div className="text-sm text-on-surface">
-          <p className="font-bold">{tr("Your offer is on the table.")}</p>
+          <p className="font-bold flex justify-between items-center gap-2">{tr("Your offer is on the table.")}<TradeCountdown expiresAt={myOffer.expiresAt}/></p>
           <p className="mt-1 text-on-surface-variant">{tr("You give")} {describeBundle(myOffer.offer)} {tr("· You want")} {describeBundle(myOffer.request)}
           </p>
         </div>
+        {game.players.filter((_,i)=>i!==myIndex).map(p=><p key={p.id} className="text-xs flex justify-between gap-2"><span>{p.name}</span><strong>{myOffer.responses?.[p.id]==='decline'?tr('Decline'):myOffer.responses?.[p.id]==='counter'?phrase('Counteroffer','Встречное','Зустрічна'):phrase('Pending','Ожидание','Очікування')}</strong></p>)}
+        {Object.entries(myOffer.counters??{}).map(([id,c])=>{
+          const missing=tradeShortfall(resources,c.request);
+          const resolve=async accept=>{
+            setBusy(true);
+            try{await client.call('resolveCounter',{tradeId:myOffer.id,counterPlayerId:id,accept});}
+            catch(err){pushNotification(friendlyError(err,phrase('Could not complete counteroffer','Не удалось выполнить встречный обмен','Не вдалося виконати зустрічний обмін')));}
+            finally{setBusy(false);}
+          };
+          return <div key={id} className="rounded-lg bg-surface p-3 flex flex-col gap-2">
+            <strong className="text-sm">{game.players.find(p=>p.id===id)?.name} · {phrase('Counteroffer','Встречное предложение','Зустрічна пропозиція')}</strong>
+            <p className="text-sm">{tr('You give')} {describeBundle(c.request)}</p><p className="text-sm">{tr('You want')} {describeBundle(c.offer)}</p>
+            {Object.keys(missing).length>0&&<p className="text-xs font-semibold text-secondary">{phrase('Missing','Не хватает','Бракує')} {describeBundle(missing)}</p>}
+            <div className="flex justify-end gap-2"><Button variant="secondary" disabled={busy} onClick={()=>resolve(false)}>{tr('Decline')}</Button><Button disabled={busy||Object.keys(missing).length>0} onClick={()=>resolve(true)}>{tr('Accept')}</Button></div>
+          </div>;
+        })}
         <Button variant="secondary" onClick={cancel} disabled={busy}>{tr("Cancel Offer")}</Button>
       </div>
     );
@@ -1212,6 +1248,12 @@ function PlayerTradeSection({ me, game, client, myIndex, tradable, onClose, push
       {sameOnBothSides ? (
         <p className="text-xs font-semibold text-secondary">{tr("You can’t give and ask for the same resource.")}</p>
       ) : null}
+      <label className="flex justify-between items-center gap-2 text-sm">
+        {phrase('Offer expires after','Предложение истекает через','Пропозиція спливає через')}
+        <select value={timeoutSeconds} onChange={e=>setTimeoutSeconds(Number(e.target.value))} className="rounded-md bg-surface-high px-3 py-2">
+          <option value={0}>{phrase('No limit','Без ограничения','Без обмеження')}</option>{[15,30,60].map(n=><option key={n} value={n}>{n} {phrase('sec','сек','сек')}</option>)}
+        </select>
+      </label>
       <Button onClick={propose} disabled={!canPropose || busy}>
         {busy ? tr("Offering…") : tr("Offer to everyone")}
       </Button>
@@ -1281,41 +1323,48 @@ function describeBundle(bundle) {
 
 // ---------- Incoming trade modal (renders for all non-proposers) --------
 
-function IncomingTradeModal({ offer, from, me, client, pushNotification, locked = false }) {
+function IncomingTradeModal({offer,from,me,client,prefs,pushNotification,locked=false}){
   useLanguage();
-  const [busy, setBusy] = useState(false);
-  const canAccept = RESOURCE_ORDER.every(
-    (r) => (me?.resources?.[r] ?? 0) >= (offer.request?.[r] ?? 0)
-  );
-  const respond = async (accept) => {
+  const [busy,setBusy]=useState(false);
+  const [expanded,setExpanded]=useState(()=>!prefs.quiet&&wantedTrade(offer,prefs));
+  const [counter,setCounter]=useState(false);
+  const [give,setGive]=useState({...EMPTY});
+  const [want,setWant]=useState({...EMPTY});
+  const missing=tradeShortfall(me?.resources,offer.request);
+  const canAccept=Object.keys(missing).length===0;
+  const clean=b=>Object.fromEntries(Object.entries(b).filter(([,n])=>n>0));
+  const counterValid=Object.keys(clean(give)).length>0&&Object.keys(clean(want)).length>0&&
+    !RESOURCE_ORDER.some(r=>give[r]>0&&want[r]>0)&&Object.keys(tradeShortfall(me?.resources,give)).length===0;
+  const submit=async(type,payload)=>{
     setBusy(true);
-    try { await client.call('respondToTrade', { accept }); }
-    catch (err) { pushNotification(friendlyError(err, tr("Trade response failed"))); }
-    finally { setBusy(false); }
+    try{await client.call(type,{...payload,...(offer.id?{tradeId:offer.id}:{})});}
+    catch(err){pushNotification(friendlyError(err,tr('Trade response failed')));}
+    finally{setBusy(false);}
   };
-  return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-on-surface/50 backdrop-blur-sm px-4">
-      <Card tone="surface" className="w-full max-w-sm flex flex-col gap-4">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-[0.2em] text-on-surface/50">{tr("Incoming Offer")}</p>
-          <h2 className="text-lg font-bold text-on-surface mt-1">
-            {from?.name ?? tr("Someone")} {tr("proposes a trade")} </h2>
-        </div>
-        <div className="rounded-md bg-surface-low p-3 text-sm text-on-surface space-y-1">
-          <p><span className="text-on-surface-variant">{tr("They give:")}</span> <span className="font-semibold">{describeBundle(offer.offer)}</span></p>
-          <p><span className="text-on-surface-variant">{tr("They want:")}</span> <span className="font-semibold">{describeBundle(offer.request)}</span></p>
-          {!canAccept ? (
-            <p className="text-xs text-secondary font-semibold pt-1">{tr("You don't have what they're asking for.")}</p>
-          ) : null}
-        </div>
-        <div className="flex justify-end gap-2">
-          <Button variant="secondary" disabled={busy || locked} onClick={() => respond(false)}>{tr("Decline")}</Button>
-          <Button disabled={busy || locked || !canAccept} onClick={() => respond(true)}>{tr("Accept")}</Button>
-        </div>
-      </Card>
-    </div>,
-    document.body
-  );
+  return createPortal(<div className="fixed z-50 bottom-[calc(110px+env(safe-area-inset-bottom))] left-3 w-[calc(100%-24px)] max-w-sm pointer-events-none" aria-label={tr('Incoming Offer')}>
+    {expanded?<Card tone="surface" className="pointer-events-auto shadow-lg flex flex-col gap-3 max-h-[65dvh] overflow-y-auto">
+      <div className="flex items-start justify-between gap-2">
+        <div><p className="text-xs font-bold uppercase tracking-wide text-on-surface/50">{tr('Incoming Offer')} <TradeCountdown expiresAt={offer.expiresAt}/></p>
+        <h2 className="text-lg font-bold text-on-surface">{from?.name??tr('Someone')} {tr('proposes a trade')}</h2></div>
+        <button type="button" onClick={()=>setExpanded(false)} aria-label={phrase('Minimize offer','Свернуть обмен','Згорнути обмін')} className="rounded-full bg-surface-high p-2 font-bold">−</button>
+      </div>
+      {!counter?<div className="rounded-md bg-surface-low p-3 text-sm space-y-1">
+        <p>{tr('They give:')} {describeBundle(offer.offer)}</p><p>{tr('They want:')} {describeBundle(offer.request)}</p>
+        {!canAccept&&<p className="text-xs text-secondary font-semibold">{tr("You don't have what they're asking for.")} {phrase('Missing','Не хватает','Бракує')}: {describeBundle(missing)}</p>}
+      </div>:<div className="flex flex-col gap-2">
+        <BundleBuilder label={tr('You give')} bundle={give} resources={me?.resources} setBundle={setGive} limit disabled={locked||busy}/>
+        <BundleBuilder label={tr('You want')} bundle={want} setBundle={setWant} disabled={locked||busy}/>
+      </div>}
+      <div className="flex flex-wrap justify-end gap-2">
+        {counter?<><Button variant="tertiary" onClick={()=>setCounter(false)}>{tr('Cancel')}</Button><Button disabled={!counterValid||locked||busy} onClick={()=>submit('counterTrade',{offer:clean(give),request:clean(want)})}>{phrase('Send counteroffer','Отправить встречное','Надіслати зустрічну')}</Button></>:
+        <><Button variant="secondary" disabled={busy||locked} onClick={()=>submit('respondToTrade',{accept:false})}>{tr('Decline')}</Button>
+        {offer.id&&<Button variant="tertiary" disabled={locked||busy} onClick={()=>{setGive({...EMPTY,...offer.request});setWant({...EMPTY,...offer.offer});setCounter(true);}}>{phrase('Counter','Встречное','Зустрічна')}</Button>}
+        <Button disabled={busy||locked||!canAccept} onClick={()=>submit('respondToTrade',{accept:true})}>{tr('Accept')}</Button></>}
+      </div>
+    </Card>:<button type="button" onClick={()=>setExpanded(true)} className="pointer-events-auto rounded-full bg-primary text-on-primary shadow-lg px-4 py-3 font-bold text-sm inline-flex items-center gap-2">
+      <Icons.Swap size={20}/>{tr('Incoming Offer')} · {from?.name}<TradeCountdown expiresAt={offer.expiresAt}/>
+    </button>}
+  </div>,document.body);
 }
 
 function TradeRow({ label, selected, onSelect, resources, ratios, bank, disabled }) {
@@ -1697,34 +1746,6 @@ function ResourcePickerModal({ title, body, onPick, onCancel }) {
 
 // Recent public table events observed during this connection. No hidden
 // resource or private card data is recorded.
-function GameLogPanel({onClose}){
-  useLanguage();
-  const events=useGameStore(s=>s.gameLog);
-  const title=phrase("Game log","Журнал игры","Журнал гри");
-  const label=e=>{
-    const n=e.player||phrase("Player","Игрок","Гравець");
-    switch(e.type){
-      case 'gameStarted':return phrase('Expedition started','Игра началась','Гра почалася');
-      case 'diceRolled':return phrase(n+' rolled '+e.total,n+' — бросок '+e.total,n+' — кидок '+e.total);
-      case 'settlementPlaced':return phrase(n+' built a settlement',n+' — поселение',n+' — поселення');
-      case 'roadPlaced':return phrase(n+' built a road',n+' — дорога',n+' — дорога');
-      case 'cityBuilt':return phrase(n+' built a city',n+' — город',n+' — місто');
-      case 'robberMoved':return phrase('Robber moved','Разбойник перемещён','Розбійник переміщений');
-      case 'turnEnded':return phrase(n+' ended their turn',n+' — ход завершён',n+' — хід завершено');
-      case 'portTrade':return phrase(n+' traded at a port',n+' — обмен в порту',n+' — обмін у порту');
-      case 'tradeAccepted':return phrase('Trade completed','Обмен завершён','Обмін завершено');
-      default:return title;
-    }
-  };
-  return createPortal(<div className="fixed inset-0 z-40 flex items-end justify-center bg-on-surface/40 backdrop-blur-sm pb-[max(12px,env(safe-area-inset-bottom))]" onClick={onClose}>
-    <section role="dialog" aria-modal="true" aria-label={title} className="w-full max-w-md mx-2 rounded-xl bg-surface p-4 max-h-[80dvh] overflow-y-auto" onClick={e=>e.stopPropagation()}>
-      <div className="flex items-center justify-between gap-2"><h2 className="text-lg font-bold">{title}</h2><button type="button" aria-label={tr("Close")} onClick={onClose} className="p-2"><Icons.X/></button></div>
-      <p className="text-xs text-on-surface-variant pb-3">{phrase("Recent actions from this connection","Последние действия с момента подключения","Останні дії з моменту підключення")}</p>
-      {events.length?<ol className="flex flex-col gap-1">{[...events].reverse().map((e,i)=><li key={i} className="flex items-center gap-2 rounded-lg bg-surface-low px-3 py-2 text-sm"><span className="text-xs text-on-surface-variant tabular-nums">{new Date(e.at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}</span><span>{label(e)}</span></li>)}</ol>:<p className="text-sm">{phrase("No recent actions yet","Пока нет новых действий","Поки немає нових дій")}</p>}
-    </section>
-  </div>,document.body);
-}
-
 function StatusPanel({ game, me, playerId, currentIndex, onClose }) {
   useLanguage();
   const players = game?.players ?? [];
@@ -1955,13 +1976,15 @@ function StealResultToast({ pending, onDismiss }) {
   );
 }
 
-function GameOverOverlay({ winner, players, myPlayerId, onLeave }) {
+function GameOverOverlay({ winner, players, myPlayerId, onLeave, game, client }) {
   useLanguage();
   const ranked = useMemo(
     () => [...(players ?? [])].sort((a, b) => (b.victoryPoints ?? 0) - (a.victoryPoints ?? 0)),
     [players]
   );
   const iWon = winner?.id === myPlayerId;
+  const [viewHistory,setViewHistory]=useState(false);
+  if(viewHistory)return <HistoryPanel game={game} client={client} showStats onClose={()=>setViewHistory(false)}/>;
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-on-surface/60 backdrop-blur-sm px-4">
       <Card tone="surface" className="w-full max-w-md flex flex-col gap-4 text-center">
@@ -1985,6 +2008,7 @@ function GameOverOverlay({ winner, players, myPlayerId, onLeave }) {
             </div>
           ))}
         </div>
+        <Button variant="secondary" onClick={()=>setViewHistory(true)}>{phrase("Statistics & replay","Статистика и повтор","Статистика й повтор")}</Button>
         <Button onClick={onLeave}>{tr("Back to Landing")}</Button>
       </Card>
     </div>,

@@ -109,6 +109,8 @@ export function nextBotWork(game,now=Date.now()){
     const responder=players.find((p,i)=>p.botDifficulty&&i!==offer.from&&!offer.responses?.[p.id]);
     if(responder)return {playerId:responder.id,kind:'respond'};
     const proposer=bot(offer.from);
+    const counterPlayerId=Object.keys(offer.counters??{})[0];
+    if(proposer&&offer.id&&counterPlayerId)return {playerId:proposer.id,kind:'counter',counterPlayerId,tradeId:offer.id};
     if(proposer)return {playerId:proposer.id,kind:'cancel',waitUntil:proposer.botTradeUntil??now};
     return null;
   }
@@ -155,6 +157,11 @@ export function planBotAction(view,work,difficulty,{seed=Date.now(),proposedTrad
     case 'main':return brain.mainAction(view,id)??action('endTurn');
     case 'special':return brain.specialBuildAction(view,id)??action('endSpecialBuild');
     case 'respond':return action('respondToTrade',{accept:brain.respondToTrade(view)});
+    case 'counter':{
+      const counter=view.tradeOffer?.counters?.[work.counterPlayerId];
+      return action('resolveCounter',{tradeId:work.tradeId,counterPlayerId:work.counterPlayerId,
+        accept:!!counter&&brain.respondToTrade({...view,tradeOffer:counter})});
+    }
     case 'cancel':return action('cancelTrade');
     default:return null;
   }
@@ -164,5 +171,6 @@ export function fallbackBotAction(work,attempt){
   if(work.kind==='roll'&&attempt?.type!=='rollDice')return action('rollDice');
   if(work.kind==='special')return action('endSpecialBuild');
   if(work.kind==='respond'&&attempt?.payload?.accept)return action('respondToTrade',{accept:false});
+  if(work.kind==='counter'&&attempt?.payload?.accept)return action('resolveCounter',{tradeId:work.tradeId,counterPlayerId:work.counterPlayerId,accept:false});
   return null;
 }
