@@ -4,12 +4,14 @@
  * maritime links, and a first-outpost bonus; not official expansion rules.
  */
 export const MODE_VERSION = 1;
-export const MODES = Object.freeze(['base','archipelago']);
+export const MODES = Object.freeze(['base','archipelago','citadel']);
 export function normalizeMode(mode='base',modeVersion=MODE_VERSION) {
   if(!MODES.includes(mode) || modeVersion!==MODE_VERSION) throw new Error('Unsupported game mode or version');
   return {mode,modeVersion};
 }
 export function isArchipelago(game) { return game?.mode==='archipelago'&&game?.modeVersion===MODE_VERSION; }
+export function isCitadel(game) { return game?.mode==='citadel'&&game?.modeVersion===MODE_VERSION; }
+export function needsModeVersion(game) { return isArchipelago(game)||isCitadel(game); }
 export const SEA = 'sea';
 export const isSea = tile=>tile?.terrain===SEA;
 export const isRemoteLand = tile=>!!tile&&!isSea(tile)&&tile.q>=2;

@@ -34,9 +34,10 @@
 // ============================================================================
 
 /** Available resource types in the game */
-import { normalizeMode, isArchipelago, isSea, isMainLand, isRemoteLand, archipelagoPositions, addChannel, shiftPortVertex, routeKindForEdge } from './expansion-rules.js';
+import { normalizeMode, isArchipelago, isCitadel, isSea, isMainLand, isRemoteLand, archipelagoPositions, addChannel, shiftPortVertex, routeKindForEdge } from './expansion-rules.js';
 
 export { routeKindForEdge } from './expansion-rules.js';
+import { CITY_PROJECTS, newCityState, newCitadelState, cityYield, projectBlocked, advanceCitadelRaid } from './citadel-rules.js';
 
 export const RESOURCES = {
   BRICK: 'brick',
@@ -1015,6 +1016,7 @@ export function createGame(gameId, hostPlayer, isExtended = false, enableSpecial
   return {
     id: gameId,
     ...modeInfo,
+    ...(isCitadel(modeInfo)?{citadel:newCitadelState()}:{}),
     hostId: hostPlayer.id, // stable across the seat shuffle in startGame
     phase: 'waiting', // waiting, setup, playing, finished
     setupPhase: 0, // 0: first settlements, 1: second settlements (reverse)
@@ -1233,6 +1235,7 @@ export function rollDice(game, playerId) {
   
   game.diceRoll = { die1, die2, total };
   game.hasRolledThisTurn = true;
+  const raid=advanceCitadelRaid(game,die1,die2);
   
   if (total === 7 && rules.robberFreeRounds > 0 &&
       Number.isInteger(game.turnNumber) && game.turnNumber <= rules.robberFreeRounds * game.players.length) {
@@ -1265,7 +1268,7 @@ export function rollDice(game, playerId) {
     // Distribute resources
     const { gains, shortages } = distributeResources(game, total);
     game.turnPhase = 'main';
-    return { success: true, roll: game.diceRoll, resourceGains: gains, shortages };
+    return { success: true, roll: game.diceRoll, resourceGains: gains, shortages, ...(raid?{raid}:{}) };
   }
 }
 
@@ -1325,7 +1328,7 @@ function distributeResources(game, roll) {
           if (processedHexVertices.has(hexVertexKey)) continue;
           processedHexVertices.add(hexVertexKey);
           
-          const amount = buildingInfo.type === 'city' ? 2 : 1;
+          const amount = cityYield(game.vertices[buildingInfo.vertexKey]);
           gains[buildingInfo.owner][hex.resource] += amount;
         }
       }
@@ -1866,6 +1869,7 @@ export function upgradeToCity(game, playerId, vKey) {
   
   deductResources(player, BUILDING_COSTS.city);
   vertex.building = 'city';
+  if(isCitadel(game))vertex.citadel=newCityState();
   player.settlements++; // Return settlement
   player.cities--;
   player.victoryPoints++; // City worth 2 VP, settlement was 1, net +1
@@ -1873,6 +1877,39 @@ export function upgradeToCity(game, playerId, vKey) {
   checkWinner(game);
   
   return { success: true };
+}
+
+/** Validate an original civic project against authoritative mode, ownership,
+ * placement, active turn/allowed build slot, current city state and costs. */
+export function canDevelopCity(game,playerId,vKey,project) {
+  if(!isCitadel(game))return {valid:false,error:'Citadel mode is not enabled'};
+  if(game.phase!=='playing'||!canPlayerBuildNow(game,playerId))return {valid:false,error:'Cannot build now'};
+  if(!Object.hasOwn(CITY_PROJECTS,project))return {valid:false,error:'Unknown city project'};
+  const idx=game.players.findIndex(p=>p.id===playerId);
+  if(idx<0)return {valid:false,error:'Player not found'};
+  const m=/^v_(-?\d+)_(-?\d+)_([0-5])$/.exec(vKey);
+  if(!m||!game.vertices[vKey])return {valid:false,error:'Invalid vertex'};
+  const actual=getEquivalentVertices(+m[1],+m[2],+m[3]).map(v=>vertexKey(v.q,v.r,v.dir)).find(key=>game.vertices[key]?.building==='city');
+  const v=game.vertices[actual];
+  if(!v||v.owner!==idx)return {valid:false,error:'Not your city'};
+  const blocked=projectBlocked(v.citadel??newCityState(),project);
+  if(blocked)return {valid:false,error:blocked};
+  if(typeof game.players[idx].resources!=='object'||!hasResources(game.players[idx],CITY_PROJECTS[project]))return {valid:false,error:'Not enough resources'};
+  return {valid:true,vertexKey:actual};
+}
+
+export function developCity(game,playerId,vKey,project) {
+  const checked=canDevelopCity(game,playerId,vKey,project);
+  if(!checked.valid)return {success:false,error:checked.error};
+  const player=game.players.find(p=>p.id===playerId);
+  const vertex=game.vertices[checked.vertexKey];
+  const c=vertex.citadel??=newCityState();
+  deductResources(player,CITY_PROJECTS[project]);
+  if(project==='workshop'){c.workshop=true;player.victoryPoints++;}
+  else if(project==='garrison'){c.garrison=true;c.damaged=false;}
+  else if(project==='repair')c.damaged=false;
+  checkWinner(game);
+  return {success:true,vertexKey:checked.vertexKey,project};
 }
 
 // ============================================================================

@@ -1,6 +1,6 @@
 import {tr, phrase, useLanguage, LanguageSwitch} from '../lib/i18n.jsx';
-import { isArchipelago } from '../../../shared/expansion-rules.js';
-import { modeLabel, ArchipelagoRules } from '../components/landing/ExpansionChoice';
+import { isArchipelago, isCitadel } from '../../../shared/expansion-rules.js';
+import { modeLabel, ArchipelagoRules, CitadelRules } from '../components/landing/ExpansionChoice';
 import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useGameStore } from '../stores/gameStore';
@@ -31,7 +31,7 @@ export function Lobby({ roomCode, playerId, onStart, onLeave, onCopy, onUpdateSe
   const rules = settingsSummary(game?.settings);
   const [editing, setEditing] = useState(false);
   // Allowed, but labelled (F17): 2 players, or the big board with 2-4.
-  const unofficial = players.length >= 2 && !isArchipelago(game) ? unofficialNote({ isExtended, playerCount: players.length }) : null;
+  const unofficial = players.length >= 2 && !isArchipelago(game) && !isCitadel(game) ? unofficialNote({ isExtended, playerCount: players.length }) : null;
 
   const expeditionMembers = useMemo(() => {
     return Array.from({length:maxPlayers},(_,i)=>players.find((p,j)=>colorSeat(p,j)===i)??null);
@@ -73,6 +73,7 @@ export function Lobby({ roomCode, playerId, onStart, onLeave, onCopy, onUpdateSe
             ))}
           </ul>
           {isArchipelago(game)&&<ArchipelagoRules/>}
+          {isCitadel(game)&&<CitadelRules/>}
           {isHost && onUpdateSettings ? (
             <Button variant="secondary" className="mt-3 w-full" onClick={() => setEditing(true)} disabled={busy}>{tr("Change rules")} </Button>
           ) : null}

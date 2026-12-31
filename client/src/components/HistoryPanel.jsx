@@ -5,7 +5,7 @@ import {Button} from './ui';
 import {Icons,ResourceIcons} from './ui/icons';
 import {boardBounds,hexPolygonPoints,hexToPixel,vertexPixel,edgeEndpoints,parseVertexKey,parseEdgeKey} from '../lib/hex-math';
 import {colorSeat} from '../lib/game-ui';
-import {isArchipelago, isSea, routeKindForEdge} from '../../../shared/expansion-rules.js';
+import {isArchipelago, isCitadel, isSea, routeKindForEdge} from '../../../shared/expansion-rules.js';
 
 const P='font-bold text-sm';
 const COLORS=['#9c4323','#3b5f7a','#a48a2e','#154212','#6b3b7a','#2f7a73'];
@@ -21,6 +21,7 @@ const eventText=(e,players)=>{
     settlementPlaced:()=>phrase(n+' built a settlement',n+' — поселение',n+' — поселення'),
     roadPlaced:()=>phrase(n+' built a road',n+' — дорога',n+' — дорога'),
     cityBuilt:()=>phrase(n+' built a city',n+' — город',n+' — місто'),
+    cityDeveloped:()=>phrase(n+' developed a city',n+' — проект города',n+' — проєкт міста'),
     robberMoved:()=>phrase(n+' moved the robber',n+' — разбойник',n+' — розбійник'),
     cardsDiscarded:()=>phrase(n+' discarded cards',n+' сбросил карты',n+' скинув карти'),
     devCardBought:()=>phrase(n+' bought a card',n+' купил карту',n+' придбав карту'),
@@ -53,16 +54,18 @@ function ReplayMap({frame,game}){
         {frame.robber===key?<g transform={`translate(${c.x+16},${c.y+13})`}><circle cy="-6" r="6" fill="#282528" stroke="#fff"/><path d="M-8,8 Q-10,-1 0,-3 Q10,-1 8,8Z" fill="#282528" stroke="#fff"/></g>:null}
       </g>})}
       {frame.roads.map(([key,owner])=>{const e=parseEdgeKey(key);if(!e)return null;const {a,b}=edgeEndpoints(e.q,e.r,e.dir,size);return <g key={key}><line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#222" strokeWidth="7" strokeLinecap="round"/><line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={color(players,owner)} strokeDasharray={routeKindForEdge(game,key)==='ship'?'4 3':undefined} strokeWidth="4.5" strokeLinecap="round"/></g>})}
-      {frame.vertices.map(([key,kind,owner])=>{const v=parseVertexKey(key);if(!v)return null;const p=vertexPixel(v.q,v.r,v.dir,size);return <g key={key} transform={`translate(${p.x},${p.y})`}>
+      {frame.vertices.map(([key,kind,owner,citadel])=>{const v=parseVertexKey(key);if(!v)return null;const p=vertexPixel(v.q,v.r,v.dir,size);return <g key={key} transform={`translate(${p.x},${p.y})`}>
         <path d={kind==='city'?'M-13 8V-6L-6-14 1-6V-12H9V8Z':'M-8 7V-3L0-11 8-3V7Z'} fill={color(players,owner)} stroke="#fcf7e5" strokeWidth="1.7"/>
+        {citadel&&(citadel.garrison||citadel.damaged||citadel.workshop)&&<g transform="translate(12 -11)"><circle r="5.5" fill={citadel.damaged?"#9c4323":"#dcbd80"} stroke="#fff" strokeWidth="1"/><text y="3" textAnchor="middle" fontSize="8" fontWeight="bold" fill={citadel.damaged?"#fff":"#203b39"}>{citadel.damaged?"!":citadel.garrison?"✓":"+"}</text></g>}
       </g>})}
     </svg>
+    {frame.citadel&&<div className="px-2 text-xs text-white">{phrase('Raid meter','Шкала набега','Шкала набігу')} {frame.citadel.marks}/3 · {phrase('Raids','Набеги','Набіги')}: {frame.citadel.raids}</div>}
     <div className="flex flex-wrap gap-x-3 gap-y-1 p-2 text-xs text-white">
       {players.map((p,i)=><span key={p.id} className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full border border-white/80" style={{background:color(players,i)}}/>{p.name} · {frame.scores[i]??0} {tr('VP')}</span>)}
     </div>
   </div>;
 }
-function Stats({stats,players,partial,archipelago=false}){
+function Stats({stats,players,partial,archipelago=false,citadel=false}){
   if(!stats)return <p>{phrase('No recorded statistics for this game.','Для этой игры статистика не записана.','Для цієї гри статистика не записана.')}</p>;
   const rolls=stats.dice.reduce((sum,n)=>sum+n,0);
   const expected=n=>rolls*(6-Math.abs(n-7))/36;
@@ -78,7 +81,7 @@ function Stats({stats,players,partial,archipelago=false}){
     </section>
     {players.map((p,i)=>{
       const s=stats.players[p.id];if(!s)return null;
-      const metrics=[[phrase('Settlements','Поселения','Поселення'),s.settlements],[phrase('Cities','Города','Міста'),s.cities],[archipelago?phrase('Routes','Маршруты','Маршрути'):phrase('Roads','Дороги','Дороги'),s.roads],[phrase('Cards bought','Куплено карт','Придбано карт'),s.devCards],[phrase('Bank trades','Банк','Банк'),s.bankTrades],[phrase('Port trades','Порты','Порти'),s.portTrades],[phrase('Player trades','Обмены','Обміни'),s.playerTrades],[tr('VP'),p.victoryPoints??0]];
+      const metrics=[[phrase('Settlements','Поселения','Поселення'),s.settlements],[phrase('Cities','Города','Міста'),s.cities],...(citadel?[[phrase('City projects','Проекты городов','Проєкти міст'),s.cityProjects??0]]:[]),[archipelago?phrase('Routes','Маршруты','Маршрути'):phrase('Roads','Дороги','Дороги'),s.roads],[phrase('Cards bought','Куплено карт','Придбано карт'),s.devCards],[phrase('Bank trades','Банк','Банк'),s.bankTrades],[phrase('Port trades','Порты','Порти'),s.portTrades],[phrase('Player trades','Обмены','Обміни'),s.playerTrades],[tr('VP'),p.victoryPoints??0]];
       return <section key={p.id} className="rounded-xl bg-surface-low p-3">
         <h3 className="flex items-center gap-2 font-bold"><span className="w-3 h-3 rounded-full" style={{background:color(players,i)}}/>{p.name}</h3>
         <p className="text-xs text-on-surface-variant mt-2">{phrase('Resources produced by dice','Ресурсы с кубиков','Ресурси з кубиків')}</p>
@@ -124,7 +127,7 @@ export function HistoryPanel({game,client,onClose,showStats=false}){
       <header className="sticky -top-4 bg-surface z-10 pt-2 pb-2 flex items-center justify-between"><h2 className="font-extrabold text-lg">{title}</h2><button type="button" aria-label={tr('Close')} onClick={onClose} className="p-2"><Icons.X/></button></header>
       {game?.phase==='finished'?<nav className="flex gap-2 mb-3"><Button variant={tab==='history'?'primary':'secondary'} onClick={()=>setTab('history')}>{phrase('Replay','Повтор','Повтор')}</Button><Button variant={tab==='stats'?'primary':'secondary'} onClick={()=>setTab('stats')}>{phrase('Statistics','Статистика','Статистика')}</Button></nav>:null}
       {error?<p className="text-xs text-secondary mb-2">{phrase('History is temporarily unavailable.','История временно недоступна.','Історія тимчасово недоступна.')} <button className="underline" onClick={()=>load(undefined)}>{phrase('Retry','Повторить','Повторити')}</button></p>:null}
-      {tab==='stats'?<Stats stats={page?.stats} players={players} partial={page?.partial} archipelago={isArchipelago(game)}/>:<>
+      {tab==='stats'?<Stats stats={page?.stats} players={players} partial={page?.partial} archipelago={isArchipelago(game)} citadel={isCitadel(game)}/>:<>
         <p className="text-xs text-on-surface-variant pb-2">{phrase('Saved on the server. Choose any recorded action to view the board.','Сохранено на сервере. Выберите действие, чтобы увидеть карту.','Збережено на сервері. Виберіть дію, щоб побачити карту.')}</p>
         {page?.partial?<p className="text-xs mb-2">{phrase('This game started before history was available.','Эта игра началась до появления истории.','Ця гра почалася до появи історії.')}</p>:null}
         {page?.first>1?<p className="text-xs mb-2">{phrase('Earliest moves expired from the replay window.','Самые ранние ходы вышли из окна повтора.','Найраніші ходи вийшли з вікна повтору.')}</p>:null}

@@ -29,7 +29,7 @@ import { previewAccess } from './preview-access.js';
 import { Server, routePartykitRequest } from 'partyserver';
 import * as GameLogic from '../shared/gameLogic.js';
 import { validate } from './validate.js';
-import { isArchipelago } from '../shared/expansion-rules.js';
+import { needsModeVersion } from '../shared/expansion-rules.js';
 import { refreshTurnClock } from '../shared/turn-clock.js';
 import { identifyTrade, tradeExpired, checkTrade, counterTrade, resolveCounter } from '../shared/tradeOptions.js';
 import { nextBotWork, planBotAction, fallbackBotAction } from './bots.js';
@@ -387,7 +387,7 @@ const HANDLERS = {
   async joinGame(conn, { playerName, joinToken, modeVersion }, ackId) {
     const game = this.requireGame(conn, ackId);
     if (!game) return;
-    if (isArchipelago(game)&&modeVersion!==game.modeVersion) return this.ack(conn,ackId,false,'Refresh to play this expansion');
+    if (needsModeVersion(game)&&modeVersion!==game.modeVersion) return this.ack(conn,ackId,false,'Refresh to play this expansion');
 
     // Idempotent join (U53): the phone sends a per-room token it keeps in
     // localStorage. If that token already holds a seat (an earlier join whose
@@ -514,7 +514,7 @@ const HANDLERS = {
   async joinAsSpectator(conn, { playerName, modeVersion }, ackId) {
     const game = this.requireGame(conn, ackId);
     if (!game) return;
-    if (isArchipelago(game)&&modeVersion!==game.modeVersion) return this.ack(conn,ackId,false,'Refresh to play this expansion');
+    if (needsModeVersion(game)&&modeVersion!==game.modeVersion) return this.ack(conn,ackId,false,'Refresh to play this expansion');
     if (game.phase === 'waiting') {
       return this.ack(conn, ackId, false, 'Game has not started yet — join as a player instead');
     }
@@ -537,7 +537,7 @@ const HANDLERS = {
   async reconnect(conn, { playerId, secret, modeVersion }, ackId) {
     const game = this.requireGame(conn, ackId);
     if (!game) return;
-    if (isArchipelago(game)&&modeVersion!==game.modeVersion) return this.ack(conn,ackId,false,'Refresh to play this expansion');
+    if (needsModeVersion(game)&&modeVersion!==game.modeVersion) return this.ack(conn,ackId,false,'Refresh to play this expansion');
     const player = game.players.find((p) => p.id === playerId);
     if (!player || player.botDifficulty) return this.ack(conn, ackId, false, 'Player not found in game');
     // Player IDs are public (every view carries them), so the seat is guarded
@@ -610,7 +610,7 @@ const HANDLERS = {
     if (!playerId || !game) return;
     const result = GameLogic.rollDice(game, playerId);
     if (result.success) {
-      this.broadcast({ type: 'diceRolled', roll: result.roll, playerId });
+      this.broadcast({ type: 'diceRolled', roll: result.roll, playerId, ...(result.raid?{raid:result.raid}:{}) });
 
       if (result.resourceGains) {
         const allGains = [];
@@ -724,6 +724,19 @@ const HANDLERS = {
       this.broadcastGameState();
     }
     this.ack(conn, ackId, result.success, result.success ? result : result.error);
+  },
+
+  async developCity(conn, {vertexKey,project}, ackId) {
+    const playerId=this.requirePlayer(conn,ackId);
+    const game=this.requireGame(conn,ackId);
+    if(!playerId||!game)return;
+    const result=GameLogic.developCity(game,playerId,vertexKey,project);
+    if(result.success){
+      this.broadcast({type:'cityDeveloped',vertexKey:result.vertexKey,project:result.project,playerId});
+      await this.persist({type:'cityDeveloped',playerId,project:result.project});
+      this.broadcastGameState();
+    }
+    this.ack(conn,ackId,result.success,result.success?result:result.error);
   },
 
   // --------------------------------------------------------------------------

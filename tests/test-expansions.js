@@ -10,9 +10,9 @@ const canonical=(g,key)=>Object.keys(g.vertices).find(k=>GL.areVerticesEqual(k,k
 const ends=(g,key)=>{const [,q,r,d]=/^e_(-?\d+)_(-?\d+)_([0-5])$/.exec(key);return [canonical(g,GL.vertexKey(+q,+r,+d)),canonical(g,GL.vertexKey(+q,+r,(+d+1)%6))]};
 
 assert.deepEqual(normalizeMode(),{mode:'base',modeVersion:1});
-assert.throws(()=>normalizeMode('citadel',1));
+assert.throws(()=>normalizeMode('combined',1));
 assert.throws(()=>normalizeMode('archipelago',2));
-assert(!validate('createGame',{playerName:'Host',mode:'citadel'}).ok);
+assert(!validate('createGame',{playerName:'Host',mode:'combined'}).ok);
 assert(!validate('createGame',{playerName:'Host',mode:['base','archipelago']}).ok);
 assert(!validate('createGame',{playerName:'Host',mode:'archipelago',modeVersion:2}).ok);
 assert(!validate('createGame',{playerName:'Host',expansions:['archipelago','citadel']}).ok);

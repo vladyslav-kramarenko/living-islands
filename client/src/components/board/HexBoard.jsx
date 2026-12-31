@@ -17,6 +17,7 @@ import { colorSeat } from '../../lib/game-ui';
 import { isArchipelago, isSea, routeKindForEdge } from '../../../../shared/expansion-rules.js';
 import { getVertexAdjacentHexes } from '../../../../shared/gameLogic.js';
 import { MaritimeRoute } from './MaritimeRoute';
+import { CitadelMarker } from './CitadelMarker';
 import { useArtAsset, useArtStyle } from '../../lib/art-preference.jsx';
 import { PROP_PHOTOS } from '../../lib/realistic-art.js';
 
@@ -323,6 +324,7 @@ export function HexBoard({ game, playerId, highlights, pending, onVertexClick, o
         {settlements.map(([vKey, v]) => (
           <Building key={vKey} vKey={vKey} v={v} colorIndex={colorOf(v.owner)} build={motion&&buildEffects.some(b=>b.kind===v.building&&b.key===vKey)} />
         ))}
+        {settlements.filter(([,v])=>v.building==='city'&&v.citadel).map(([vKey,v])=><CitadelMarker key={'defense-'+vKey} vKey={vKey} state={v.citadel}/>)}
       </g>
 
       {motion&&harvestEffect&&<g key={`harvest-${harvestEffect.id}`} pointerEvents="none">

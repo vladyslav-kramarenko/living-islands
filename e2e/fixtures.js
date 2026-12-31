@@ -144,7 +144,7 @@ export class App {
     await this.page.getByRole('button', { name: /Plan an Expedition/ }).first().tap();
     await this.dismissInstallHint();
     await this.page.getByPlaceholder('Name or nickname').fill(name);
-    if (mode==='archipelago') {await expect(this.page.getByRole('radio',{name:'Citadel'})).toBeDisabled();await this.page.getByRole('radio',{name:'Archipelago'}).check();}
+    if (mode==='archipelago'||mode==='citadel') {await expect(this.page.getByRole('radio',{name:'Archipelago + Citadel'})).toBeDisabled();await this.page.getByRole('radio',{name:mode==='citadel'?'Citadel':'Archipelago',exact:true}).check();}
     if (extended) await this.page.getByText('Large map',{exact:true}).tap();
     await this.page.getByRole('button', { name: /Start Planning/ }).tap();
     await expect(this.page.getByText('Share to Invite')).toBeVisible({ timeout: 15_000 });

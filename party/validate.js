@@ -13,6 +13,7 @@
  */
 
 import { normalizeMode } from '../shared/expansion-rules.js';
+import { CITY_PROJECTS } from '../shared/citadel-rules.js';
 import { TRADE_TIMEOUTS } from '../shared/tradeOptions.js';
 import { DEV_CARDS, RESOURCE_KEYS, settingsError } from '../shared/gameLogic.js';
 
@@ -207,6 +208,7 @@ export const VALIDATORS = {
   placeSettlement: (p) => ({ vertexKey: vertexKey(p.vertexKey) }),
   placeRoad: (p) => ({ edgeKey: edgeKey(p.edgeKey) }),
   upgradeToCity: (p) => ({ vertexKey: vertexKey(p.vertexKey) }),
+  developCity: (p) => {if(typeof p.project!=='string'||!Object.hasOwn(CITY_PROJECTS,p.project))fail('Unknown city project');return {vertexKey:vertexKey(p.vertexKey),project:p.project};},
   playDevCard: (p) => {
     const type = cardType(p.cardType);
     const params = {};
