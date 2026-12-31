@@ -193,6 +193,7 @@ export const DEFAULT_TABLE_SETTINGS = Object.freeze({
   victoryPoints: 10,
   discardLimit: 7,
   robberFreeRounds: 0,
+  clockMode: 'off',
 });
 
 export const VICTORY_POINT_RANGE = Object.freeze({ min: 8, max: 15 });
@@ -211,6 +212,8 @@ export const TABLE_RULES = Object.freeze([
     hint: 'Players holding more than this give back half when a 7 is rolled.' },
   { key: 'robberFreeRounds', label: 'Robber on a 7', options: [[0, 'From the start'], [2, 'After 2 rounds']],
     hint: 'After 2 rounds: a 7 in the first two rounds does nothing.' },
+  { key: 'clockMode', label: 'Turn clock', options: [['off', 'No timer'], ['live', '2 minutes'], ['async', '24 hours (async)']],
+    hint: 'Optional friendly countdown. Overtime is allowed; 24-hour rooms keep your seats for 30 days of inactivity.' },
 ]);
 
 /** The table's rules with the official value for anything missing. */

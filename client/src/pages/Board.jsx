@@ -2,6 +2,7 @@ import {tr, phrase, useLanguage, LanguageSwitch} from '../lib/i18n.jsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { MotionPreference } from '../lib/motion-preference.jsx';
+import { TurnClockBadge, TurnAlertPreference, useTurnAlerts } from '../lib/turn-clock-ui.jsx';
 import { useGameStore } from '../stores/gameStore';
 import { friendlyError } from '../lib/partykit-client';
 import { BottomNav, Button, Card, Chip, FactionStripe, PlayerAvatar, ResourceHUD } from '../components/ui';
@@ -140,6 +141,7 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
   // The seat is usable only while this socket is bound on the server. While
   // it isn't, every action is disabled and the pill explains why (U21).
   const online = !!connection?.bound;
+  useTurnAlerts({ game, playerId, roomCode, ready: online && !spectator });
   const [tradePrefs,updateTradePrefs]=useTradePreferences(playerId,game,me,client,online,pushNotification);
   const ownCounters=game?.tradeOffer?.from===myIndex?Object.keys(game.tradeOffer.counters??{}).length:0;
 
@@ -424,6 +426,7 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
           gap, so the turn card's button is never underneath them (F24). The
           fixed-height game shell in Phase 3 replaces this. */}
       <section className="islands-turn-pane">
+        <TurnClockBadge game={game} playerId={playerId} />
         <TurnCard
           phase={phase}
           turnPhase={turnPhase}
@@ -948,6 +951,7 @@ function SettingsMenu({ onLeave, roomCode }) {
         <div data-settings-dropdown className="absolute right-0 top-full mt-2 w-48 rounded-xl bg-surface-container shadow-ambient ring-1 ring-outline-variant/30 overflow-hidden">
           <p className="px-4 pt-3 pb-1 text-xs font-bold text-on-surface-variant">{tr("ROOM")} {roomCode}</p>
           <MotionPreference />
+          <TurnAlertPreference />
           <button
             type="button"
             className="w-full text-left px-4 py-3 text-sm font-semibold text-on-surface hover:bg-surface-high"

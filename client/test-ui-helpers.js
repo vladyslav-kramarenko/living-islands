@@ -138,7 +138,7 @@ assert(devCardMessage(null, { cardType: 'knight', playerId: 'x' }, 'me') === 'So
 console.log('\ntable settings helpers (Phase 2.5)');
 assert(JSON.stringify(DEFAULT_TABLE_SETTINGS) === JSON.stringify(DEFAULT_SETTINGS), 'client defaults match the engine');
 const official = settingsSummary(undefined);
-assert(official.length === 6 && official.every((r) => !r.house), 'six rules, all official by default');
+assert(official.length === 7 && official.every((r) => !r.house), 'seven rules, all official by default');
 assert(official.find((r) => r.key === 'dice').value === 'Random' && official.find((r) => r.key === 'victoryPoints').value === '10', 'official values read plainly');
 const house = settingsSummary({ dice: 'balanced', victoryPoints: 12, hideBank: true });
 assert(house.find((r) => r.key === 'dice').value === 'Balanced' && house.find((r) => r.key === 'dice').house, 'balanced dice marked as a house rule');
@@ -146,6 +146,8 @@ assert(house.find((r) => r.key === 'victoryPoints').value === '12' && house.find
 assert(houseRuleCount(undefined) === 'Official rules' && houseRuleCount({ dice: 'balanced' }) === '1 house rule' && houseRuleCount({ dice: 'balanced', hideBank: true }) === '2 house rules', 'house rule count');
 assert(JSON.stringify(settingsPatch({ dice: 'random' }, { ...DEFAULT_TABLE_SETTINGS, hideBank: true })) === '{"hideBank":true}', 'patch holds only what changed');
 assert(Object.keys(settingsPatch(undefined, undefined)).length === 0, 'no change: empty patch');
+assert(settingsPatch(undefined, { clockMode: 'async' }).clockMode === 'async', 'clock preference is included in settings patches');
+assert(settingsError(tableSettings({ clockMode: 'async' })) === null, 'async clock passes server settings validation');
 assert(settingsError(tableSettings({ discardLimit: 9 })) === null, 'every value the client can produce passes the engine check');
 
 console.log(`\n${passed} passed, ${failed} failed\n`);
