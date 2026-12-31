@@ -156,18 +156,6 @@ export function HexBoard({ game, playerId, highlights, pending, onVertexClick, o
         ))}
       </g>
 
-      {/* GROUP-E2: ghost pending placements (Phase 1.10 Confirm Move #7) */}
-      {pending?.vertex ? (
-        <GhostBuilding
-          vKey={pending.vertex}
-          kind={pending.vertexKind ?? 'settlement'}
-          ownerIndex={colorOf(pending.ownerIndex ?? 0)}
-        />
-      ) : null}
-      {pending?.edge ? (
-        <GhostRoad eKey={pending.edge} ownerIndex={colorOf(pending.ownerIndex ?? 0)} />
-      ) : null}
-
       {/* GROUP-F: interactive overlay (edges first so vertex hit-discs win on overlap) */}
       {onEdgeClick ? (
         <g>
@@ -176,7 +164,7 @@ export function HexBoard({ game, playerId, highlights, pending, onVertexClick, o
               key={`hit_${eKey}`}
               eKey={eKey}
               occupied={!!e.road}
-              highlighted={!!highlights?.edges?.[eKey]}
+              highlighted={!!highlights?.edges?.[eKey] && pending?.edge !== eKey && !pending?.edge}
               onClick={onEdgeClick}
             />
           ))}
@@ -191,12 +179,18 @@ export function HexBoard({ game, playerId, highlights, pending, onVertexClick, o
               vKey={vKey}
               v={v}
               myIndex={myIndex}
-              highlighted={!!highlights?.vertices?.[vKey]}
+              highlighted={!!highlights?.vertices?.[vKey] && pending?.vertex !== vKey && !pending?.vertex}
               onClick={onVertexClick}
             />
           ))}
         </g>
       ) : null}
+      {/* Selected pieces are the highest visual layer, not washed-out
+          ghosts underneath the legal-move hints. Transparent to all taps. */}
+      <g pointerEvents="none" aria-label={phrase('Selected placement','Выбранное размещение','Вибране розміщення')}>
+        {pending?.edge ? <GhostRoad eKey={pending.edge} ownerIndex={colorOf(pending.ownerIndex ?? 0)} /> : null}
+        {pending?.vertex ? <GhostBuilding vKey={pending.vertex} kind={pending.vertexKind ?? 'settlement'} ownerIndex={colorOf(pending.ownerIndex ?? 0)} /> : null}
+      </g>
     </svg>
     </div>
   );
@@ -420,7 +414,11 @@ function StoneRoad({eKey,ownerIndex,ghost=false}){
   const stones=['#e9d8b6','#c9b38f','#d8c5a1','#bba985','#efe3c9'];
   const count=Math.floor(len/8);
   const step=(len-8)/count;
-  return <g data-road={ghost?'ghost':'built'} pointerEvents="none" opacity={ghost ? .62 : 1} transform={`translate(${a.x} ${a.y}) rotate(${angle})`}>
+  return <g data-road={ghost?'ghost':'built'} data-placement-preview={ghost?"road":undefined} data-selected-key={ghost?eKey:undefined} pointerEvents="none" opacity="1" transform={`translate(${a.x} ${a.y}) rotate(${angle})`}>
+    {ghost&&<g>
+      <rect x="-5" y="-11" width={len+10} height="22" rx="9" fill="none" stroke="#142b35" strokeWidth="6" vectorEffect="non-scaling-stroke"/>
+      <rect x="-5" y="-11" width={len+10} height="22" rx="9" fill="none" stroke="#ffdc46" strokeWidth="3.5" vectorEffect="non-scaling-stroke"/>
+    </g>}
     {/* Raised stone embankment, with broad faction-coloured curbs. */}
     <rect x="-3" y="-7.5" width={len+6} height="19" rx="8" fill="#263d37" opacity=".36"/>
     <rect x="-3" y="-9" width={len+6} height="18" rx="7.5" fill="#f7ecd1" stroke="#534b38" strokeWidth="1.1"/>
@@ -435,7 +433,7 @@ function StoneRoad({eKey,ownerIndex,ghost=false}){
       </g>;
     })}
     <path d={`M4 -6H${len-4} M4 6H${len-4}`} stroke="#fff6da" strokeOpacity=".45" strokeWidth=".7" strokeLinecap="round"/>
-    {ghost&&<rect x="-3" y="-9" width={len+6} height="18" rx="7" fill="none" stroke="#fff9e8" strokeWidth="2" strokeDasharray="4 3"/>}
+    {ghost&&<g transform={`translate(${len/2} 0) rotate(${-angle})`}><SelectionBadge x={0} y={0} kind="road"/></g>}
   </g>;
 }
 const Road=memo(function Road(props){return <StoneRoad {...props}/>;});
@@ -478,11 +476,23 @@ function BuildingArt({vKey,kind,ownerIndex,ghost=false}){
   const {x,y}=vertexPixel(parsed.q,parsed.r,parsed.dir,HEX.SIZE);
   const color=FACTION_COLORS[ownerIndex??0];
   const city=kind==='city';
-  return <g data-building={kind} data-ghost={ghost?'true':undefined} pointerEvents="none" opacity={ghost ? .65 : 1} transform={`translate(${x} ${y})`}>
+  return <g data-building={kind} data-ghost={ghost?'true':undefined} data-placement-preview={ghost?kind:undefined} data-selected-key={ghost?vKey:undefined} pointerEvents="none" opacity="1" transform={`translate(${x} ${y})`}>
+    {ghost&&<g>
+      <ellipse cx="0" cy="-5" rx={city?28:25} ry={city?34:28} fill="#ffdf62" fillOpacity=".27" stroke="#142b35" strokeWidth="6" vectorEffect="non-scaling-stroke"/>
+      <ellipse cx="0" cy="-5" rx={city?28:25} ry={city?34:28} fill="none" stroke="#ffdc46" strokeWidth="3.5" vectorEffect="non-scaling-stroke"/>
+    </g>}
     <ellipse cx="1" cy="6" rx={city?22:18} ry={city?12:9} fill="#243d35" opacity=".42"/>
     <ellipse cx="0" cy="2" rx={city?23:19} ry={city?11:9} fill="#e8dec2" stroke={color} strokeWidth="2.6"/>
     {city?<><Cottage color={color} transform="translate(9 0) scale(.78)"/><TownTower color={color}/><Cottage color={color} transform="translate(-9 5) scale(.7)"/></>:<Cottage color={color} transform="translate(-1 4)"/>}
-    {ghost&&<ellipse cx="0" cy="2" rx={city?24:20} ry={city?12:10} fill="none" stroke="#fffbed" strokeWidth="2" strokeDasharray="4 2"/>}
+    {ghost&&<SelectionBadge x={0} y={city?-39:-31} kind={kind}/>}
+  </g>;
+}
+// A solid, high-contrast map pin distinguishes a selected piece from
+// the unselected gold hints. Symbols correspond to the confirmation strip.
+function SelectionBadge({x,y,kind}){
+  return <g transform={`translate(${x} ${y})`} data-selection-badge={kind}>
+    <circle r="11" fill="#ffdd48" stroke="#142b35" strokeWidth="2" vectorEffect="non-scaling-stroke"/>
+    <path d="M-5 0l3 4 7 -8" fill="none" stroke="#142b35" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke"/>
   </g>;
 }
 const Building=memo(function Building({vKey,v,colorIndex}){return <BuildingArt vKey={vKey} kind={v.building} ownerIndex={colorIndex??v.owner}/>;});

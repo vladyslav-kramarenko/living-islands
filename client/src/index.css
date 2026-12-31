@@ -135,3 +135,8 @@
 .islands-player-card{display:flex;align-items:center;gap:7px;position:relative;min-width:88px;flex-shrink:0;border:1.5px solid #d8ceba;border-radius:13px;padding:6px 8px;background:#f1ecde;color:#29473a;transition:background .15s,border-color .15s}
 .islands-player-card[data-active-turn="true"]{border-color:var(--player-color);background:#fff9eb;background:color-mix(in srgb,var(--player-color) 12%,#fff9eb);box-shadow:0 2px 4px #24392d22}
 .islands-player-turn{display:grid;place-items:center;width:19px;height:19px;flex-shrink:0;border-radius:6px;color:#fff9eb;background:var(--player-color)}
+
+.placement-summary {display:flex;align-items:center;flex-wrap:wrap;gap:5px;font-size:11px;font-weight:750;line-height:1.2}
+.placement-summary-caption {color:#655e4c}
+.placement-summary-chip {display:inline-flex;align-items:center;gap:3px;padding:3px 6px;border-radius:6px;border:1px solid #c0a33c;background:#ffed9f;color:#263b36}
+.placement-summary-chip svg {flex-shrink:0}

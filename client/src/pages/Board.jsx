@@ -7,6 +7,7 @@ import { BottomNav, Button, Card, Chip, FactionStripe, PlayerAvatar, ResourceHUD
 import { Icons, ResourceIcons } from '../components/ui/icons';
 import { HexBoard } from '../components/board/HexBoard';
 import { TerrainHexBadge } from '../components/board/TerrainSymbol';
+import { canPlaceSettlement, canPlaceRoad } from '../../../shared/gameLogic.js';
 import { isVertexOnEdge } from '../lib/hex-math';
 import { RESOURCE_LABELS, colorSeat, factionBgForSeat, factionForSeat, findWinner, rollSummary, shouldShowTradeDialog } from '../lib/game-ui';
 
@@ -104,13 +105,13 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
     if (!canPlaceNow) return undefined;
     const vertices = {}, edges = {};
     if (placementMode === 'settlement' || (phase === 'setup' && !setupAnchor && placementMode !== 'road')) {
-      for (const [key, v] of Object.entries(game?.vertices ?? {})) if (!v.building || (v.owner === myIndex && v.building === 'settlement' && phase !== 'setup')) vertices[key] = true;
+      for (const [key, v] of Object.entries(game?.vertices ?? {})) if (phase === 'setup' ? canPlaceSettlement(game, playerId, key, true).valid : (!v.building || (v.owner === myIndex && v.building === 'settlement'))) vertices[key] = true;
     }
     if (placementMode === 'road' || (phase === 'setup' && setupAnchor && placementMode !== 'settlement')) {
-      for (const [key, e] of Object.entries(game?.edges ?? {})) if (!e.road && (!setupAnchor || phase !== 'setup' || isVertexOnEdge(setupAnchor,key))) edges[key] = true;
+      for (const [key, e] of Object.entries(game?.edges ?? {})) if (!e.road && (phase !== 'setup' || (setupAnchor && isVertexOnEdge(setupAnchor,key) && canPlaceRoad({...game,setupTurn:{settlement:setupAnchor}},playerId,key).valid))) edges[key] = true;
     }
     return {vertices,edges};
-  }, [game, phase, canPlaceNow, isRobberTurn, robberHighlights, placementMode, setupAnchor, myIndex]);
+  }, [game, phase, canPlaceNow, isRobberTurn, robberHighlights, placementMode, setupAnchor, myIndex, playerId]);
 
   // The board opens at the top. The scroll position used to carry over from
   // the lobby, hiding the top row of hexes under the header (U27).
@@ -203,10 +204,10 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
       if (phase === 'setup') {
         // Once the settlement is locked in on the server, vertex taps become
         // no-ops — the user is in road-only mode.
-        if (committedSettlement) return;
+        if (committedSettlement || !canPlaceSettlement(game,playerId,vKey,true).valid) return;
         // Toggle: tap same vertex again to clear; tap different to replace.
         setPendingSetup((prev) =>
-          prev.vertex === vKey ? { ...prev, vertex: null } : { ...prev, vertex: vKey }
+          prev.vertex === vKey ? { vertex: null, edge: null } : { vertex: vKey, edge: prev.edge && isVertexOnEdge(vKey,prev.edge) ? prev.edge : null }
         );
         return;
       }
@@ -229,13 +230,14 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
         );
       }
     },
-    [client, isMyTurn, phase, turnPhase, myIndex, committedSettlement]
+    [client, isMyTurn, phase, turnPhase, myIndex, committedSettlement, game, playerId]
   );
 
   const onEdgeClick = useCallback(
     (eKey) => {
       if (!client || !isMyTurn) return;
       if (phase === 'setup') {
+        if (!setupAnchor || !isVertexOnEdge(setupAnchor,eKey) || !canPlaceRoad({...game,setupTurn:{settlement:setupAnchor}},playerId,eKey).valid) return;
         setPendingSetup((prev) =>
           prev.edge === eKey ? { ...prev, edge: null } : { ...prev, edge: eKey }
         );
@@ -247,7 +249,7 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
         prev?.kind === 'road' && prev.key === eKey ? null : { kind: 'road', key: eKey }
       );
     },
-    [client, isMyTurn, phase, turnPhase]
+    [client, isMyTurn, phase, turnPhase, setupAnchor, game, playerId]
   );
 
   // ---- Confirm + Reset ---------------------------------------------------
@@ -363,7 +365,7 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
       {/* Sticky header — backdrop-blur moved to an inner span (iOS Safari
           routing bug on blur-filter containers could swallow touches). */}
       <header className="islands-header">
-        
+
         <div className="flex items-center justify-between gap-3">
           <button type="button" aria-label={tr("Leave")} onClick={onLeave} className="rounded-full p-2 text-primary hover:bg-surface-container">
             <Icons.ArrowLeft size={20} />
@@ -643,6 +645,16 @@ function TurnCard({
 
       {/* Confirm + Reset appear whenever there's a pending placement (#7). */}
       {isMyTurn && hasPending ? (
+        <>
+        {(pendingSetup?.vertex || pendingSetup?.edge || pendingBuild) ? <div className="placement-summary" data-testid="placement-summary" aria-live="polite">
+          <span className="placement-summary-caption">{phrase('Selected:','Выбрано:','Вибрано:')}</span>
+          {(phase==='setup' ? [
+            ...(pendingSetup?.vertex ? ['settlement'] : []),
+            ...(pendingSetup?.edge ? ['road'] : []),
+          ] : pendingBuild ? [pendingBuild.kind] : []).map(kind=>
+            <span key={kind} data-selected-piece={kind} className="placement-summary-chip"><Icons.Check size={13}/>{tr(kind==='road'?'Road':kind==='city'?'City':'Settlement')}</span>
+          )}
+        </div> : null}
         <div className="flex w-full gap-2">
           <Button
             className="flex-1"
@@ -652,6 +664,7 @@ function TurnCard({
           >{tr("Confirm")} </Button>
           <Button className="flex-1" variant="secondary" onClick={onReset} disabled={locked}>{tr("Reset")}</Button>
         </div>
+        </>
       ) : null}
 
       {isMyTurn && phase === 'playing' && turnPhase === 'roll' && !hasPending ? (
