@@ -29,6 +29,7 @@ import { previewAccess } from './preview-access.js';
 import { Server, routePartykitRequest } from 'partyserver';
 import * as GameLogic from '../shared/gameLogic.js';
 import { validate } from './validate.js';
+import { refreshTurnClock } from '../shared/turn-clock.js';
 import { nextBotWork, planBotAction, fallbackBotAction } from './bots.js';
 
 export class ClubCatanServer extends Server {
@@ -48,6 +49,7 @@ export class ClubCatanServer extends Server {
 
   // Rooms with no activity for this long are wiped so the code can be reused.
   static ROOM_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+  static ASYNC_ROOM_TTL_MS = 30 * 24 * 60 * 60 * 1000;
   static TTL_CHECK_MS = 24 * 60 * 60 * 1000;
 
   // ---------- lifecycle ----------
@@ -63,6 +65,7 @@ export class ClubCatanServer extends Server {
    * Also (re)arms the idle-cleanup alarm.
    */
   async persist() {
+    refreshTurnClock(this.game);
     await this.ctx.storage.put({ game: this.game, lastActivity: Date.now() });
     await this.armRoomAlarm();
   }
@@ -138,7 +141,8 @@ export class ClubCatanServer extends Server {
   /** Idle-room cleanup. Fires ~24 h after the last mutation. */
   async onAlarm() {
     const last = (await this.ctx.storage.get('lastActivity')) ?? 0;
-    if (Date.now() - last > ClubCatanServer.ROOM_TTL_MS) {
+    const ttl = this.game?.settings?.clockMode === 'async' ? ClubCatanServer.ASYNC_ROOM_TTL_MS : ClubCatanServer.ROOM_TTL_MS;
+    if (Date.now() - last > ttl) {
       // Room is abandoned: forget the game so the code can be reused.
       for (const conn of this.getConnections()) conn.close(1000, 'Room expired');
       await this.ctx.storage.deleteAll();
