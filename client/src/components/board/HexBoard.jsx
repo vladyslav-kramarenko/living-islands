@@ -78,6 +78,19 @@ function rippleTexture(seed,width,height,count,scale) {
 const OCEAN_CRESTS=rippleTexture(736,193,157,128,.87);
 const OCEAN_FLECKS=rippleTexture(1848,127,111,112,.36);
 
+// The game desk and map share a single ocean base. The map's own animated
+// reflections and coastal foam are transparent above this fine water texture.
+export function OceanDeskBackground(){
+  return <svg className="islands-water-background" aria-hidden="true" focusable="false">
+    <defs><pattern id="li-desk-water" width="193" height="157" patternUnits="userSpaceOnUse" patternTransform="rotate(-13)">
+      <path d={OCEAN_CRESTS[0]} fill="#9ad5cf" opacity=".18"/>
+      <path d={OCEAN_CRESTS[1]} fill="#123a53" opacity=".19"/>
+      <path d={OCEAN_CRESTS[2]} fill="#b7ded8" opacity=".08"/>
+    </pattern></defs>
+    <rect width="100%" height="100%" fill="url(#li-desk-water)"/>
+  </svg>;
+}
+
 // Broken, anisotropic sun reflections rather than a uniform bright overlay.
 // One compound path keeps sparkles cheap even on the expanded board.
 function sunGlints(bounds){
@@ -134,9 +147,6 @@ const Ocean= memo(function Ocean({hexes,bounds}){
   },[coastline]);
   return <g data-ocean="layered" pointerEvents="none">
     <defs>
-      <radialGradient id="li-ocean-depth" gradientUnits="userSpaceOnUse" cx={bounds.x+bounds.width*.40} cy={bounds.y+bounds.height*.32} r={Math.max(bounds.width,bounds.height)*.86}>
-        <stop stopColor="#3b939d"/><stop offset=".44" stopColor="#216f88"/><stop offset=".78" stopColor="#174d70"/><stop offset="1" stopColor="#142f4e"/>
-      </radialGradient>
       <radialGradient id="li-ocean-sun" gradientUnits="userSpaceOnUse" cx={bounds.x+bounds.width*.30} cy={bounds.y+bounds.height*.28} r={Math.max(bounds.width,bounds.height)*.56}>
         <stop stopColor="#fff0c8" stopOpacity=".15"/><stop offset=".46" stopColor="#bdece1" stopOpacity=".075"/><stop offset="1" stopColor="#c8ece1" stopOpacity="0"/>
       </radialGradient>
@@ -160,7 +170,6 @@ const Ocean= memo(function Ocean({hexes,bounds}){
         <path d={OCEAN_FLECKS[2]} fill="#183f5b" opacity=".38"/></g>
       </pattern>
     </defs>
-    <rect x="-3000" y="-3000" width="6000" height="6000" fill="url(#li-ocean-depth)"/>
     <rect x="-3000" y="-3000" width="6000" height="6000" fill="url(#li-surface-swell)"/>
     <rect x="-3000" y="-3000" width="6000" height="6000" fill="url(#li-ocean-sun)" data-water-lighting="northwest"/>
     {/* Many translucent contour strokes create a soft turquoise bathymetry
@@ -168,8 +177,8 @@ const Ocean= memo(function Ocean({hexes,bounds}){
     <g data-coastline="shallows" fill="none" strokeLinecap="round" strokeLinejoin="round">
       {Array.from({length:12},(_,i)=><path key={i} d={rim} stroke={i<5?'#46b9b3':i<9?'#64dbbe':'#b4e8cb'} strokeWidth={54-i*4.2} opacity={.063+i*.007}/>)}
     </g>
-    <rect x="-3000" y="-3000" width="6000" height="6000" fill="url(#li-ocean-ripples)" data-water-ripples="wind"/>
-    <rect x="-3000" y="-3000" width="6000" height="6000" fill="url(#li-ocean-flecks)" data-water-ripples="glints"/>
+    <rect x="-3000" y="-3000" width="6000" height="6000" fill="url(#li-ocean-ripples)" opacity=".6" data-water-ripples="wind"/>
+    <rect x="-3000" y="-3000" width="6000" height="6000" fill="url(#li-ocean-flecks)" opacity=".65" data-water-ripples="glints"/>
     <path d={glints} fill="url(#li-specular-glints)" data-water-reflection="sun" className="li-ocean-glints"/>
     {/* Contact shadow and exposed sand are confined to the actual coastline;
         no decoration is present on the internal buildable tile boundaries. */}
@@ -186,7 +195,7 @@ const Ocean= memo(function Ocean({hexes,bounds}){
   </g>;
 });
 
-export function HexBoard({ game, playerId, highlights, pending, onVertexClick, onEdgeClick, onHexClick }) {
+export function HexBoard({ game, playerId, highlights, pending, onVertexClick, onEdgeClick, onHexClick, status, rollControl }) {
   useLanguage();
   const artStyle=useArtStyle();
   useArtAsset(PROP_PHOTOS.ship); // Ready before the first real maritime exchange.
@@ -227,14 +236,15 @@ export function HexBoard({ game, playerId, highlights, pending, onVertexClick, o
   const allEdges = useMemo(() => Object.entries(game.edges ?? {}), [game.edges]);
 
   const robberHex = game.robber ? game.hexes[game.robber] : null;
+  const rolledNumber = game.phase==='playing' && game.hasRolledThisTurn && game.turnPhase!=='roll' ? game.diceRoll?.total : null;
   const myIndex = game.players?.findIndex((p) => p.id === playerId) ?? -1;
   // Pieces are drawn in their owner's lobby colour, not by seat (U10).
   const colorOf = (seat) => colorSeat(game.players?.[seat], seat ?? 0);
 
   return (
-    <div className="island-map">
+    <div className="island-map" data-map-mode={game.mode??"classic"}>
       <div className="map-toolbar">
-        <div className="map-caption"><span>{archipelago?phrase("THE ARCHIPELAGO","АРХИПЕЛАГ","АРХІПЕЛАГ"):tr("THE ISLAND")}</span><small>{tr("Pinch or drag to explore")}</small></div>
+        {status ? <div className="map-caption"><span title={status} data-turn-caption="true">{status}</span></div> : null}
         <div className="map-tools" aria-label={tr("Map controls")}>
           <button type="button" aria-label={tr("Toggle terrain animation")} aria-pressed={motion} onClick={()=>setMotion(m=>!m)} title={motion?tr("Pause animation"):tr("Resume animation")}>{motion?'Ⅱ':'▶'}</button>
           <button type="button" aria-label={tr("Zoom out")} disabled={camera.zoom<=1.001} onClick={()=>camera.change(1/1.4)}>−</button>
@@ -305,7 +315,7 @@ export function HexBoard({ game, playerId, highlights, pending, onVertexClick, o
           for input: taps pass through to the hex underneath, so tapping the
           number in robber mode selects the hex (F23/U08). */}
       <g pointerEvents="none">
-        {hexes.map((h) => (h.number ? <NumberToken key={`n_${h.q}_${h.r}`} hex={h} /> : null))}
+        {hexes.map((h) => (h.number ? <NumberToken key={`n_${h.q}_${h.r}`} hex={h} rolled={h.number===rolledNumber} blocked={game.robber===`${h.q},${h.r}`} /> : null))}
       </g>
 
       {/* GROUP-C2: port markers (rendered above tiles, below buildings). */}
@@ -365,6 +375,7 @@ export function HexBoard({ game, playerId, highlights, pending, onVertexClick, o
         {pending?.vertex ? <GhostBuilding vKey={pending.vertex} kind={pending.vertexKind ?? 'settlement'} ownerIndex={colorOf(pending.ownerIndex ?? 0)} /> : null}
       </g>
     </svg>
+    {rollControl ? <div className="map-roll-overlay">{rollControl}</div> : null}
     </div>
   );
 }
@@ -468,13 +479,17 @@ const HexTile = memo(function HexTile({ hex, hKey, highlighted, isRobber, onClic
 
 // ---------- Number token ----------------------------------------------------
 
-const NumberToken = memo(function NumberToken({ hex }) {
+const NumberToken = memo(function NumberToken({ hex, rolled, blocked }) {
   const c = hexToPixel(hex.q, hex.r, HEX.SIZE);
   const n = hex.number;
   const isHot = n === 6 || n === 8;
   const dots = dotsForNumber(n);
   return (
-    <g transform={`translate(${c.x} ${c.y})`}>
+    <g transform={`translate(${c.x} ${c.y})`} data-roll-match={rolled?n:undefined} data-roll-blocked={rolled&&blocked?true:undefined}>
+      {rolled ? <g className="li-current-roll-ring" pointerEvents="none">
+        <circle r={HEX.SIZE*.375} fill="none" stroke="#193b38" strokeWidth="5" vectorEffect="non-scaling-stroke"/>
+        <circle r={HEX.SIZE*.375} fill="none" stroke={blocked?'#eee4be':'#ffe16c'} strokeWidth="3" strokeDasharray={blocked?'3 3':undefined} vectorEffect="non-scaling-stroke"/>
+      </g> : null}
       <circle cy={HEX.SIZE*.028} cx={HEX.SIZE*.022} r={HEX.SIZE*.31} fill="#233a32" opacity=".37"/>
       <circle r={HEX.SIZE * 0.30} fill="url(#li-token-ivory)" stroke="#82663e" strokeOpacity=".72" strokeWidth={1} vectorEffect="non-scaling-stroke" />
       <circle r={HEX.SIZE*.266} fill="none" stroke="#fffcee" strokeOpacity=".77" strokeWidth=".8" vectorEffect="non-scaling-stroke"/>

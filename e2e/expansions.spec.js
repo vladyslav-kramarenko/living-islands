@@ -35,5 +35,6 @@ test('select Archipelago, confirm a maritime link, and reconnect',async({page,ap
   await expect(page.locator('[data-ship="built"]').first()).toBeVisible();
   await page.reload();
   await expect(page.locator('[data-ship="built"]').first()).toBeVisible();
-  await expect(page.getByText('THE ARCHIPELAGO',{exact:true})).toBeVisible();
+  await expect(page.locator('.island-map[data-map-mode="archipelago"]')).toBeVisible();
+  await expect(page.locator('[data-turn-caption]')).toBeVisible();
 });

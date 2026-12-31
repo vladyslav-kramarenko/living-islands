@@ -43,7 +43,9 @@ test('compact mobile offer, visual cost reference and fullscreen',async({page,ap
   state.myIndex=myIndex;
   state.players[myIndex].resources={brick:3,lumber:0,wool:1,grain:0,ore:0};
   const show=(id,request)=>app.sockets[0].send(JSON.stringify({type:'gameState',state:{...state,tradeOffer:{id,from,offer:{ore:1},request,responses:{},counters:{}}}}));
+  await page.getByRole('button',{name:'Settings',exact:true}).tap();
   await page.getByRole('combobox',{name:'Language'}).selectOption('ru');
+  await page.locator('[data-settings-menu] > button').tap();
   show('layout-offer',{brick:1});
   const offer=page.locator('.trade-incoming');
   await expect(offer).toBeVisible();

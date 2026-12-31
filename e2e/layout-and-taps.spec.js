@@ -14,10 +14,10 @@ test('roll phase: Roll clears the resource bar at full scroll, and board taps le
   const table = tableFor(session.roomCode);
   await app.startAndPlayToRoll(table, session);
 
-  const roll = page.getByRole('button', { name: /Roll the Dice/ });
+  const roll = page.locator('.island-map').getByRole('button', { name: /Roll the Dice/ });
   await expect(roll).toBeVisible();
 
-  // Worst case: scrolled all the way down, where the button sits lowest.
+  // The prompt is over the map and stays clear of the resource dock.
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await page.waitForTimeout(200);
   const rollBox = await roll.boundingBox();
@@ -28,10 +28,17 @@ test('roll phase: Roll clears the resource bar at full scroll, and board taps le
   expect(hit, 'a tap on Roll lands on Roll').toMatch(/Roll the Dice/);
 
   // Stray taps on empty corners and the board while a roll is owed.
-  const { tapVertex } = await import('../playtest/ui/lib/board.js');
+  const { tapVertex, vertexPoint } = await import('../playtest/ui/lib/board.js');
   const v = table.view;
-  const empty = Object.keys(v.vertices).filter((k) => !v.vertices[k].building).slice(0, 3);
-  for (const k of empty) await tapVertex(page, k);
+  const empty = Object.keys(v.vertices).filter((k) => !v.vertices[k].building);
+  let tested=0;
+  for (const k of empty) {
+    const pt=await vertexPoint(page,k);
+    if(!pt || !pt.clear || !pt.hitBoard || pt.x>=rollBox.x&&pt.x<=rollBox.x+rollBox.width&&pt.y>=rollBox.y&&pt.y<=rollBox.y+rollBox.height)continue;
+    await tapVertex(page,k);
+    if(++tested===3)break;
+  }
+  expect(tested).toBe(3);
   await page.waitForTimeout(300);
   await expect(page.getByRole('button', { name: 'Confirm' }), 'no pending build from a stray tap').toHaveCount(0);
   await expect(roll, 'Roll is still offered').toBeVisible();
