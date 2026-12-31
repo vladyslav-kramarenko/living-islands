@@ -30,6 +30,25 @@ test('map zoom, living tiles and language switching work on a phone', async ({pa
   await expect(robber).toHaveCount(1);
   await expect(robber).toHaveAttribute('data-robber-hex',table.view.robber);
   expect(await robber.evaluate(el=>getComputedStyle(el).pointerEvents)).toBe('none');
+  // The settings overlay must receive hits above the scrolling player row.
+  const settings=page.getByRole('button',{name:'Settings',exact:true});
+  await settings.tap();
+  await expect(settings).toHaveAttribute('aria-expanded','true');
+  const dropdown=page.locator('[data-settings-dropdown]');
+  await expect(dropdown).toBeVisible();
+  expect(await dropdown.evaluate(el=>{
+    const rect=el.getBoundingClientRect();
+    const cards=[...document.querySelectorAll('.islands-player-card')];
+    const overlap=cards.map(card=>{
+      const r=card.getBoundingClientRect();
+      return {left:Math.max(r.left,rect.left),right:Math.min(r.right,rect.right),top:Math.max(r.top,rect.top),bottom:Math.min(r.bottom,rect.bottom)};
+    }).find(r=>r.right-r.left>2 && r.bottom-r.top>2);
+    const x=overlap?(overlap.left+overlap.right)/2:(rect.left+rect.right)/2;
+    const y=overlap?(overlap.top+overlap.bottom)/2:(rect.top+rect.bottom)/2;
+    return el.contains(document.elementFromPoint(x,y));
+  })).toBe(true);
+  await settings.tap();
+  await expect(dropdown).toHaveCount(0);
   const original=await svg.getAttribute('viewBox');
   await page.getByRole('button',{name:'Zoom in',exact:true}).tap();
   await expect(page.getByRole('button',{name:'Fit board'})).toHaveText('140%');

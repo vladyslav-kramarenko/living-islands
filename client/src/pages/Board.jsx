@@ -892,17 +892,18 @@ function SettingsMenu({ onLeave }) {
     return () => document.removeEventListener('mousedown', onDoc);
   }, [open]);
   return (
-    <div data-settings-menu className="relative">
+    <div data-settings-menu className="islands-settings-menu relative">
       <button
         type="button"
         aria-label={tr("Settings")}
+        aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
         className="rounded-full p-2 text-primary hover:bg-surface-container"
       >
         <Icons.Settings size={20} />
       </button>
       {open ? (
-        <div className="absolute right-0 top-full mt-2 w-48 rounded-xl bg-surface-container shadow-ambient ring-1 ring-outline-variant/30 overflow-hidden">
+        <div data-settings-dropdown className="absolute right-0 top-full mt-2 w-48 rounded-xl bg-surface-container shadow-ambient ring-1 ring-outline-variant/30 overflow-hidden">
           <button
             type="button"
             className="w-full text-left px-4 py-3 text-sm font-semibold text-on-surface hover:bg-surface-high"
