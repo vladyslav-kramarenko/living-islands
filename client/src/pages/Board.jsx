@@ -33,7 +33,6 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
     localStorage.setItem('islands-panel-layout',next);
     return next;
   });
-  const rollEffect=useGameStore(s=>s.rollEffect);
   const [placementMode, setPlacementMode] = useState('auto');
 
   // Confirm Move (#7) — placements are PROVISIONAL on the client until Confirm.
@@ -561,7 +560,7 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
           })}
         />
       ) : null}
-      {rollEffect&&<DiceRollOverlay key={rollEffect.id} effect={rollEffect}/>}
+      <RollCinematic/>
     </main>
   );
 }
@@ -695,9 +694,16 @@ function DiceFace({value,tone='ivory'}){
     {(DICE_PIPS[value] ?? []).map(i=><circle key={i} cx={10+8*(i%3)} cy={9+8*Math.floor(i/3)} r="2.6" fill="#253f37"/>)}
   </svg>;
 }
+// Keep the transient cinematic out of the interactive board scroll tree.
+// Subscribing here also prevents the turn controls from re-rendering when
+// a previous player's overlay expires during a new player's first tap.
+function RollCinematic(){
+  const effect=useGameStore(s=>s.rollEffect);
+  return effect?createPortal(<DiceRollOverlay key={effect.id} effect={effect}/>,document.body):null;
+}
 function DiceRollOverlay({effect}){
   const {roll}=effect;
-  return <div className="li-dice-overlay" data-roll-cinematic={roll.total} aria-hidden="true">
+  return <div className="li-dice-overlay" data-roll-cinematic={roll.total} aria-hidden="true" inert={true}>
     <div className="li-dice-stage">
       <div className="li-dice-tumble first"><DiceFace value={roll.die1}/></div>
       <div className="li-dice-tumble second"><DiceFace value={roll.die2} tone="gold"/></div>

@@ -260,3 +260,10 @@
 .islands-shell[data-panel-layout=side] .game-bottom-nav button{flex:0 0 30%}
 .islands-shell[data-panel-layout=side] .islands-turn-card{display:flex;flex-direction:column;align-items:stretch}
 @media(max-width:620px){.islands-shell[data-panel-layout=side] .islands-turn-card .dice-result-values{scale:.8;transform-origin:left center}.islands-shell[data-panel-layout=side] .map-caption{display:none}.islands-shell[data-panel-layout=side] .map-tools{margin-left:auto}.islands-shell[data-panel-layout=side] .game-resource-hud .islands-resource{flex:0 0 45%}}
+
+/* Explicitly disable input on every animated descendant, including
+   transformed and clipped SVG nodes (WebKit's compositor hit regions). */
+.li-dice-overlay,.li-dice-overlay *,.li-construction-dust,.li-construction-dust *,
+.li-build-rise,.li-build-rise *,.li-road-work,.li-road-work *,
+.li-road-stones,.li-road-stones *,.li-resource-flight,.li-resource-flight *,
+.li-harvest-glow{pointer-events:none!important;touch-action:none}
