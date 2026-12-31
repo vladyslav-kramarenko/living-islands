@@ -60,12 +60,13 @@ export function CreateExpeditionForm({ defaultName = '', onCreate, busy, offline
       </LandingField>
 
       <div className="flex flex-col gap-3">
-        <LandingToggle
-          label={tr("5-6 player board")}
-          hint={tr("Use the extended map. Base game otherwise.")}
-          checked={extended}
-          onChange={setExtended}
-        />
+        <fieldset className="map-size-field">
+          <legend>{tr("Map size")}</legend>
+          <div className="map-size-options">
+            <MapChoice extended={false} selected={!extended} onSelect={()=>setExtended(false)} disabled={busy}/>
+            <MapChoice extended selected={extended} onSelect={()=>setExtended(true)} disabled={busy}/>
+          </div>
+        </fieldset>
         {SPECIAL_BUILD_AVAILABLE ? (
           <LandingToggle
             label={tr("Special Building phase")}
@@ -104,4 +105,24 @@ export function CreateExpeditionForm({ defaultName = '', onCreate, busy, offline
       </Button>
     </form>
   );
+}
+
+
+function MapChoice({extended,selected,onSelect,disabled}){
+  const rows=extended?[3,4,5,6,5,4,3]:[3,4,5,4,3];
+  const colors=['#2d7650','#d1a852','#9ab671','#ba7751','#66838e'];
+  return <label className={`map-size-option ${selected?'selected':''}`}>
+    <input type="radio" name="map-size" checked={selected} onChange={onSelect} disabled={disabled} aria-label={tr(extended?'Large map':'Small map')}/>
+    <svg className="map-size-preview" viewBox="0 0 120 94" aria-hidden="true">
+      <rect width="120" height="94" rx="12" fill="#406e79"/>
+      {rows.flatMap((count,row)=>Array.from({length:count},(_,i)=>{
+        const size=extended?8:10,x=60+(i-(count-1)/2)*Math.sqrt(3)*size,y=47+(row-(rows.length-1)/2)*1.5*size;
+        const points=Array.from({length:6},(_,k)=>{const a=k*Math.PI/3-Math.PI/2;return `${x+size*Math.cos(a)},${y+size*Math.sin(a)}`}).join(' ');
+        return <polygon key={`${row}-${i}`} points={points} fill={colors[(row*3+i*2)%colors.length]} stroke="#f0e5ca" strokeWidth=".6"/>;
+      }))}
+    </svg>
+    <strong>{tr(extended?'Large map':'Small map')}</strong>
+    <span>{tr(extended?'30 tiles · 2–6 players':'19 tiles · 2–4 players')}</span>
+    <span className="map-size-selected" aria-hidden="true">{selected?'✓':''}</span>
+  </label>;
 }

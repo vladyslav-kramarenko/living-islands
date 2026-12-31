@@ -9,6 +9,10 @@ test('map zoom, living tiles and language switching work on a phone', async ({pa
   await waitFor(()=>table.view?.phase==='setup');
   const svg=page.locator('svg.island-map-svg');
   await expect(svg).toBeVisible();
+  await expect(page.locator('.islands-resource[data-resource]')).toHaveCount(5);
+  await expect(page.locator('.islands-resource-label')).toHaveCount(0);
+  await expect(svg.locator('[data-port]')).toHaveCount(9);
+  await expect(svg.locator('[data-hex]')).toHaveCount(19);
   const original=await svg.getAttribute('viewBox');
   await page.getByRole('button',{name:'Zoom in',exact:true}).tap();
   await expect(page.getByRole('button',{name:'Fit board'})).toHaveText('140%');
@@ -40,4 +44,16 @@ test('map zoom, living tiles and language switching work on a phone', async ({pa
   const resources=await page.locator('.game-resource-hud').boundingBox();
   expect(turn.y+turn.height).toBeLessThanOrEqual(resources.y);
   await page.screenshot({path:test.info().outputPath('living-islands-mobile.png')});
+});
+
+test('large map selection is sent to the server and renders 30 tiles', async ({page,app,tableFor})=>{
+  const session=await app.createGame({extended:true});
+  const table=tableFor(session.roomCode);
+  table.uiPlayerId=session.playerId;
+  await expect(page.getByText('Large map',{exact:true})).toBeVisible();
+  await table.addBots(2);
+  await app.tapStart();
+  await waitFor(()=>table.view?.phase==='setup');
+  await expect(page.locator('svg.island-map-svg [data-hex]')).toHaveCount(30);
+  expect(table.view.isExtended).toBe(true);
 });

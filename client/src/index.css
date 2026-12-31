@@ -85,11 +85,13 @@
 .islands-roll-line:empty {display:none}
 .islands-turn-card button {min-height:42px;padding-top:8px;padding-bottom:8px;border-radius:9px}
 .islands-shell .game-resource-hud {position:static;transform:none;width:100%;max-width:none;justify-self:stretch;pointer-events:auto;padding:4px;border-radius:12px;gap:4px;background:#f9f3e6;box-shadow:none;border:1px solid #d9d1b8}
-.islands-resource {display:flex;align-items:center;justify-content:center;gap:4px;flex:1;min-width:0;padding:5px 2px;background:#eee6d3;border-radius:8px}
-.islands-resource-label {font-size:9px;font-weight:800;color:#647265;text-transform:uppercase}
+.islands-resource {display:flex;align-items:center;justify-content:center;gap:6px;flex:1;min-width:0;padding:5px 2px;background:#eee6d3;border-radius:8px;border:1px solid #d7c6a5}
+.islands-resource svg{flex-shrink:0}
+.islands-resource-count {font-size:18px;font-weight:900;font-variant-numeric:tabular-nums;color:#233c35;line-height:1}
+.inline-resource{display:inline-flex;align-items:center;gap:3px;vertical-align:middle;background:#eadfc7;border-radius:6px;padding:1px 5px;color:#233c35}
 .islands-shell .game-bottom-nav {position:static;box-shadow:none;background:#f8f1e0;border:1px solid #dad0b8;border-radius:13px;gap:4px;padding:4px;min-width:0}
 .islands-shell .game-bottom-nav button {min-width:0;min-height:44px;flex:1;padding:4px 2px;gap:3px;border-radius:9px;font-size:9px;letter-spacing:.06em}
-@media (max-width:360px) { .map-caption small,.islands-mode small,.islands-resource-label{display:none} .map-tools button{min-width:34px} }
+@media (max-width:360px) { .map-caption small,.islands-mode small{display:none} .islands-resource{gap:3px}.islands-resource svg{width:23px;height:23px} .map-tools button{min-width:34px} }
 @media (min-width:900px) {
   .islands-shell {grid-template: auto minmax(0,1fr) auto auto / minmax(0,1fr) minmax(260px,330px);max-width:1500px;margin:auto;gap:12px;padding:12px}
   .islands-header {grid-column:1/-1;display:flex;gap:20px;align-items:center}
@@ -110,3 +112,18 @@
 .islands-language{display:inline-flex;align-items:center;gap:3px;min-height:36px;padding:0 6px;color:#275646;background:#f9f2df;border:1px solid #d0c7ae;border-radius:9px;font-weight:800}
 .islands-language select{font:inherit;font-size:11px;background:transparent;color:inherit;border:0;padding:6px 0;cursor:pointer}
 .islands-language svg{flex-shrink:0}
+
+/* Explicit board sizes with compact at-a-glance previews. Native radio semantics
+   keep both cards usable by keyboard and screen readers. */
+.map-size-field{min-width:0;border:0;padding:0;margin:0}
+.map-size-field legend{font-size:12px;font-weight:800;color:#36554a;margin-bottom:7px}
+.map-size-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.map-size-option{position:relative;display:flex;flex-direction:column;gap:4px;padding:7px 7px 10px;background:#f1eadb;border:2px solid #d8d0bb;border-radius:13px;cursor:pointer;min-width:0;color:#2a4c3b}
+.map-size-option:has(input:focus-visible){outline:3px solid #517c70;outline-offset:2px}
+.map-size-option.selected{border-color:#347152;background:#e7ebdb;box-shadow:0 2px 7px #244c3325}
+.map-size-option input{position:absolute;width:1px;height:1px;opacity:0}
+.map-size-preview{display:block;width:100%;height:auto;max-height:100px}
+.map-size-option strong{font-size:14px;line-height:1.2}
+.map-size-option>span:not(.map-size-selected){font-size:11px;font-weight:650;line-height:1.25;color:#5c6d5e}
+.map-size-selected{position:absolute;right:10px;top:10px;border:1px solid #faefd8;background:#315d4e;color:white;display:grid;place-items:center;width:23px;height:23px;border-radius:50%;font-weight:900}
+.map-size-option:not(.selected) .map-size-selected{background:#e9e1cf88}

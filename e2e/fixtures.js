@@ -134,11 +134,12 @@ export class App {
   }
 
   /** Landing → create a game through the UI. Resolves with the session. */
-  async createGame({ name = UI_NAME } = {}) {
+  async createGame({ name = UI_NAME, extended = false } = {}) {
     await this.page.goto('/');
     await this.page.getByRole('button', { name: /Plan an Expedition/ }).first().tap();
     await this.dismissInstallHint();
     await this.page.getByPlaceholder('Name or nickname').fill(name);
+    if (extended) await this.page.getByText('Large map',{exact:true}).tap();
     await this.page.getByRole('button', { name: /Start Planning/ }).tap();
     await expect(this.page.getByText('Share to Invite')).toBeVisible({ timeout: 15_000 });
     const session = await waitFor(async () => {

@@ -9,6 +9,7 @@ import {
   hexToPixel,
   vertexPixel,
 } from '../../lib/hex-math';
+import { Icons, ResourceIcons } from '../ui/icons';
 import { TerrainSymbol } from './TerrainSymbol';
 import { TerrainTile, TerrainTileDefs } from './TerrainTile';
 import { colorSeat } from '../../lib/game-ui';
@@ -51,7 +52,7 @@ export function HexBoard({ game, playerId, highlights, pending, onVertexClick, o
   if (!game?.hexes) return null;
 
   const hexes = useMemo(() => Object.values(game.hexes), [game.hexes]);
-  const bounds = useMemo(() => boardBounds(hexes, HEX.SIZE, HEX.SIZE * 0.9), [hexes]);
+  const bounds = useMemo(() => boardBounds(hexes, HEX.SIZE, HEX.SIZE * 1.10), [hexes]);
 
   const camera = useBoardCamera(bounds);
   const [motion, setMotion] = useState(() => !window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
@@ -350,64 +351,41 @@ function dotsForNumber(n) {
 // the marker sits on the water side of the board edge.
 
 const PORT_BADGE = {
-  GENERIC: { ratio: '3:1', glyph: '⚓' },
-  BRICK:   { ratio: '2:1', glyph: '🧱' },
-  LUMBER:  { ratio: '2:1', glyph: '🌲' },
-  WOOL:    { ratio: '2:1', glyph: '🐑' },
-  GRAIN:   { ratio: '2:1', glyph: '🌾' },
-  ORE:     { ratio: '2:1', glyph: '⛏' },
+  GENERIC: { ratio: '3:1', Icon: Icons.Anchor, color:'#527b86' },
+  BRICK:   { ratio: '2:1', Icon: ResourceIcons.brick, color:'#b55738' },
+  LUMBER:  { ratio: '2:1', Icon: ResourceIcons.lumber, color:'#34704a' },
+  WOOL:    { ratio: '2:1', Icon: ResourceIcons.wool, color:'#849e64' },
+  GRAIN:   { ratio: '2:1', Icon: ResourceIcons.grain, color:'#bd892a' },
+  ORE:     { ratio: '2:1', Icon: ResourceIcons.ore, color:'#587587' },
 };
 
-const PortMarker = memo(function PortMarker({ port, hexes }) {
+const PortMarker = memo(function PortMarker({ port }) {
   const a = parseVertexKey(port.vertices[0]);
   const b = parseVertexKey(port.vertices[1]);
   if (!a || !b) return null;
   const pa = vertexPixel(a.q, a.r, a.dir, HEX.SIZE);
   const pb = vertexPixel(b.q, b.r, b.dir, HEX.SIZE);
   const mid = { x: (pa.x + pb.x) / 2, y: (pa.y + pb.y) / 2 };
-
-  // Vector from board center (0,0 in axial) to midpoint — we offset along
-  // that direction so the badge sits outside the edge.
-  const len = Math.hypot(mid.x, mid.y) || 1;
-  const offset = HEX.SIZE * 0.42;
-  const px = mid.x + (mid.x / len) * offset;
-  const py = mid.y + (mid.y / len) * offset;
-
-  const meta = PORT_BADGE[port.type] ?? PORT_BADGE.GENERIC;
-  const w = HEX.SIZE * 0.56;
-  const h = HEX.SIZE * 0.38;
-
+  // Perpendicular to the coastal edge, turned towards the water.
+  const dx=pb.x-pa.x, dy=pb.y-pa.y, edgeLen=Math.hypot(dx,dy)||1;
+  let nx=dy/edgeLen, ny=-dx/edgeLen;
+  if(nx*mid.x+ny*mid.y<0){nx=-nx;ny=-ny;}
+  const s=HEX.SIZE, offset=s*.54;
+  const px=mid.x+nx*offset, py=mid.y+ny*offset;
+  const {ratio,Icon,color}=PORT_BADGE[port.type]??PORT_BADGE.GENERIC;
+  const w=s*1.13,h=s*.59;
   return (
-    <g transform={`translate(${px} ${py})`} aria-hidden="true">
-      <g transform={`translate(${mid.x/len*18} ${mid.y/len*18+15})`} pointerEvents="none"><g className="li-bob" opacity=".85">
-        <path d="M-10 -15H10L6 -10H-6Z" fill="#815e44" stroke="#f6dfa9" strokeWidth=".6"/>
-        <path d="M0 -31V-15M0 -30L-8 -17H0M2 -26L9 -17H2" fill="#f8eed0" stroke="#f8eed0" strokeWidth=".7"/>
-      </g></g>
-      {/* Dashed lines to each vertex so the port's reach is obvious */}
-      <line x1={pa.x - px} y1={pa.y - py} x2={0} y2={0} stroke="#fafaf3" strokeOpacity={0.9} strokeWidth={2} strokeDasharray="2 3" vectorEffect="non-scaling-stroke" />
-      <line x1={pb.x - px} y1={pb.y - py} x2={0} y2={0} stroke="#fafaf3" strokeOpacity={0.9} strokeWidth={2} strokeDasharray="2 3" vectorEffect="non-scaling-stroke" />
-      <rect x={-w / 2} y={-h / 2} width={w} height={h} rx={h / 2} fill="#fafaf3" stroke="#1a1c18" strokeWidth={1.2} vectorEffect="non-scaling-stroke" />
-      <text
-        x={-w / 4}
-        y={0}
-        textAnchor="middle"
-        dominantBaseline="central"
-        fontFamily='"Manrope Variable", Manrope, system-ui, sans-serif'
-        fontWeight={800}
-        fontSize={HEX.SIZE * 0.2}
-        fill="#1a1c18"
-      >
-        {meta.ratio}
-      </text>
-      <text
-        x={w / 4}
-        y={0}
-        textAnchor="middle"
-        dominantBaseline="central"
-        fontSize={HEX.SIZE * 0.22}
-      >
-        {meta.glyph}
-      </text>
+    <g data-port={port.type} transform={`translate(${px} ${py})`} aria-hidden="true">
+      {/* A pier from both legal shore corners to the harbour badge. */}
+      {[pa,pb].map((p,i)=><g key={i}>
+        <line x1={p.x-px} y1={p.y-py} x2={0} y2={0} stroke="#254b57" strokeWidth="5" strokeLinecap="round"/>
+        <line x1={p.x-px} y1={p.y-py} x2={0} y2={0} stroke="#e4c38b" strokeWidth="3" strokeLinecap="round"/>
+        <circle cx={p.x-px} cy={p.y-py} r="2.6" fill="#fff2d7" stroke="#7b5d3b" strokeWidth="1.2"/>
+      </g>)}
+      <rect x={-w/2} y={-h/2+2} width={w} height={h} rx="8" fill="#183b43" opacity=".55"/>
+      <rect x={-w/2} y={-h/2} width={w} height={h} rx="8" fill="#fff4d8" stroke={color} strokeWidth="2.5"/>
+      <Icon size={s*.47} x={-w/2+3} y={-s*.235}/>
+      <text x={w*.22} y="0" dominantBaseline="central" textAnchor="middle" fontFamily="Manrope,system-ui,sans-serif" fontSize={s*.31} fontWeight="900" fill="#25434a">{ratio}</text>
     </g>
   );
 });

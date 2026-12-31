@@ -65,7 +65,7 @@ export function Lobby({ roomCode, playerId, onStart, onLeave, onCopy, onUpdateSe
         <Card tone="surface" padded>
           <h2 className="mb-3 text-base font-bold text-on-surface">{tr("Expedition Charter")}</h2>
           <ul className="flex flex-col gap-2 text-sm">
-            <SettingRow label={tr("Map")} value={isExtended ? tr("5-6 player extended") : tr("Classic 3-4")} />
+            <SettingRow label={tr("Map")} value={isExtended ? tr("Large map") : tr("Small map")} />
             {rules.map((r) => (
               <SettingRow key={r.key} label={r.label} value={r.value} house={r.house} />
             ))}

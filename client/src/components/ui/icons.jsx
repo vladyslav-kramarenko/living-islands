@@ -44,34 +44,33 @@ export const Icons = {
   X: ({ size = 20, ...p }) => base(<><path d="M18 6L6 18" /><path d="M6 6l12 12" /></>, size, p),
   UserPlus: ({ size = 20, ...p }) => base(<><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="8.5" cy="7" r="4" /><line x1="20" y1="8" x2="20" y2="14" /><line x1="23" y1="11" x2="17" y2="11" /></>, size, p),
 
-  // ---- Resource glyphs (#9). Each draws in currentColor so a parent
-  // text-secondary / text-primary tint cascades onto the icon. Keep lines
-  // simple — these render at 14-20px.
-  // Brick: a stacked wall.
+  // Shared illustrated resource tokens, readable without text or colour alone.
   Brick: ({ size = 20, ...p }) => base(
-    <><rect x="3" y="5" width="18" height="5" rx="1" /><rect x="3" y="14" width="18" height="5" rx="1" /><line x1="9" y1="5" x2="9" y2="10" /><line x1="15" y1="5" x2="15" y2="10" /><line x1="6" y1="14" x2="6" y2="19" /><line x1="12" y1="14" x2="12" y2="19" /><line x1="18" y1="14" x2="18" y2="19" /></>,
-    size, p
-  ),
-  // Wood (lumber): a conifer.
+    <g stroke="#783e2d" strokeWidth="1.15">
+      <path d="M2 8l4-3h15v5l-4 3H2z" fill="#dc8b63"/><path d="M2 8h15v5H2z" fill="#b55738"/><path d="M17 8l4-3v5l-4 3" fill="#94442e"/>
+      <path d="M4 15l4-3h14v5l-4 3H4z" fill="#e39a70"/><path d="M4 15h14v5H4z" fill="#c46b46"/><path d="M18 15l4-3v5l-4 3" fill="#97462f"/>
+    </g>, size, p),
   Wood: ({ size = 20, ...p }) => base(
-    <><path d="M12 3l5 7h-3l4 6h-3l3 5H6l3-5H6l4-6H7z" /><line x1="12" y1="21" x2="12" y2="17" /></>,
-    size, p
-  ),
-  // Sheep (wool): a rounded silhouette with ears + legs.
+    <g stroke="#284b35" strokeWidth="1.1">
+      <path d="M12 2l6 8h-3l6 7h-7v4h-4v-4H3l6-7H6z" fill="#3e8a57"/><path d="M12 2v15h9l-6-7h3z" fill="#2c6944"/><path d="M10 17h4v4h-4z" fill="#a37648"/>
+    </g>, size,p),
   Sheep: ({ size = 20, ...p }) => base(
-    <><circle cx="12" cy="12" r="5" /><circle cx="7" cy="10" r="1.5" /><circle cx="17" cy="10" r="1.5" /><line x1="9" y1="17" x2="9" y2="20" /><line x1="15" y1="17" x2="15" y2="20" /></>,
-    size, p
-  ),
-  // Hay (grain): a wheat sheaf.
+    <g stroke="#6b5944" strokeWidth="1.2">
+      <path d="M6.4 15.5v4m7-4v4" stroke="#4e4538" strokeWidth="2"/>
+      <path d="M3 11a3.4 3.4 0 0 1 2.5-3.3 3.4 3.4 0 0 1 5.1-1.5 3.8 3.8 0 0 1 5.6 1.2 3.3 3.3 0 0 1 1.4 5.7 3.5 3.5 0 0 1-5 3.5 4.2 4.2 0 0 1-5.9-.4A3.7 3.7 0 0 1 3 11z" fill="#fff5dd"/>
+      <path d="M16 7q3-2 4 1l1 3q1 2-1 3l-3 1q-2 0-2-2z" fill="#716250"/><circle cx="19" cy="10" r=".6" fill="#fff" stroke="none"/>
+    </g>,size,p),
   Hay: ({ size = 20, ...p }) => base(
-    <><path d="M12 3v18" /><path d="M12 7c-3-1-5 1-5 4" /><path d="M12 7c3-1 5 1 5 4" /><path d="M12 12c-3-1-5 1-5 4" /><path d="M12 12c3-1 5 1 5 4" /></>,
-    size, p
-  ),
-  // Ore: a rough mountain peak.
+    <g stroke="#8d600e" strokeWidth="1.15">
+      <path d="M12 3v19" stroke="#9b721b" strokeWidth="1.8"/>
+      <path d="M12 8Q6 8 6 3q6 0 6 5m0 1q6 0 6-5-6 0-6 5M12 13Q5 13 5 8q7 0 7 5m0 1q7 0 7-5-7 0-7 5M12 18Q5 18 5 13q7 0 7 5m0 1q7 0 7-5-7 0-7 5" fill="#eac35f"/>
+    </g>,size,p),
   Ore: ({ size = 20, ...p }) => base(
-    <><path d="M2 20l7-11 4 5 3-4 6 10z" /><path d="M9 9l4 5" /></>,
-    size, p
-  ),
+    <g stroke="#42556a" strokeWidth="1.2">
+      <path d="M2 19l4-8 5-3 3 5-3 7z" fill="#8ca3ad"/><path d="M10 20l4-11 6-2 3 12z" fill="#5d788a"/><path d="M6 11l5-3 3 5-4 3z" fill="#cfdbdd"/><path d="M14 9l6-2 3 12-5-4z" fill="#a7bec3"/>
+    </g>,size,p),
+  Anchor: ({size=20,...p}) => base(<g stroke="#315569" strokeWidth="2.1"><circle cx="12" cy="5" r="2.5"/><path d="M12 8v12M7 10h10M3 14c0 4 4 6 9 6s9-2 9-6M2 17l1-3 3 1m16 2-1-3-3 1"/></g>,size,p),
+
   // Trophy: cup on a short base, for VP dev cards.
   Trophy: ({ size = 20, ...p }) => base(
     <>

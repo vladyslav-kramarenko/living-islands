@@ -19,16 +19,6 @@ const RESOURCE_TINTS = {
   ore: 'neutral',
 };
 
-// Compact 3-letter labels for the always-visible HUD — keeps all five resource
-// chips on a 360px viewport without horizontal scrolling (#9).
-const RESOURCE_SHORT = {
-  brick: 'Bri',
-  lumber: 'Wod',
-  wool: 'Shp',
-  grain: 'Hay',
-  ore: 'Ore',
-};
-
 export function Board({ roomCode, playerId, client, onLeave, spectator = false, connection = { status: 'open', bound: true } }) {
   useLanguage();
   const game = useGameStore((s) => s.game);
@@ -779,14 +769,11 @@ const HUD_TINTS = {
 function HudResourceChip({ resource, count }) {
   useLanguage();
   const Icon = ResourceIcons[resource];
-  const tint = HUD_TINTS[resource] ?? 'text-on-surface';
+  const label = `${tr(RESOURCE_LABELS[resource])}: ${count}`;
   return (
-    <span className="islands-resource">
-      <span className={`flex shrink-0 ${tint}`} aria-hidden="true">
-        {Icon ? <Icon size={14} /> : null}
-      </span>
-      <span className="islands-resource-label">{tr(RESOURCE_SHORT[resource])}</span>
-      <span className="text-sm font-extrabold text-on-surface">{count}</span>
+    <span className="islands-resource" data-resource={resource} role="img" aria-label={label} title={label}>
+      {Icon ? <Icon size={26} /> : null}
+      <span className="islands-resource-count" aria-hidden="true">{count}</span>
     </span>
   );
 }
@@ -1025,7 +1012,7 @@ function TradePanel({ me, game, client, isMyTurn, turnPhase, phase, myIndex, onC
                   disabled={!tradable}
                 />
                 {giveResource && getResource && giveResource !== getResource ? (
-                  <div className="rounded-md bg-surface-low p-3 text-sm text-on-surface">{tr("Trade")} <span className="font-bold text-primary">{giveRatio} {tr(RESOURCE_LABELS[giveResource])}</span>{' '}{tr("for")} <span className="font-bold text-primary">1 {tr(RESOURCE_LABELS[getResource])}</span>
+                  <div className="rounded-md bg-surface-low p-3 text-sm text-on-surface">{tr("Trade")} <span className="font-bold text-primary"><ResourceAmount resource={giveResource} count={giveRatio}/></span>{' '}{tr("for")} <span className="font-bold text-primary"><ResourceAmount resource={getResource} count={1}/></span>
                     {(resources[giveResource] ?? 0) < giveRatio ? (
                       <span className="ml-2 text-secondary font-semibold">{tr("— need")} {giveRatio - (resources[giveResource] ?? 0)} {tr("more")}</span>
                     ) : null}
@@ -1191,9 +1178,9 @@ function BundleBuilder({ label, bundle, resources, setBundle, limit = false, dis
           return (
             <div key={r} className="flex items-center justify-between rounded-md bg-surface p-2 px-3">
               <span className="flex items-center gap-2">
-                <span className={`shrink-0 ${tint}`} aria-hidden="true">{Icon ? <Icon size={18} /> : null}</span>
+                <span className={`shrink-0 ${tint}`} aria-hidden="true">{Icon ? <Icon size={28} /> : null}</span>
                 <span className="flex flex-col">
-                  <span className="text-sm font-semibold text-on-surface">{tr(RESOURCE_LABELS[r])}</span>
+                  <span className="sr-only">{tr(RESOURCE_LABELS[r])}</span>
                   {have !== undefined ? <span className="text-[10px] text-on-surface-variant">{tr("have")} {have}</span> : null}
                 </span>
               </span>
@@ -1225,11 +1212,15 @@ function BundleBuilder({ label, bundle, resources, setBundle, limit = false, dis
   );
 }
 
+function ResourceAmount({resource,count}) {
+  const Icon=ResourceIcons[resource];
+  return <span className="inline-resource" title={tr(RESOURCE_LABELS[resource])} aria-label={`${count} ${tr(RESOURCE_LABELS[resource])}`}>
+    {Icon&&<Icon size={23}/>}<b aria-hidden="true">{count}</b>
+  </span>;
+}
 function describeBundle(bundle) {
-  const parts = RESOURCE_ORDER
-    .filter((r) => (bundle?.[r] ?? 0) > 0)
-    .map((r) => `${bundle[r]} ${tr(RESOURCE_LABELS[r])}`);
-  return parts.length ? parts.join(', ') : 'nothing';
+  const resources=RESOURCE_ORDER.filter(r=>(bundle?.[r]??0)>0);
+  return resources.length?<span className="inline-flex flex-wrap gap-1">{resources.map(r=><ResourceAmount key={r} resource={r} count={bundle[r]}/>)}</span>:tr('nothing');
 }
 
 // ---------- Incoming trade modal (renders for all non-proposers) --------
@@ -1297,9 +1288,9 @@ function TradeRow({ label, selected, onSelect, resources, ratios, bank, disabled
               ].join(' ')}
             >
               <span aria-hidden="true" className={active ? 'text-on-primary' : HUD_TINTS[r] ?? ''}>
-                {Icon ? <Icon size={18} /> : null}
+                {Icon ? <Icon size={28} /> : null}
               </span>
-              <span className="uppercase tracking-wider">{tr(RESOURCE_LABELS[r])}</span>
+              <span className="sr-only">{tr(RESOURCE_LABELS[r])}</span>
               {count !== undefined ? <span className="text-[10px] opacity-80">{tr("have")} {count}</span> : null}
               {ratio !== undefined ? <span className="text-[10px] opacity-80">{ratio}:1</span> : null}
               {left !== undefined ? <span className="text-[10px] opacity-80">{empty ? tr("bank empty") : `bank ${left}`}</span> : null}
@@ -1573,7 +1564,7 @@ function YearOfPlentyModal({ bank, busy, onTake, onCancel }) {
           <h2 className="text-lg font-bold text-on-surface mt-1">{tr("Take any 2 cards from the bank")}</h2>
           <p className="text-sm text-on-surface-variant mt-1" aria-live="polite">
             {picks.length === 0 ? tr("Tap a resource. The same one twice is fine.") :
-             `Chosen: ${picks.map((r) => RESOURCE_LABELS[r]).join(' + ')}`}
+             <>{tr('Chosen:')} {describeBundle(Object.fromEntries(RESOURCE_ORDER.map(r=>[r,picks.filter(p=>p===r).length])))}</>}
           </p>
         </div>
         <div className="grid grid-cols-5 gap-2">
@@ -1587,8 +1578,8 @@ function YearOfPlentyModal({ bank, busy, onTake, onCancel }) {
                 onClick={() => setPicks((p) => (p.length < 2 ? [...p, r] : p))}
                 className="flex flex-col items-center gap-1 rounded-md bg-surface-high px-2 py-3 text-xs font-bold text-on-surface hover:bg-surface-highest disabled:opacity-40"
               >
-                <span aria-hidden="true" className={HUD_TINTS[r] ?? ''}>{Icon ? <Icon size={18} /> : null}</span>
-                {tr(RESOURCE_LABELS[r])}
+                <span aria-hidden="true" className={HUD_TINTS[r] ?? ''}>{Icon ? <Icon size={28} /> : null}</span>
+                <span className="sr-only">{tr(RESOURCE_LABELS[r])}</span>
               </button>
             );
           })}
@@ -1628,8 +1619,8 @@ function ResourcePickerModal({ title, body, onPick, onCancel }) {
                 onClick={() => onPick(r)}
                 className="flex flex-col items-center gap-1 rounded-md bg-surface-high px-2 py-3 text-xs font-bold text-on-surface hover:bg-surface-highest"
               >
-                <span aria-hidden="true" className={HUD_TINTS[r] ?? ''}>{Icon ? <Icon size={18} /> : null}</span>
-                {tr(RESOURCE_LABELS[r])}
+                <span aria-hidden="true" className={HUD_TINTS[r] ?? ''}>{Icon ? <Icon size={28} /> : null}</span>
+                <span className="sr-only">{tr(RESOURCE_LABELS[r])}</span>
               </button>
             );
           })}
@@ -1960,9 +1951,9 @@ function DiscardDialog({ required, resources, onSubmit, locked = false }) {
             return (
               <div key={r} className="flex items-center justify-between rounded-md bg-surface p-3">
                 <div className="flex items-center gap-2">
-                  <span aria-hidden="true" className={HUD_TINTS[r] ?? ''}>{Icon ? <Icon size={20} /> : null}</span>
+                  <span aria-hidden="true" className={HUD_TINTS[r] ?? ''}>{Icon ? <Icon size={28} /> : null}</span>
                   <div className="flex flex-col">
-                    <span className="text-sm font-bold text-on-surface">{tr(RESOURCE_LABELS[r])}</span>
+                    <span className="sr-only">{tr(RESOURCE_LABELS[r])}</span>
                     <span className="text-xs text-on-surface-variant">{tr("Have:")} {resources?.[r] ?? 0}</span>
                   </div>
                 </div>
