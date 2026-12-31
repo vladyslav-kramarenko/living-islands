@@ -188,7 +188,16 @@ export function HexBoard({ game, playerId, highlights, pending, onVertexClick, o
   const hexes = useMemo(() => Object.values(game.hexes), [game.hexes]);
   const bounds = useMemo(() => boardBounds(hexes, HEX.SIZE, HEX.SIZE * 1.8), [hexes]);
 
-  const camera = useBoardCamera(bounds);
+  const touchTap = target => {
+    const hit=target?.closest?.('[data-vertex],[data-edge],[data-hex]');
+    if(!hit)return false;
+    const {vertex,edge,hex}=hit.dataset;
+    if(vertex&&onVertexClick&&game.vertices?.[vertex]){onVertexClick(vertex,game.vertices[vertex]);return true;}
+    if(edge&&onEdgeClick&&game.edges?.[edge]){onEdgeClick(edge);return true;}
+    if(hex&&onHexClick&&game.hexes?.[hex]){onHexClick(hex,game.hexes[hex]);return true;}
+    return false;
+  };
+  const camera = useBoardCamera(bounds,touchTap);
   const portVoyages=useGameStore(s=>s.portVoyages);
   const buildEffects=useGameStore(s=>s.buildEffects);
   const harvestEffect=useGameStore(s=>s.harvestEffect);
@@ -373,7 +382,7 @@ const VertexHit = memo(function VertexHit({ vKey, v, myIndex, highlighted, onCli
       ) : null}
       {highlighted && !v.building ? <circle r={HEX.SIZE*.1} fill="#fff6d8" stroke="#275849" strokeWidth={1.5} pointerEvents="none" /> : null}
       {/* Transparent, enlarged hit target — always on top for reliable tap */}
-      <circle r={r} fill="transparent" />
+      <circle r={r} fill="transparent" pointerEvents="all" />
     </g>
   );
 });
@@ -404,6 +413,7 @@ const EdgeHit = memo(function EdgeHit({ eKey, occupied, highlighted, onClick }) 
         x2={b.x}
         y2={b.y}
         stroke="transparent"
+        pointerEvents="stroke"
         strokeWidth={HEX.SIZE * 0.28}
         strokeLinecap="round"
       />

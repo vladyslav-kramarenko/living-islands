@@ -198,10 +198,13 @@ export class Table {
     return false;
   }
 
-  /** Run bots until the browser seat owes something (or the game ends). */
-  async runBotsUntilUi({ timeoutMs = 20000, maxSteps = 400 } = {}) {
+  /** Run bots until the browser owes something, or an optional phase boundary. */
+  async runBotsUntilUi({ timeoutMs = 20000, maxSteps = 400, whilePhase = null } = {}) {
     const start = Date.now();
     for (let i = 0; i < maxSteps; i++) {
+      // Check the boundary before the next bot mutates the board; setup's
+      // last road can hand control to a bot on the first main-game turn.
+      if (whilePhase && this.view?.phase !== whilePhase) return this.uiObligation();
       const ob = this.uiObligation();
       if (ob && ob !== 'own-trade-open') return ob;
       const acted = await this.stepBots();

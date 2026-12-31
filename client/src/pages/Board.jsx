@@ -1,5 +1,5 @@
 import {tr, phrase, useLanguage, LanguageSwitch} from '../lib/i18n.jsx';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { MotionPreference } from '../lib/motion-preference.jsx';
 import { TurnClockBadge, TurnAlertPreference, useTurnAlerts } from '../lib/turn-clock-ui.jsx';
@@ -130,7 +130,9 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
 
   // Clear pending placements whenever turn ownership or phase flips so a
   // pending ghost doesn't leak into someone else's turn after end-turn.
-  useEffect(() => {
+  // Before paint: a player's first tap must not race a deferred passive
+  // effect that clears their new selection on the turn-ownership change.
+  useLayoutEffect(() => {
     setPendingSetup({ vertex: null, edge: null });
     setPendingBuild(null);
     setPlacementMode('auto');
