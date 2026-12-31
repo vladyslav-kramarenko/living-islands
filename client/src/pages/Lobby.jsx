@@ -140,7 +140,7 @@ function SettingRow({ label, value, house = false }) {
         {house ? (
           <span className="rounded-full bg-secondary/15 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-secondary">{tr("House rule")} </span>
         ) : null}
-        {tr(value)}
+        <span data-setting-value>{tr(value)}</span>
       </span>
     </li>
   );
