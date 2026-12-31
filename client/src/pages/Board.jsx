@@ -396,7 +396,7 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
           <button type="button" aria-label={tr("Leave")} onClick={onLeave} className="rounded-full p-2 text-primary hover:bg-surface-container">
             <Icons.ArrowLeft size={20} />
           </button>
-          <div className="islands-title"><strong>Living Islands</strong><span>{archipelago?phrase("Archipelago","Архипелаг","Архіпелаг"):isCitadel(game)?phrase('Citadel','Цитадель','Цитадель'):""} {tr("ROOM")} {roomCode}</span></div>
+          <div className="islands-title"><strong>Living Islands</strong><span>{archipelago&&isCitadel(game)?phrase('Archipelago + Citadel','Архипелаг + Цитадель','Архіпелаг + Цитадель'):archipelago?phrase("Archipelago","Архипелаг","Архіпелаг"):isCitadel(game)?phrase('Citadel','Цитадель','Цитадель'):""} {tr("ROOM")} {roomCode}</span></div>
           <div className="flex items-center gap-1"><LanguageSwitch /><FullscreenToggle notify={pushNotification}/><button type="button" className="islands-layout-toggle" onClick={togglePanelLayout} aria-label={panelLayout==='bottom'?phrase('Move panels to side','Панель сбоку','Панель збоку'):phrase('Move panels to bottom','Панель снизу','Панель знизу')} title={panelLayout==='bottom'?phrase('Move panels to side','Панель сбоку','Панель збоку'):phrase('Move panels to bottom','Панель снизу','Панель знизу')}><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/>{panelLayout==='bottom'?<path d="M15 4v16M17 8h2m-2 4h2m-2 4h2"/>:<path d="M3 14h18M7 17h3m4 0h3"/>}</svg></button><SettingsMenu onLeave={onLeave} roomCode={roomCode} /></div>
         </div>
 

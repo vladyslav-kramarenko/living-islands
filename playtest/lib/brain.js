@@ -11,6 +11,7 @@
  */
 
 import * as GL from '../../shared/gameLogic.js';
+import {isArchipelago} from '../../shared/expansion-rules.js';
 
 // Deterministic per-bot RNG so a run can be reproduced from its seed.
 export function mulberry32(seed) {
@@ -48,7 +49,7 @@ function missing(resources, cost) {
 /** Production value of a vertex = summed pips of its adjacent hexes. */
 export function vertexScore(view, vKey) {
   const hexes = GL.getVertexAdjacentHexes(view, vKey);
-  const discovery=view.mode==='archipelago'&&view.phase!=='setup'&&!me(view).islandBonus&&hexes.some(h=>h.q>=2&&h.terrain!=='sea')?4:0;
+  const discovery=isArchipelago(view)&&view.phase!=='setup'&&!me(view).islandBonus&&hexes.some(h=>h.q>=2&&h.terrain!=='sea')?4:0;
   return discovery+hexes.reduce((acc, h) => acc + (h.number ? PIPS[h.number] || 0 : 0), 0);
 }
 
@@ -141,7 +142,7 @@ export class Brain {
 
   chooseRoute(view, playerId) {
     const spots=legalRoadSpots(view,playerId);
-    const ships=view.mode==='archipelago'&&this.strategy!=='random'&&!me(view).islandBonus
+    const ships=isArchipelago(view)&&this.strategy!=='random'&&!me(view).islandBonus
       ?spots.filter(k=>GL.routeKindForEdge(view,k)==='ship'):[];
     return this.pick(ships.length?ships:spots)??null;
   }

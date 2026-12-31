@@ -69,8 +69,8 @@ export function CreateExpeditionForm({ defaultName = '', onCreate, busy, offline
         <fieldset className="map-size-field">
           <legend>{tr("Map size")}</legend>
           <div className="map-size-options">
-            <MapChoice archipelago={mode==='archipelago'} extended={false} selected={!extended} onSelect={()=>setExtended(false)} disabled={busy}/>
-            <MapChoice archipelago={mode==='archipelago'} extended selected={extended} onSelect={()=>setExtended(true)} disabled={busy}/>
+            <MapChoice archipelago={['archipelago','combined'].includes(mode)} extended={false} selected={!extended} onSelect={()=>setExtended(false)} disabled={busy}/>
+            <MapChoice archipelago={['archipelago','combined'].includes(mode)} extended selected={extended} onSelect={()=>setExtended(true)} disabled={busy}/>
           </div>
         </fieldset>
         {SPECIAL_BUILD_AVAILABLE ? (

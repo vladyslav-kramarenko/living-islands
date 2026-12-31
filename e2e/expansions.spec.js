@@ -4,14 +4,15 @@ import {routeKindForEdge} from '../shared/expansion-rules.js';
 import {isVertexOnEdge} from '../client/src/lib/hex-math.js';
 import {tapVertex,tapEdge} from '../playtest/ui/lib/board.js';
 
-test('select Archipelago, confirm a maritime link, and reconnect',async({page,app,tableFor})=>{
-  const session=await app.createGame({mode:'archipelago',extended:true});
+for(const mode of ['archipelago','combined'])test('select '+mode+', confirm a maritime link, and reconnect',async({page,app,tableFor})=>{
+  const session=await app.createGame({mode,extended:true});
   const table=tableFor(session.roomCode);
   table.uiPlayerId=session.playerId;
   await expect(page.locator('[data-mode-rules="archipelago"]')).toBeVisible();
+  if(mode==='combined')await expect(page.locator('[data-mode-rules="citadel"]')).toBeVisible();
   await expect(page.getByRole('combobox',{name:'Add bot to seat 6'})).toBeVisible();
   await table.addBots(2);
-  await expect.poll(()=>table.view?.mode).toBe('archipelago');
+  await expect.poll(()=>table.view?.mode).toBe(mode);
   expect(table.view.maxPlayers).toBe(6);
   await app.tapStart();
   await waitFor(()=>table.view?.phase==='setup');
@@ -36,10 +37,14 @@ test('select Archipelago, confirm a maritime link, and reconnect',async({page,ap
   await page.reload();
   await expect(page.locator('[data-ship="built"]').first()).toBeVisible();
   await expect(page.getByText('THE ARCHIPELAGO',{exact:true})).toBeVisible();
+  if(mode==='combined')await expect(page.getByRole('button',{name:'Citadel projects'})).toBeVisible();
   await page.getByRole('button',{name:'Building costs',exact:true}).tap();
   const ref=page.getByRole('dialog',{name:'Building costs'});
   await expect(ref.locator('[data-cost=ship] [data-resource=lumber]')).toHaveCount(1);
   await expect(ref.locator('[data-cost=ship] [data-resource=brick]')).toHaveCount(1);
-  await expect(ref.locator('[data-cost=garrison]')).toHaveCount(0);
+  if(mode==='combined'){
+    await expect(ref.locator('[data-cost=garrison] [data-resource=ore]')).toHaveCount(2);
+    await expect(ref.locator('[data-cost=workshop] [data-resource=grain]')).toHaveCount(2);
+  }else await expect(ref.locator('[data-cost=garrison]')).toHaveCount(0);
   await ref.getByRole('button',{name:'Close'}).tap();
 });

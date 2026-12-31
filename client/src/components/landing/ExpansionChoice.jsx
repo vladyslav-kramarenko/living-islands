@@ -1,7 +1,7 @@
 import {phrase,useLanguage} from '../../lib/i18n.jsx';
 import {MODE_VERSION,MODES} from '../../../../shared/expansion-rules.js';
 
-export const modeLabel = id=>id==='archipelago'?phrase('Archipelago','Архипелаг','Архіпелаг'):id==='citadel'?phrase('Citadel','Цитадель','Цитадель'):phrase('Classic','Классика','Класика');
+export const modeLabel = id=>id==='combined'?phrase('Archipelago + Citadel','Архипелаг + Цитадель','Архіпелаг + Цитадель'):id==='archipelago'?phrase('Archipelago','Архипелаг','Архіпелаг'):id==='citadel'?phrase('Citadel','Цитадель','Цитадель'):phrase('Classic','Классика','Класика');
 export function ArchipelagoRules(){
   useLanguage();
   return <div className="rounded-lg bg-surface-low px-3 py-2 text-xs text-on-surface-variant" data-mode-rules="archipelago">
@@ -22,7 +22,7 @@ export function ExpansionChoice({mode,onChange,disabled=false}){
     {id:'base',title:modeLabel('base'),text:phrase('One island, classic routes.','Один остров, обычные дороги.','Один острів, звичайні дороги.'),enabled:true},
     {id:'archipelago',title:modeLabel('archipelago'),text:phrase('Two islands, sea routes, discovery bonus.','Два острова, морские маршруты, бонус за освоение.','Два острови, морські маршрути, бонус за освоєння.'),enabled:true},
     {id:'citadel',title:modeLabel('citadel'),text:phrase('City projects, garrisons, recurring raids.','Развитие городов, гарнизоны и набеги.','Розвиток міст, гарнізони та набіги.'),enabled:true},
-    {id:'combined',title:phrase('Archipelago + Citadel','Архипелаг + Цитадель','Архіпелаг + Цитадель'),text:phrase('Combination in development.','Комбинированный режим в разработке.','Комбінований режим у розробці.'),enabled:false},
+    {id:'combined',title:modeLabel('combined'),text:phrase('Both: voyage routes and city defenses.','Оба: морские маршруты и защита городов.','Обидва: морські маршрути та захист міст.'),enabled:true},
   ];
   return <fieldset className="flex flex-col gap-2 rounded-xl bg-surface-low p-2" data-testid="expansion-choices">
     <legend className="px-1 text-sm font-bold text-on-surface">{phrase('Game mode & expansions','Режим и дополнения','Режим і доповнення')}</legend>
@@ -34,8 +34,8 @@ export function ExpansionChoice({mode,onChange,disabled=false}){
       </div>
       {enabled&&mode===id&&<span aria-hidden="true" className="text-primary font-extrabold">✓</span>}
     </label>)}
-    {mode==='archipelago'&&<ArchipelagoRules/>}
-    {mode==='citadel'&&<CitadelRules/>}
-    <p className="px-1 text-xs text-on-surface-variant">{phrase('Combinations are not available yet.','Комбинации дополнений пока недоступны.','Комбінації доповнень поки недоступні.')}</p>
+    {['archipelago','combined'].includes(mode)&&<ArchipelagoRules/>}
+    {['citadel','combined'].includes(mode)&&<CitadelRules/>}
+    <p className="px-1 text-xs text-on-surface-variant">{phrase('Select Classic, either expansion, or both.','Выберите классику, одно дополнение или оба.','Оберіть класику, одне доповнення або обидва.')}</p>
   </fieldset>;
 }

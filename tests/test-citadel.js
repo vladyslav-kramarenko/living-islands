@@ -9,15 +9,16 @@ import {nextBotWork,planBotAction,fallbackBotAction,BOT_DIFFICULTIES} from '../p
 const pid=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const create=(n=3,mode='citadel')=>GL.createGame('CITADEL',{id:pid(0),name:'Host',secret:'private'},n>4,false,{dice:'balanced'},mode,1);
 assert(validate('createGame',{playerName:'Host',mode:'citadel',modeVersion:1}).ok);
-assert(!validate('createGame',{playerName:'Host',mode:'combined'}).ok);
+assert(validate('createGame',{playerName:'Host',mode:'combined',modeVersion:1}).ok);
+assert(!validate('createGame',{playerName:'Host',mode:'combined',modeVersion:2}).ok);
 assert(validate('developCity',{vertexKey:'v_0_0_0',project:'garrison'}).ok);
 assert(!validate('developCity',{vertexKey:'v_0_0_0',project:'__proto__'}).ok);
 assert(!validate('developCity',{vertexKey:'v_0_0_0',project:['repair']}).ok);
 assert(!GL.developCity(create(3,'base'),pid(0),'v_0_0_0','garrison').success);
 assert(!GL.developCity(create(3,'archipelago'),pid(0),'v_0_0_0','garrison').success);
 
-{
-  const g=create();assert(isCitadel(g));assert.equal(g.citadel.marks,0);
+for(const mode of ['citadel','combined']){
+  const g=create(3,mode);assert(isCitadel(g));assert.equal(g.citadel.marks,0);
   assert(GL.addPlayer(g,{id:pid(1),name:'Other'}).success);
   // Controlled midgame fixture on the sole 2-token hex. Establish a city
   // using the real upgrade command, then exercise every civic project.
@@ -63,7 +64,7 @@ assert(!GL.developCity(create(3,'archipelago'),pid(0),'v_0_0_0','garrison').succ
   assert(!GL.developCity(g,pid(0),key,'workshop').success);
   assert.equal(JSON.stringify(g),snapshot);
   const view=GL.getPlayerView(JSON.parse(snapshot),pid(1));
-  assert.equal(view.mode,'citadel');assert(view.vertices[key].citadel.garrison);
+  assert.equal(view.mode,mode);assert(view.vertices[key].citadel.garrison);
   assert.equal(typeof view.players[0].resources,'number');
   const frame=publicFrame(g);assert(frame.vertices.find(v=>v[0]===key)[3].workshop);
   assert(!JSON.stringify(frame).includes('private'));
@@ -91,8 +92,8 @@ function execute(g,w,a){
     default:throw new Error('Unknown bot command '+a.type);
   }
 }
-for(const n of [3,6]){
-  const g=create(n);g.players[0].botDifficulty='easy';
+for(const mode of ['citadel','combined'])for(const n of [3,6]){
+  const g=create(n,mode);g.players[0].botDifficulty='easy';
   for(let i=1;i<n;i++)assert(GL.addPlayer(g,{id:pid(i),name:'Bot '+i,botDifficulty:BOT_DIFFICULTIES[i%3]}).success);
   assert(GL.startGame(g).success);
   let steps=0,turns=0,projects=0;
@@ -113,5 +114,5 @@ for(const n of [3,6]){
     steps++;
   }
   assert(g.phase==='finished'||g.phase==='playing'&&turns>=20);
-  console.log(n+'-seat Citadel: '+steps+' steps, '+turns+' turns, '+projects+' projects, '+g.citadel.raids+' raids, '+g.phase);
+  console.log(n+'-seat '+mode+': '+steps+' steps, '+turns+' turns, '+projects+' projects, '+g.citadel.raids+' raids, '+g.phase);
 }

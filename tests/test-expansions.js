@@ -10,9 +10,11 @@ const canonical=(g,key)=>Object.keys(g.vertices).find(k=>GL.areVerticesEqual(k,k
 const ends=(g,key)=>{const [,q,r,d]=/^e_(-?\d+)_(-?\d+)_([0-5])$/.exec(key);return [canonical(g,GL.vertexKey(+q,+r,+d)),canonical(g,GL.vertexKey(+q,+r,(+d+1)%6))]};
 
 assert.deepEqual(normalizeMode(),{mode:'base',modeVersion:1});
-assert.throws(()=>normalizeMode('combined',1));
+assert.throws(()=>normalizeMode('unsupported',1));
+assert.deepEqual(normalizeMode('combined',1),{mode:'combined',modeVersion:1});
 assert.throws(()=>normalizeMode('archipelago',2));
-assert(!validate('createGame',{playerName:'Host',mode:'combined'}).ok);
+assert(!validate('createGame',{playerName:'Host',mode:'unsupported'}).ok);
+assert(validate('createGame',{playerName:'Host',mode:'combined',modeVersion:1}).ok);
 assert(!validate('createGame',{playerName:'Host',mode:['base','archipelago']}).ok);
 assert(!validate('createGame',{playerName:'Host',mode:'archipelago',modeVersion:2}).ok);
 assert(!validate('createGame',{playerName:'Host',expansions:['archipelago','citadel']}).ok);
@@ -44,18 +46,18 @@ function mapChecks(g,extended){
   }
   assert(GL.redNumbersApart(g.hexes));
 }
-for(const extended of [false,true])for(let i=0;i<12;i++){
-  const g=create(extended);mapChecks(g,extended);
+for(const mode of ['archipelago','combined'])for(const extended of [false,true])for(let i=0;i<8;i++){
+  const g=create(extended,mode);mapChecks(g,extended);
   const oldKeys=Object.keys(g.hexes);assert(GL.shuffleBoard(g).success);
   assert.deepEqual(Object.keys(g.hexes),oldKeys);mapChecks(g,extended);
   assert.equal(g.maxPlayers,extended?6:4);
-  assert.equal(GL.getPlayerView(g,pid(0)).mode,'archipelago');
+  assert.equal(GL.getPlayerView(g,pid(0)).mode,mode);
 }
 
 // Deterministic topology fixture: a path of actual engine commands from a
 // home building, across the channel to the first legal remote settlement.
-{
-  const g=create();const id=pid(0);
+for(const mode of ['archipelago','combined']){
+  const g=create(false,mode);const id=pid(0);
   g.phase='setup';g.setupTurn={settlement:null,road:null};
   const allV=[...new Set(Object.keys(g.vertices).map(k=>canonical(g,k)))];
   const home=allV.filter(k=>GL.getVertexAdjacentHexes(g,k).some(isMainLand));
@@ -117,8 +119,8 @@ for(const extended of [false,true])for(let i=0;i<12;i++){
   assert(GL.robberBlockedHexes(g).includes(sea));
   const robberBefore=JSON.stringify(g);assert(!GL.moveRobber(g,id,sea).success);assert.equal(JSON.stringify(g),robberBefore);
   // Keep the same public mode through JSON storage serialization/reconnect.
-  assert.equal(GL.getPlayerView(JSON.parse(JSON.stringify(g)),id).mode,'archipelago');
-  console.log('Crossing route:',pathEnd.path.length,'pieces; first discovery +2 VP');
+  assert.equal(GL.getPlayerView(JSON.parse(JSON.stringify(g)),id).mode,mode);
+  console.log(mode+' crossing route:',pathEnd.path.length,'pieces; first discovery +2 VP');
 }
 
 function execute(g,work,a){
