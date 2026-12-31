@@ -73,6 +73,22 @@ function rippleTexture(seed,width,height,count,scale) {
 const OCEAN_CRESTS=rippleTexture(736,193,157,128,.87);
 const OCEAN_FLECKS=rippleTexture(1848,127,111,112,.36);
 
+// Broken, anisotropic sun reflections rather than a uniform bright overlay.
+// One compound path keeps sparkles cheap even on the expanded board.
+function sunGlints(bounds){
+  const rng=waterRandom(3512),paths=[];
+  const cx=bounds.x+bounds.width*.30,cy=bounds.y+bounds.height*.28;
+  for(let i=0;i<150;i++){
+    const angle=rng()*Math.PI*2,radius=Math.sqrt(rng());
+    const x=cx+Math.cos(angle)*bounds.width*.43*radius;
+    const y=cy+Math.sin(angle)*bounds.height*.35*radius;
+    const len=3+rng()*13*(1-radius*.65);
+    const h=.4+rng()*1.1;
+    paths.push('M'+x.toFixed(2)+' '+y.toFixed(2)+'q'+(len*.45).toFixed(2)+' '+(-h).toFixed(2)+' '+len.toFixed(2)+' 0q'+(-len*.5).toFixed(2)+' '+(h*1.2).toFixed(2)+' '+(-len).toFixed(2)+' 0z');
+  }
+  return paths.join(' ');
+}
+
 const Ocean= memo(function Ocean({hexes,bounds}){
   // Count shared hex edges once, so only the genuine exterior coastline
   // receives water effects. Use integer geometric keys to avoid -0 rounding.
@@ -92,6 +108,7 @@ const Ocean= memo(function Ocean({hexes,bounds}){
     return [...edges.values()];
   },[hexes]);
   const rim=coastline.map(({a,b})=>`M${a.x} ${a.y}L${b.x} ${b.y}`).join(' ');
+  const glints=useMemo(()=>sunGlints(bounds),[bounds]);
   const foam=useMemo(()=>{
     const random=waterRandom(617);
     const lines=[[],[]];
@@ -113,7 +130,13 @@ const Ocean= memo(function Ocean({hexes,bounds}){
   return <g data-ocean="layered" pointerEvents="none">
     <defs>
       <radialGradient id="li-ocean-depth" gradientUnits="userSpaceOnUse" cx={bounds.x+bounds.width*.40} cy={bounds.y+bounds.height*.32} r={Math.max(bounds.width,bounds.height)*.86}>
-        <stop stopColor="#367d8a"/><stop offset=".46" stopColor="#246378"/><stop offset=".83" stopColor="#17465e"/><stop offset="1" stopColor="#112f48"/>
+        <stop stopColor="#3b939d"/><stop offset=".44" stopColor="#216f88"/><stop offset=".78" stopColor="#174d70"/><stop offset="1" stopColor="#142f4e"/>
+      </radialGradient>
+      <radialGradient id="li-ocean-sun" gradientUnits="userSpaceOnUse" cx={bounds.x+bounds.width*.30} cy={bounds.y+bounds.height*.28} r={Math.max(bounds.width,bounds.height)*.56}>
+        <stop stopColor="#fff0c8" stopOpacity=".15"/><stop offset=".46" stopColor="#bdece1" stopOpacity=".075"/><stop offset="1" stopColor="#c8ece1" stopOpacity="0"/>
+      </radialGradient>
+      <radialGradient id="li-specular-glints" gradientUnits="userSpaceOnUse" cx={bounds.x+bounds.width*.30} cy={bounds.y+bounds.height*.28} r={Math.max(bounds.width,bounds.height)*.46}>
+        <stop stopColor="#fff6d5" stopOpacity=".74"/><stop offset=".5" stopColor="#d3f6e5" stopOpacity=".42"/><stop offset="1" stopColor="#cef2df" stopOpacity="0"/>
       </radialGradient>
       <linearGradient id="li-ocean-wind" x1="0" x2="0" y1="0" y2="1">
         <stop stopColor="#8cdacb" stopOpacity="0"/><stop offset=".42" stopColor="#86d7ca" stopOpacity=".10"/><stop offset=".72" stopColor="#0d334a" stopOpacity=".12"/><stop offset="1" stopColor="#0d334a" stopOpacity="0"/>
@@ -134,13 +157,22 @@ const Ocean= memo(function Ocean({hexes,bounds}){
     </defs>
     <rect x="-3000" y="-3000" width="6000" height="6000" fill="url(#li-ocean-depth)"/>
     <rect x="-3000" y="-3000" width="6000" height="6000" fill="url(#li-surface-swell)"/>
+    <rect x="-3000" y="-3000" width="6000" height="6000" fill="url(#li-ocean-sun)" data-water-lighting="northwest"/>
     {/* Many translucent contour strokes create a soft turquoise bathymetry
         gradient instead of hard parallel stripes around every hex. */}
     <g data-coastline="shallows" fill="none" strokeLinecap="round" strokeLinejoin="round">
-      {Array.from({length:12},(_,i)=><path key={i} d={rim} stroke={i<5?'#44a6a2':i<9?'#64cab2':'#b5e2c1'} strokeWidth={54-i*4.2} opacity={.063+i*.007}/>)}
+      {Array.from({length:12},(_,i)=><path key={i} d={rim} stroke={i<5?'#46b9b3':i<9?'#64dbbe':'#b4e8cb'} strokeWidth={54-i*4.2} opacity={.063+i*.007}/>)}
     </g>
     <rect x="-3000" y="-3000" width="6000" height="6000" fill="url(#li-ocean-ripples)" data-water-ripples="wind"/>
     <rect x="-3000" y="-3000" width="6000" height="6000" fill="url(#li-ocean-flecks)" data-water-ripples="glints"/>
+    <path d={glints} fill="url(#li-specular-glints)" data-water-reflection="sun" className="li-ocean-glints"/>
+    {/* Contact shadow and exposed sand are confined to the actual coastline;
+        no decoration is present on the internal buildable tile boundaries. */}
+    <g data-coastal-depth="true" fill="none" strokeLinecap="round" strokeLinejoin="round">
+      <path d={rim} transform="translate(3 5)" stroke="#203c4d" strokeWidth="8" opacity=".20"/>
+      <path d={rim} stroke="#ddc99d" strokeWidth="5.5" opacity=".70"/>
+      <path d={rim} stroke="#fff0c8" strokeWidth="2" opacity=".80"/>
+    </g>
     <g data-water-foam="coastal" fill="none" strokeLinecap="round" className="li-ocean-foam">
       <path d={foam[1]} stroke="#b0e0d2" strokeWidth=".95" opacity=".3"/>
       <path d={foam[0]} stroke="#eaf5dc" strokeWidth="1.65" opacity=".74"/>
@@ -204,6 +236,13 @@ export function HexBoard({ game, playerId, highlights, pending, onVertexClick, o
     >
       {/* Shared defs for every living terrain tile */}
       <TerrainTileDefs />
+      <defs>
+        <radialGradient id="li-token-ivory" cx="27%" cy="18%" r="100%">
+          <stop stopColor="#fffdf0"/><stop offset=".62" stopColor="#fff2d4"/><stop offset="1" stopColor="#ddb982"/>
+        </radialGradient>
+        <linearGradient id="li-fort-stone" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#fae9bf"/><stop offset=".6" stopColor="#d8bf93"/><stop offset="1" stopColor="#ae936e"/></linearGradient>
+        <linearGradient id="li-port-reflection" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#ead6aa" stopOpacity=".36"/><stop offset="1" stopColor="#c9e5c8" stopOpacity="0"/></linearGradient>
+      </defs>
       <Ocean hexes={hexes} bounds={bounds}/>
 
       {/* GROUP-A: hex tiles + number tokens */}
@@ -387,8 +426,8 @@ const HexTile = memo(function HexTile({ hex, hKey, highlighted, isRobber, onClic
       <polygon
         points={points}
         fill="none"
-        stroke="#e5d8b8"
-        strokeWidth={highlighted ? 4 : 1.6}
+        stroke="#f4e6c5"
+        strokeWidth={highlighted ? 4 : 1.3}
         vectorEffect="non-scaling-stroke"
         pointerEvents="none"
       />
@@ -416,7 +455,9 @@ const NumberToken = memo(function NumberToken({ hex }) {
   const dots = dotsForNumber(n);
   return (
     <g transform={`translate(${c.x} ${c.y})`}>
-      <circle r={HEX.SIZE * 0.30} fill="#fff6db" stroke="#1a1c18" strokeOpacity="0.12" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+      <circle cy={HEX.SIZE*.028} cx={HEX.SIZE*.022} r={HEX.SIZE*.31} fill="#233a32" opacity=".37"/>
+      <circle r={HEX.SIZE * 0.30} fill="url(#li-token-ivory)" stroke="#82663e" strokeOpacity=".72" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+      <circle r={HEX.SIZE*.266} fill="none" stroke="#fffcee" strokeOpacity=".77" strokeWidth=".8" vectorEffect="non-scaling-stroke"/>
       <text
         textAnchor="middle"
         dominantBaseline="central"
@@ -499,12 +540,16 @@ function DockPlatform({wide}){
 // faction-coloured houses on land. The exchange sign is part of the facade.
 function PortHouse({wide,Icon,ratio,color}){
   return <g data-port-building={wide?'fort':'mini-fort'} strokeLinejoin="round" strokeLinecap="round" transform={wide?undefined:"scale(.82)"}>
+    <g data-water-reflection="harbor" fill="url(#li-port-reflection)" opacity=".82">
+      <path d="M-47 25Q-4 23 46 25L43 28Q3 29-43 28ZM-43 30L37 30 30 33-35 34ZM-34 36L24 36 16 39-26 39ZM-20 42L10 42 7 45-14 45Z"/>
+    </g>
     <ellipse cx="3" cy="21" rx="47" ry="10" fill="#153c51" opacity=".48"/>
     <path d="M-42 14L-32 6H40L49 20 36 27H-38Z" fill="#a69778" stroke="#594a38" strokeWidth="1.3"/>
     <g>
       {/* Limestone fort wall, two or three towers and a crenellated parapet. */}
       <path d="M-38-13L-29-21H36L43-12V19L35 24H-38Z" fill="#a58e6c" stroke="#67543d" strokeWidth="1.2"/>
-      <path d="M-31-14H35V19H-31Z" fill="#dcc7a2" stroke="#695940" strokeWidth="1"/>
+      <path d="M-31-14H35V19H-31Z" fill="url(#li-fort-stone)" stroke="#695940" strokeWidth="1"/>
+      <path d="M-31-9H35M-31-2H35M-31 5H35M-31 12H35M-23-14v5M-8-14v5M7-14v5M22-14v5M-16-9v7M0-9v7M16-9v7M-23-2v7M-8-2v7M7-2v7M22-2v7" stroke="#977d57" strokeWidth=".6" opacity=".47" fill="none"/>
       <path d="M-36-16v-8h8v5h7v-5h8v5h7v-5h8v5h7v-5h8v5h7v-5h9v8Z" fill="#efe0bc" stroke="#776044" strokeWidth="1.1"/>
       {wide&&<g data-port-tower="keep">
         <path d="M-12-25H12V19H-12Z" fill="#d5be96" stroke="#6d5c45" strokeWidth="1.1"/>
@@ -514,16 +559,17 @@ function PortHouse({wide,Icon,ratio,color}){
         <path d="M-12-13H12M-12-6H12" stroke="#8d7758" strokeWidth=".65" opacity=".65"/>
       </g>}
       {[-34,34].map((x,i)=><g key={i} data-port-tower="side" transform={`translate(${x} 0)`}>
-        <path d="M-8-14H8V20H-8Z" fill="#c8b08b" stroke="#6d5c45" strokeWidth="1"/>
+        <path d="M-8-14H8V20H-8Z" fill="url(#li-fort-stone)" stroke="#6d5c45" strokeWidth="1"/>
         <path d="M3-14H8V20H3Z" fill="#ab946c"/>
         <path d="M-10-14v-10h5v4h4v-4h4v4h4v-4h4v10Z" fill="#e8d5ae" stroke="#6d5c45" strokeWidth="1"/>
         <path d="M-2-11h4v7h-4Z" fill="#48605e"/>
-        <path d="M-8 4H8M-8 12H8" stroke="#8d7758" strokeWidth=".6" opacity=".6"/>
+        <path d="M-8-3H8M-8 4H8M-8 12H8M-3-3V4M3 4V12M-3 12V20" stroke="#8d7758" strokeWidth=".6" opacity=".6"/>
       </g>)}
       <g transform={wide?"translate(0 -10)":undefined}>
         <path d="M0-24v-13" stroke="#654f35" strokeWidth="1.6"/>
         <path d="M0-37L15-33 0-29Z" fill={wide?"#527b86":color} stroke="#2d555f" strokeWidth=".8"/>
         <path d="M0-36l7 3-7 3" fill="#e6c46e"/>
+        <circle cx="0" cy="-37" r="1.15" fill="#f7d685"/>
       </g>
     </g>
     {/* A recessed, enamel resource sign on the actual wall. */
@@ -713,7 +759,7 @@ function Cottage({color,transform}){
     <path d="M-17-11L-10-3H10L17-11V0L10 10H-10L-17 0Z" fill="#d8c09a" stroke="#674e37" strokeWidth="1"/>
     <path d="M-17-11L-10-3V10L-17 0Z" fill="#ddc8a8" stroke="#674e37" strokeWidth=".8"/>
     <path d="M10-3L17-11V0L10 10Z" fill="#bba17f" stroke="#674e37" strokeWidth=".8"/>
-    <path d="M-10-3H10V10H-10Z" fill="#f7e6c6" stroke="#674e37" strokeWidth=".9"/>
+    <path d="M-10-3H10V10H-10Z" fill="url(#li-fort-stone)" stroke="#674e37" strokeWidth=".9"/>
     <path d="M-10-3L0-19 10-3Z" fill="#f5e2bc" stroke="#674e37" strokeWidth=".8"/>
     {/* A true gabled roof: rear ridge, front gable, two broad tiled slopes. */}
     <path d="M0-30L-20-14 -12-3 0-19Z" fill={color} stroke="#403d30" strokeWidth="1.15"/>
@@ -730,7 +776,8 @@ function Cottage({color,transform}){
     <rect x="4.4" y="1.1" width="4.3" height="4.6" rx=".6" fill="#53737a" stroke="#775c43" strokeWidth=".65"/>
     <path d="M-6.55 1.4v4M6.55 1.4v4" stroke="#f7e6bc" strokeWidth=".65"/>
     <path d="M-15-4l3 3v4l-3-3zM12-1l3-3v4l-3 3z" fill="#53737a" stroke="#775c43" strokeWidth=".55"/>
-    <path d="M-10 7h6M4 7h6M-17-1l7 6M10 5l7-6" stroke="#9b805b" strokeWidth=".55" opacity=".7"/>
+    <path d="M-10 7h6M4 7h6M-17-1l7 6M10 5l7-6M-10-.2h6M4-.2h6M-9 7v3M7 7v3M-5.1-4v4M5.1-4v4" stroke="#9b805b" strokeWidth=".55" opacity=".58"/>
+    <path d="M-6.55 1.4v4M6.55 1.4v4" stroke="#fff4ca" strokeWidth=".55" opacity=".7"/>
   </g>;
 }
 function TownTower({color}){
