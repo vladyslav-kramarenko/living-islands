@@ -59,7 +59,7 @@ function ReplayMap({frame,game}){
         {citadel&&(citadel.garrison||citadel.damaged||citadel.workshop)&&<g transform="translate(12 -11)"><circle r="5.5" fill={citadel.damaged?"#9c4323":"#dcbd80"} stroke="#fff" strokeWidth="1"/><text y="3" textAnchor="middle" fontSize="8" fontWeight="bold" fill={citadel.damaged?"#fff":"#203b39"}>{citadel.damaged?"!":citadel.garrison?"✓":"+"}</text></g>}
       </g>})}
     </svg>
-    {frame.citadel&&<div className="px-2 text-xs text-white">{phrase('Raid meter','Шкала набега','Шкала набігу')} {frame.citadel.marks}/3 · {phrase('Raids','Набеги','Набіги')}: {frame.citadel.raids}</div>}
+    {frame.citadel&&<div className="px-2 text-xs text-white">{phrase('Raid meter','Шкала набега','Шкала набігу')} {frame.citadel.marks} / 3 · {phrase('Raids','Набеги','Набіги')}: {frame.citadel.raids}</div>}
     <div className="flex flex-wrap gap-x-3 gap-y-1 p-2 text-xs text-white">
       {players.map((p,i)=><span key={p.id} className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full border border-white/80" style={{background:color(players,i)}}/>{p.name} · {frame.scores[i]??0} {tr('VP')}</span>)}
     </div>
