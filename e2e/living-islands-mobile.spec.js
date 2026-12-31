@@ -142,6 +142,12 @@ test('large map selection is sent to the server and renders 30 tiles', async ({p
   await app.playSetup(table);
   await expect(page.locator('svg.island-map-svg [data-building=settlement]:not([data-ghost])')).toHaveCount(6);
   await expect(page.locator('svg.island-map-svg [data-road=built]')).toHaveCount(6);
+  const networks=page.locator('svg.island-map-svg [data-road-network]');
+  await expect(networks).toHaveCount(3);
+  for(const network of await networks.all()){
+    const d=await network.locator('path').first().getAttribute('d');
+    expect(d.match(/M/g)).toHaveLength(2);
+  }
   await expect(page.locator('svg.island-map-svg [data-road=built]').first().locator('rect')).not.toHaveCount(0);
   await page.screenshot({path:test.info().outputPath('living-islands-stone-roads.png')});
 });

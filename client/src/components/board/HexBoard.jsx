@@ -227,6 +227,7 @@ export function HexBoard({ game, playerId, highlights, pending, onVertexClick, o
 
       {/* GROUP-B: roads (rendered below vertices so settlement icons overlap road ends cleanly) */}
       <g>
+        <ConnectedRoadBeds roads={roads} colorOf={colorOf}/>
         {roads.map(([eKey, e]) => (
           <Road key={eKey} eKey={eKey} ownerIndex={colorOf(e.owner)} />
         ))}
@@ -614,6 +615,45 @@ const Robber = memo(function Robber({ hex }) {
 
 // Shared renderers for real and provisional pieces. Every stone and roof
 // is vector artwork, not a bitmap: details grow naturally with map zoom.
+// Draw each faction's road network as unified nested strokes. Junctions
+// share the same pavement and curbs, so adjoining tiles do not have two
+// individually outlined endcaps. Canonical vertex coordinates make aliases
+// of the same physical corner join correctly.
+function ConnectedRoadBeds({roads,colorOf}){
+  const factions=new Map();
+  for(const [key,edge] of roads){
+    const parsed=parseEdgeKey(key);
+    if(!parsed)continue;
+    const seat=colorOf(edge.owner);
+    if(!factions.has(seat))factions.set(seat,{segments:[],vertices:new Map()});
+    const group=factions.get(seat);
+    const {a,b}=edgeEndpoints(parsed.q,parsed.r,parsed.dir,HEX.SIZE);
+    group.segments.push(`M${a.x.toFixed(3)} ${a.y.toFixed(3)}L${b.x.toFixed(3)} ${b.y.toFixed(3)}`);
+    for(const pt of [a,b]){
+      const vertex=`${Math.round(pt.x*100)},${Math.round(pt.y*100)}`;
+      const old=group.vertices.get(vertex);
+      group.vertices.set(vertex,{...pt,count:(old?.count??0)+1});
+    }
+  }
+  return <g pointerEvents="none">
+    {[...factions.entries()].map(([seat,{segments,vertices}])=>{
+      const d=segments.join(' '),color=FACTION_COLORS[seat??0];
+      return <g key={seat} data-road-network={seat} fill="none" strokeLinecap="round" strokeLinejoin="round">
+        <path d={d} transform="translate(0 2)" stroke="#263d37" strokeWidth="20" opacity=".36"/>
+        <path d={d} stroke="#534b38" strokeWidth="19.5"/>
+        <path d={d} stroke="#f7ecd1" strokeWidth="17.5"/>
+        <path d={d} stroke={color} strokeWidth="14.8"/>
+        <path d={d} stroke="#94826a" strokeWidth="9.4"/>
+        {[...vertices.entries()].filter(([,p])=>p.count>1).map(([vertex,p])=><g key={vertex} data-road-junction={p.count} transform={`translate(${p.x} ${p.y})`}>
+          <circle r="4.4" fill="#94826a"/>
+          <path d="M-4-1L-1-3.7 2-2.5 1 0-3 1Z" fill="#e9d8b6" stroke="#83715a" strokeWidth=".35"/>
+          <path d="M2-2.5L4-.3 3 2.8 0 2.2 1 0Z" fill="#c9b38f" stroke="#83715a" strokeWidth=".35"/>
+          <path d="M-3 1L1 0 0 2.2-2 3.5-4 2Z" fill="#d8c5a1" stroke="#83715a" strokeWidth=".35"/>
+        </g>)}
+      </g>;
+    })}
+  </g>;
+}
 function StoneRoad({eKey,ownerIndex,ghost=false}){
   const parsed=parseEdgeKey(eKey);
   if(!parsed)return null;
@@ -628,11 +668,11 @@ function StoneRoad({eKey,ownerIndex,ghost=false}){
       <rect x="-5" y="-11" width={len+10} height="22" rx="9" fill="none" stroke="#142b35" strokeWidth="6" vectorEffect="non-scaling-stroke"/>
       <rect x="-5" y="-11" width={len+10} height="22" rx="9" fill="none" stroke="#ffdc46" strokeWidth="3.5" vectorEffect="non-scaling-stroke"/>
     </g>}
-    {/* Raised stone embankment, with broad faction-coloured curbs. */}
-    <rect x="-3" y="-7.5" width={len+6} height="19" rx="8" fill="#263d37" opacity=".36"/>
+    {/* Built beds are unified above; the provisional road has its own bed. */}
+    {ghost&&<g><rect x="-3" y="-7.5" width={len+6} height="19" rx="8" fill="#263d37" opacity=".36"/>
     <rect x="-3" y="-9" width={len+6} height="18" rx="7.5" fill="#f7ecd1" stroke="#534b38" strokeWidth="1.1"/>
     <rect x="-1.5" y="-7.8" width={len+3} height="15.6" rx="6" fill={color}/>
-    <rect x=".5" y="-4.7" width={len-1} height="9.4" rx="3" fill="#94826a"/>
+    <rect x=".5" y="-4.7" width={len-1} height="9.4" rx="3" fill="#94826a"/></g>}
     {Array.from({length:count},(_,i)=>{
       const x=4+i*step, w=step-.6;
       return <g key={i}>
@@ -641,7 +681,7 @@ function StoneRoad({eKey,ownerIndex,ghost=false}){
         <path d={`M${x+1} -3.9h${Math.max(1,w-2)}`} stroke="#fff5db" strokeWidth=".45" opacity=".7"/>
       </g>;
     })}
-    <path d={`M4 -6H${len-4} M4 6H${len-4}`} stroke="#fff6da" strokeOpacity=".45" strokeWidth=".7" strokeLinecap="round"/>
+    {ghost&&<path d={`M4 -6H${len-4} M4 6H${len-4}`} stroke="#fff6da" strokeOpacity=".45" strokeWidth=".7" strokeLinecap="round"/>}
     {ghost&&<g transform={`translate(${len/2} 0) rotate(${-angle})`}><SelectionBadge x={0} y={0} kind="road"/></g>}
   </g>;
 }
