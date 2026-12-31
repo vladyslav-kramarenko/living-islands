@@ -411,10 +411,10 @@ function HarborBoat({x,y,angle=0,large=false,color}){
 // Neutral trading buildings stand on their own sea platforms, distinct from
 // faction-coloured houses on land. The exchange sign is part of the facade.
 function PortHouse({wide,Icon,ratio,color}){
-  return <g data-port-building={wide?'fort':'trading-post'} strokeLinejoin="round" strokeLinecap="round">
-    <ellipse cx="3" cy="21" rx={wide?47:39} ry="10" fill="#153c51" opacity=".48"/>
-    <path d={wide?'M-42 14L-32 6H40L49 20 36 27H-38Z':'M-35 13L-28 7H32L39 19 28 24H-32Z'} fill="#a69778" stroke="#594a38" strokeWidth="1.3"/>
-    {wide?<g>
+  return <g data-port-building={wide?'fort':'mini-fort'} strokeLinejoin="round" strokeLinecap="round" transform={wide?undefined:"scale(.82)"}>
+    <ellipse cx="3" cy="21" rx="47" ry="10" fill="#153c51" opacity=".48"/>
+    <path d="M-42 14L-32 6H40L49 20 36 27H-38Z" fill="#a69778" stroke="#594a38" strokeWidth="1.3"/>
+    <g>
       {/* Limestone fort wall, two towers and a crenellated parapet. */}
       <path d="M-38-13L-29-21H36L43-12V19L35 24H-38Z" fill="#a58e6c" stroke="#67543d" strokeWidth="1.2"/>
       <path d="M-31-14H35V19H-31Z" fill="#dcc7a2" stroke="#695940" strokeWidth="1"/>
@@ -427,21 +427,9 @@ function PortHouse({wide,Icon,ratio,color}){
         <path d="M-8 4H8M-8 12H8" stroke="#8d7758" strokeWidth=".6" opacity=".6"/>
       </g>)}
       <path d="M0-24v-13" stroke="#654f35" strokeWidth="1.6"/>
-      <path d="M0-37L15-33 0-29Z" fill="#527b86" stroke="#2d555f" strokeWidth=".8"/>
+      <path d="M0-37L15-33 0-29Z" fill={wide?"#527b86":color} stroke="#2d555f" strokeWidth=".8"/>
       <path d="M0-36l7 3-7 3" fill="#e6c46e"/>
-    </g>:<g>
-      {/* Timber-framed trading hall, blue-green slate roof and pillars. */}
-      <path d="M-33-12L-23-20H35L38-10V17L29 22H-33Z" fill="#ad956d" stroke="#6a533c" strokeWidth="1.2"/>
-      <path d="M-33-12H29V22H-33Z" fill="#e5cda6" stroke="#6d543b" strokeWidth="1"/>
-      <path d="M29-12L38-10V17L29 22Z" fill="#bca17a"/>
-      <path d="M-38-12L-24-29H27L39-12 29-7H-33Z" fill="#3f7775" stroke="#31504a" strokeWidth="1.4"/>
-      <path d="M-24-29H27L39-12H-10Z" fill="#65918b"/>
-      <path d="M-24-29L-10-12M-16-23H31M-12-17H35" fill="none" stroke="#355d58" strokeWidth=".9"/>
-      <path d="M-38-12L-24-29H27" fill="none" stroke="#b6d4bf" strokeWidth="1.2"/>
-      <path d="M-31-8v30M27-8v30M-31 20h58" fill="none" stroke="#826040" strokeWidth="2.4"/>
-      <path d="M35-22v-12" stroke="#654f35" strokeWidth="1.2"/>
-      <path d="M35-34l11 3-11 4Z" fill={color} stroke="#644b37" strokeWidth=".8"/>
-    </g>}
+    </g>
     {/* A recessed, enamel resource sign on the actual wall. */
     }
     <g data-port-sign={ratio} transform="translate(0 4)">
