@@ -36,4 +36,10 @@ test('select Archipelago, confirm a maritime link, and reconnect',async({page,ap
   await page.reload();
   await expect(page.locator('[data-ship="built"]').first()).toBeVisible();
   await expect(page.getByText('THE ARCHIPELAGO',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Building costs',exact:true}).tap();
+  const ref=page.getByRole('dialog',{name:'Building costs'});
+  await expect(ref.locator('[data-cost=ship] [data-resource=lumber]')).toHaveCount(1);
+  await expect(ref.locator('[data-cost=ship] [data-resource=brick]')).toHaveCount(1);
+  await expect(ref.locator('[data-cost=garrison]')).toHaveCount(0);
+  await ref.getByRole('button',{name:'Close'}).tap();
 });

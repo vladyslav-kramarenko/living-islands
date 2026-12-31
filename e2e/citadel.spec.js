@@ -11,6 +11,14 @@ test('create Citadel and inspect defense meter on phone',async({page,app,tableFo
   await expect.poll(()=>table.view?.mode).toBe('citadel');
   await app.tapStart();
   await expect(page.locator('[data-citadel-meter="0"]')).toBeVisible();
+  await page.getByRole('button',{name:'Building costs',exact:true}).tap();
+  const reference=page.getByRole('dialog',{name:'Building costs'});
+  for(const [project,cost] of Object.entries({garrison:{brick:1,ore:2},workshop:{grain:2,wool:1},repair:{brick:1,lumber:1}})){
+    const row=reference.locator('[data-cost='+project+']');
+    for(const [resource,amount] of Object.entries(cost))await expect(row.locator('[data-resource='+resource+']')).toHaveCount(amount);
+  }
+  await expect(reference.locator('[data-cost=ship]')).toHaveCount(0);
+  await reference.getByRole('button',{name:'Close'}).tap();
   await page.getByRole('button',{name:'Citadel projects'}).tap();
   await expect(page.getByRole('dialog',{name:'Citadel projects'})).toBeVisible();
   await expect(page.getByText('Upgrade a settlement to a city to unlock its projects.')).toBeVisible();

@@ -1,6 +1,6 @@
 # Archipelago v1 private playtest
 
-This is an original Living Islands scenario, not a claim of compatibility with an official expansion. Classic is unchanged. At game creation choose Classic (default) or Archipelago; Citadel and combinations are visibly disabled until they are implemented and tested.
+This is an original Living Islands scenario, not a claim of compatibility with an official expansion. Classic is unchanged. At game creation choose Classic (default) or Archipelago; Citadel is a separate original mode; combinations remain disabled until verified.
 
 - Archipelago uses the base 19/30 productive/desert land hexes, split into a larger home island and a smaller new island with a navigable channel between. The original resource inventory, number distribution, trade, robber, cards and victory target still apply. The home island always has all five productive resource types.
 - Both initial settlements must be on the home island. You cannot build settlements in water. The robber stays on land.
