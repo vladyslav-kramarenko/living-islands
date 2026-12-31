@@ -1013,17 +1013,21 @@ function BuildingCostsPanel({seat,onClose}) {
       <header className="trade-desk-header"><span className="trade-heading-icon"><Icons.Hammer size={22}/></span><h2>{heading}</h2><button type="button" className="trade-icon-button" aria-label={tr('Close')} onClick={onClose}><Icons.X size={20}/></button></header>
       <div className="trade-desk-scroll">
         {items.map(([kind,label])=><div className="cost-row" data-cost={kind} key={kind}>
-          <div className="cost-building"><CostBuildingIcon kind={kind} seat={seat}/><span>{label}</span></div>
+          <div className="cost-building" title={label} role="img" aria-label={label}><CostBuildingIcon kind={kind} seat={seat}/></div>
           <span className="cost-equals" aria-hidden="true">=</span>
-          <div className="cost-resources" aria-label={RESOURCE_ORDER.filter(r=>BUILDING_COSTS[kind][r]).map(r=>BUILDING_COSTS[kind][r]+' '+tr(RESOURCE_LABELS[r])).join(', ')}>
-            {RESOURCE_ORDER.flatMap(r=>Array.from({length:BUILDING_COSTS[kind][r]??0},(_,i)=>{
-              const Icon=ResourceIcons[r];return <span className="cost-resource" data-resource={r} key={r+i} title={tr(RESOURCE_LABELS[r])}><Icon size={31}/></span>;
-            }))}
-          </div>
+          <RepeatedResourceCost cost={BUILDING_COSTS[kind]}/>
         </div>)}
       </div>
     </section>
   </div>,document.body);
+}
+
+function RepeatedResourceCost({cost}) {
+  return <div className="cost-resources" role="img" aria-label={RESOURCE_ORDER.filter(r=>cost[r]).map(r=>cost[r]+' '+tr(RESOURCE_LABELS[r])).join(', ')}>
+    {RESOURCE_ORDER.flatMap(r=>Array.from({length:cost[r]??0},(_,i)=>{
+      const Icon=ResourceIcons[r];return <span className="cost-resource" data-resource={r} key={r+i} title={tr(RESOURCE_LABELS[r])}><Icon size={31}/></span>;
+    }))}
+  </div>;
 }
 
 function CostBuildingIcon({kind,seat}) {
@@ -1462,7 +1466,7 @@ function DevCardPanel({ me, game, client, isMyTurn, turnPhase, phase, onClose, p
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-lg font-bold text-on-surface">{tr("Development Cards")}</h2>
-              <p className="text-xs text-on-surface-variant">{tr("Costs")} <strong>{tr("1 Ore · 1 Hay · 1 Sheep")}</strong> {tr("per card.")} {deckLeft} {tr("left in the deck.")} </p>
+              <div className="flex items-center flex-wrap gap-2 mt-1"><RepeatedResourceCost cost={BUILDING_COSTS.developmentCard}/><span className="text-xs text-on-surface-variant">{deckLeft} {tr("left in the deck.")}</span></div>
             </div>
             <button
               type="button"

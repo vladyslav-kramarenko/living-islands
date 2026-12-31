@@ -15,6 +15,22 @@ test('realistic art is default, uses local terrain/resource photos, preserves zo
   await expect(board).toHaveAttribute('data-art-style','realistic');
   await expect(board.locator('[data-terrain-photo]')).toHaveCount(n);
   expect(asked.length).toBeGreaterThan(0);
+  const fields=Object.values(table.view.hexes).filter(h=>h.terrain==='fields').length;
+  const pasture=Object.values(table.view.hexes).filter(h=>h.terrain==='pasture').length;
+  const wind=board.locator('.li-photo-wheat'),sheep=board.locator('.li-photo-sheep');
+  await expect(wind).toHaveCount(fields*2);
+  await expect(sheep).toHaveCount(pasture*2);
+  await expect(wind.first()).toHaveCSS('animation-name','li-photo-wheat');
+  await expect(sheep.first()).toHaveCSS('animation-name','li-photo-sheep');
+  await page.getByRole('button',{name:'Toggle terrain animation'}).tap();
+  await expect(wind.first()).toHaveCSS('animation-play-state','paused');
+  await expect(sheep.first()).toHaveCSS('animation-play-state','paused');
+  await page.getByRole('button',{name:'Toggle terrain animation'}).tap();
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await expect(wind.first()).toHaveCSS('animation-name','none');
+  await expect(sheep.first()).toHaveCSS('animation-name','none');
+  await page.emulateMedia({reducedMotion:'no-preference'});
+
   await expect(page.locator('.game-resource-hud [data-resource-photo]')).toHaveCount(5);
   await expect(board.locator('[data-hex]')).toHaveCount(n);
   await expect(board.locator('[data-port-photo]')).toHaveCount(table.view.ports.length);
@@ -44,6 +60,7 @@ test('realistic art is default, uses local terrain/resource photos, preserves zo
   await page.getByLabel('Art style').selectOption('illustrated');
   await page.getByRole('button',{name:'Settings'}).tap();
   await expect(board.locator('[data-terrain-photo]')).toHaveCount(0);
+  await expect(board.locator('.li-photo-window')).toHaveCount(0);
   await expect(board.locator('[data-terrain-lighting]')).toHaveCount(n);
   await page.screenshot({path:test.info().outputPath('illustrated-mobile.png'),animations:'disabled'});
   await page.reload();
