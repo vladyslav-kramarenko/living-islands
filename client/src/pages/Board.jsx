@@ -6,6 +6,7 @@ import { friendlyError } from '../lib/partykit-client';
 import { BottomNav, Button, Card, Chip, FactionStripe, PlayerAvatar, ResourceHUD } from '../components/ui';
 import { Icons, ResourceIcons } from '../components/ui/icons';
 import { HexBoard } from '../components/board/HexBoard';
+import { HistoryPanel } from '../components/HistoryPanel';
 import { TerrainHexBadge } from '../components/board/TerrainSymbol';
 import { canPlaceSettlement, canPlaceRoad } from '../../../shared/gameLogic.js';
 import { isVertexOnEdge } from '../lib/hex-math';
@@ -502,7 +503,7 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
         />
       ) : null}
 
-      {activeTab === 'log' ? <GameLogPanel onClose={() => setActiveTab('board')}/> : null}
+      {activeTab === 'log' ? <HistoryPanel game={game} client={client} onClose={() => setActiveTab('board')}/> : null}
 
       <BottomNav
         className="game-bottom-nav"
@@ -538,6 +539,8 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
           winner={winner}
           players={players}
           myPlayerId={playerId}
+          game={game}
+          client={client}
           onLeave={onLeave}
         />
       ) : null}
@@ -1695,34 +1698,6 @@ function ResourcePickerModal({ title, body, onPick, onCancel }) {
 
 // Recent public table events observed during this connection. No hidden
 // resource or private card data is recorded.
-function GameLogPanel({onClose}){
-  useLanguage();
-  const events=useGameStore(s=>s.gameLog);
-  const title=phrase("Game log","Журнал игры","Журнал гри");
-  const label=e=>{
-    const n=e.player||phrase("Player","Игрок","Гравець");
-    switch(e.type){
-      case 'gameStarted':return phrase('Expedition started','Игра началась','Гра почалася');
-      case 'diceRolled':return phrase(n+' rolled '+e.total,n+' — бросок '+e.total,n+' — кидок '+e.total);
-      case 'settlementPlaced':return phrase(n+' built a settlement',n+' — поселение',n+' — поселення');
-      case 'roadPlaced':return phrase(n+' built a road',n+' — дорога',n+' — дорога');
-      case 'cityBuilt':return phrase(n+' built a city',n+' — город',n+' — місто');
-      case 'robberMoved':return phrase('Robber moved','Разбойник перемещён','Розбійник переміщений');
-      case 'turnEnded':return phrase(n+' ended their turn',n+' — ход завершён',n+' — хід завершено');
-      case 'portTrade':return phrase(n+' traded at a port',n+' — обмен в порту',n+' — обмін у порту');
-      case 'tradeAccepted':return phrase('Trade completed','Обмен завершён','Обмін завершено');
-      default:return title;
-    }
-  };
-  return createPortal(<div className="fixed inset-0 z-40 flex items-end justify-center bg-on-surface/40 backdrop-blur-sm pb-[max(12px,env(safe-area-inset-bottom))]" onClick={onClose}>
-    <section role="dialog" aria-modal="true" aria-label={title} className="w-full max-w-md mx-2 rounded-xl bg-surface p-4 max-h-[80dvh] overflow-y-auto" onClick={e=>e.stopPropagation()}>
-      <div className="flex items-center justify-between gap-2"><h2 className="text-lg font-bold">{title}</h2><button type="button" aria-label={tr("Close")} onClick={onClose} className="p-2"><Icons.X/></button></div>
-      <p className="text-xs text-on-surface-variant pb-3">{phrase("Recent actions from this connection","Последние действия с момента подключения","Останні дії з моменту підключення")}</p>
-      {events.length?<ol className="flex flex-col gap-1">{[...events].reverse().map((e,i)=><li key={i} className="flex items-center gap-2 rounded-lg bg-surface-low px-3 py-2 text-sm"><span className="text-xs text-on-surface-variant tabular-nums">{new Date(e.at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}</span><span>{label(e)}</span></li>)}</ol>:<p className="text-sm">{phrase("No recent actions yet","Пока нет новых действий","Поки немає нових дій")}</p>}
-    </section>
-  </div>,document.body);
-}
-
 function StatusPanel({ game, me, playerId, currentIndex, onClose }) {
   useLanguage();
   const players = game?.players ?? [];
@@ -1953,13 +1928,15 @@ function StealResultToast({ pending, onDismiss }) {
   );
 }
 
-function GameOverOverlay({ winner, players, myPlayerId, onLeave }) {
+function GameOverOverlay({ winner, players, myPlayerId, onLeave, game, client }) {
   useLanguage();
   const ranked = useMemo(
     () => [...(players ?? [])].sort((a, b) => (b.victoryPoints ?? 0) - (a.victoryPoints ?? 0)),
     [players]
   );
   const iWon = winner?.id === myPlayerId;
+  const [viewHistory,setViewHistory]=useState(false);
+  if(viewHistory)return <HistoryPanel game={game} client={client} showStats onClose={()=>setViewHistory(false)}/>;
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-on-surface/60 backdrop-blur-sm px-4">
       <Card tone="surface" className="w-full max-w-md flex flex-col gap-4 text-center">
@@ -1983,6 +1960,7 @@ function GameOverOverlay({ winner, players, myPlayerId, onLeave }) {
             </div>
           ))}
         </div>
+        <Button variant="secondary" onClick={()=>setViewHistory(true)}>{phrase("Statistics & replay","Статистика и повтор","Статистика й повтор")}</Button>
         <Button onClick={onLeave}>{tr("Back to Landing")}</Button>
       </Card>
     </div>,
