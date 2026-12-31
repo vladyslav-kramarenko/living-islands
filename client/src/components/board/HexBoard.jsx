@@ -17,6 +17,8 @@ import { colorSeat } from '../../lib/game-ui';
 import { isArchipelago, isSea, routeKindForEdge } from '../../../../shared/expansion-rules.js';
 import { getVertexAdjacentHexes } from '../../../../shared/gameLogic.js';
 import { MaritimeRoute } from './MaritimeRoute';
+import { useArtAsset, useArtStyle } from '../../lib/art-preference.jsx';
+import { PROP_PHOTOS } from '../../lib/realistic-art.js';
 
 /**
  * Static pointy-top Catan board, driven by the server `gameState`.
@@ -186,6 +188,8 @@ const Ocean= memo(function Ocean({hexes,bounds}){
 
 export function HexBoard({ game, playerId, highlights, pending, onVertexClick, onEdgeClick, onHexClick }) {
   useLanguage();
+  const artStyle=useArtStyle();
+  useArtAsset(PROP_PHOTOS.ship); // Ready before the first real maritime exchange.
   if (!game?.hexes) return null;
 
   const hexes = useMemo(() => Object.values(game.hexes), [game.hexes]);
@@ -242,6 +246,7 @@ export function HexBoard({ game, playerId, highlights, pending, onVertexClick, o
       ref={camera.svg}
       {...camera.handlers}
       role="img"
+      data-art-style={artStyle}
       aria-label={tr("Catan board")}
       viewBox={camera.viewBox}
       preserveAspectRatio="xMidYMid meet"
@@ -554,13 +559,15 @@ function DockPlatform({wide}){
 // Neutral trading buildings stand on their own sea platforms, distinct from
 // faction-coloured houses on land. The exchange sign is part of the facade.
 function PortHouse({wide,Icon,ratio,color}){
+  const photo=wide?PROP_PHOTOS.fortLarge:PROP_PHOTOS.fortSmall;
+  const ready=useArtAsset(photo);
   return <g data-port-building={wide?'fort':'mini-fort'} strokeLinejoin="round" strokeLinecap="round" transform={wide?undefined:"scale(.82)"}>
     <g data-water-reflection="harbor" fill="url(#li-port-reflection)" opacity=".82">
       <path d="M-47 25Q-4 23 46 25L43 28Q3 29-43 28ZM-43 30L37 30 30 33-35 34ZM-34 36L24 36 16 39-26 39ZM-20 42L10 42 7 45-14 45Z"/>
     </g>
     <ellipse cx="3" cy="21" rx="47" ry="10" fill="#153c51" opacity=".48"/>
     <path d="M-42 14L-32 6H40L49 20 36 27H-38Z" fill="#a69778" stroke="#594a38" strokeWidth="1.3"/>
-    <g>
+    {ready?<image data-port-photo={wide?'fort':'mini-fort'} href={photo} x="-49" y="-61" width="98" height="98" preserveAspectRatio="xMidYMid meet" pointerEvents="none"/>:<g>
       {/* Limestone fort wall, two or three towers and a crenellated parapet. */}
       <path d="M-38-13L-29-21H36L43-12V19L35 24H-38Z" fill="#a58e6c" stroke="#67543d" strokeWidth="1.2"/>
       <path d="M-31-14H35V19H-31Z" fill="url(#li-fort-stone)" stroke="#695940" strokeWidth="1"/>
@@ -586,7 +593,7 @@ function PortHouse({wide,Icon,ratio,color}){
         <path d="M0-36l7 3-7 3" fill="#e6c46e"/>
         <circle cx="0" cy="-37" r="1.15" fill="#f7d685"/>
       </g>
-    </g>
+    </g>}
     {/* A recessed, enamel resource sign on the actual wall. */
     }
     <g data-port-sign={ratio} transform="translate(0 4)">
@@ -600,6 +607,7 @@ function PortHouse({wide,Icon,ratio,color}){
 // A merchant vessel with a raised mainsail, cargo deck and a foamy wake.
 // Its travel path is along the port's outward sea normal, never across land.
 function TradeShip({wide,color,id}){
+  const photo=PROP_PHOTOS.ship,ready=useArtAsset(photo);
   return <g data-port-voyage={id} transform={`translate(${wide?46:39} ${wide?57:43})`} pointerEvents="none">
     <g className="li-trade-ship">
       <g transform={wide?'scale(1.1)':'scale(.94)'}>
@@ -609,6 +617,7 @@ function TradeShip({wide,color,id}){
           <path d="M0-16Q2-23-1-35" stroke="#b4d9da" strokeWidth="1" opacity=".6"/>
         </g>
         <ellipse cx="1" cy="1" rx="10" ry="19" fill="#112e41" opacity=".5"/>
+        {ready?<image data-ship-photo="true" href={photo} x="-24" y="-29" width="48" height="48" preserveAspectRatio="xMidYMid meet"/>:<>
         <path d="M0 20Q-10 11-9 2L-8-12Q0-17 8-12L9 2Q10 11 0 20Z" fill="#69472f" stroke="#41372a" strokeWidth="1.2"/>
         <path d="M0 16Q-7 10-6.5 1L-6-10Q0-13 6-10L6.5 1Q7 10 0 16Z" fill="#d8b47b" stroke="#9a653c" strokeWidth=".8"/>
         <path d="M-6-6H6M-7 5H7" stroke="#9c6c42" strokeWidth="1"/>
@@ -617,6 +626,7 @@ function TradeShip({wide,color,id}){
         <path d="M0-5l10 11L0 11Z" fill="#fff4d5" stroke="#735c39" strokeWidth=".85"/>
         <path d="M0-7v-7l7 2-7 2" stroke="#6b5037" strokeWidth=".85" fill={color}/>
         <path d="M0 16v4" stroke="#d9b984" strokeWidth="1"/>
+        </>}
       </g>
     </g>
   </g>;
@@ -657,6 +667,7 @@ const PortMarker = memo(function PortMarker({ port, voyages=[] }) {
 // A miniature forest outlaw rather than a generic black pawn. This original
 // vector art stays sharp when zooming; the number token remains readable.
 const Robber = memo(function Robber({ hex }) {
+  const photo=PROP_PHOTOS.bandit,ready=useArtAsset(photo);
   const c = hexToPixel(hex.q, hex.r, HEX.SIZE);
   return (
     <g data-robber="outlaw" data-robber-hex={`${hex.q},${hex.r}`}
@@ -664,6 +675,7 @@ const Robber = memo(function Robber({ hex }) {
        pointerEvents="none" strokeLinejoin="round" strokeLinecap="round">
       <ellipse cx="1" cy="11" rx="15.5" ry="6" fill="#253d36" opacity=".42"/>
       <ellipse cx="0" cy="8" rx="15" ry="5.5" fill="#e8c684" stroke="#563c2d" strokeWidth="1.3"/>
+      {ready?<image data-robber-photo="true" href={photo} x="-24" y="-40" width="48" height="48" preserveAspectRatio="xMidYMid meet"/>:<>
       {/* Two boots and an asymmetrical evergreen travelling cloak. */}
       <path d="M-8 4l-1 7h8l2-7M4 4l1 7h8l-3-7" fill="#634735" stroke="#332d27" strokeWidth="1.2"/>
       <path d="M-7-17Q-13-13-14-4L-16 5Q-6 12 14 6L12-9 7-17Z" fill="#246358" stroke="#203d35" strokeWidth="1.5"/>
@@ -682,6 +694,7 @@ const Robber = memo(function Robber({ hex }) {
       <path d="M-5-10L8 1" stroke="#c99b5a" strokeWidth="2.6"/>
       <path d="M6-1q6-2 9 2l-1 6q-4 3-8 0Z" fill="#ca9350" stroke="#67442b" strokeWidth="1.1"/>
       <path d="M6 1q4 2 9 0" stroke="#f3cd7c" strokeWidth="1.1"/>
+      </>}
     </g>
   );
 });
@@ -809,11 +822,13 @@ function TownTower({color}){
   </g>;
 }
 function BuildingArt({vKey,kind,ownerIndex,ghost=false,build=false}){
+  const city=kind==='city',seat=ownerIndex??0;
+  const photo=(city?PROP_PHOTOS.cities:PROP_PHOTOS.cottages)[seat];
+  const ready=useArtAsset(photo);
   const parsed=parseVertexKey(vKey);
   if(!parsed)return null;
   const {x,y}=vertexPixel(parsed.q,parsed.r,parsed.dir,HEX.SIZE);
-  const color=FACTION_COLORS[ownerIndex??0];
-  const city=kind==='city';
+  const color=FACTION_COLORS[seat];
   return <g data-building={kind} data-ghost={ghost?'true':undefined} data-placement-preview={ghost?kind:undefined} data-selected-key={ghost?vKey:undefined} pointerEvents="none" opacity="1" transform={`translate(${x} ${y})`}>
     {ghost&&<g>
       <ellipse cx="0" cy="-5" rx={city?28:25} ry={city?34:28} fill="#ffdf62" fillOpacity=".27" stroke="#142b35" strokeWidth="6" vectorEffect="non-scaling-stroke"/>
@@ -827,9 +842,9 @@ function BuildingArt({vKey,kind,ownerIndex,ghost=false,build=false}){
       <path d="M-11-10H11L21 0V4L11 15H-11L-21 4V0Z" fill="#ab9777" stroke="#645642" strokeWidth="1"/>
       <path d="M-11-10H11L21 0 11 11H-11L-21 0Z" fill="#e8dec2" stroke={color} strokeWidth="2.4"/>
     </g>
-    <g className={build?'li-build-rise':undefined}>{city?<><Cottage color={color} transform="translate(9 0) scale(.78)"/><TownTower color={color}/><Cottage color={color} transform="translate(-9 5) scale(.7)"/></>:<Cottage color={color} transform="translate(0 0)"/>}
+    <g className={build?'li-build-rise':undefined}>{ready?<image data-building-photo={kind} data-owner-color={seat} href={photo} x={city?-33:-25} y={city?-53:-38} width={city?66:50} height={city?66:50} preserveAspectRatio="xMidYMid meet"/>:city?<><Cottage color={color} transform="translate(9 0) scale(.78)"/><TownTower color={color}/><Cottage color={color} transform="translate(-9 5) scale(.7)"/></>:<Cottage color={color} transform="translate(0 0)"/>}
     </g>
-    {ghost&&<SelectionBadge x={0} y={city?-39:-36} kind={kind}/>}
+    {ghost&&<SelectionBadge x={0} y={ready?(city?-56:-43):(city?-39:-36)} kind={kind}/>}
   </g>;
 }
 // A solid, high-contrast map pin distinguishes a selected piece from

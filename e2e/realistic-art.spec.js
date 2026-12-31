@@ -1,0 +1,56 @@
+import {test,expect,waitFor} from './fixtures.js';
+
+test('realistic art is default, uses local terrain/resource photos, preserves zoom and can revert',async({page,app,tableFor})=>{
+  const asked=[];
+  page.on('request',request=>{if(request.url().includes('.webp'))asked.push(request.url())});
+  const session=await app.createGame({extended:true});
+  const table=tableFor(session.roomCode);
+  table.uiPlayerId=session.playerId;
+  await table.addBots(1);
+  await app.tapStart();
+  await waitFor(()=>table.view?.phase==='setup');
+  const board=page.locator('svg.island-map-svg');
+  await expect(board).toBeVisible();
+  const n=Object.keys(table.view.hexes).length;
+  await expect(board).toHaveAttribute('data-art-style','realistic');
+  await expect(board.locator('[data-terrain-photo]')).toHaveCount(n);
+  expect(asked.length).toBeGreaterThan(0);
+  await expect(page.locator('.game-resource-hud [data-resource-photo]')).toHaveCount(5);
+  await expect(board.locator('[data-hex]')).toHaveCount(n);
+  await expect(board.locator('[data-port-photo]')).toHaveCount(table.view.ports.length);
+  await expect(board.locator('[data-robber-photo]')).toHaveCount(1);
+  const small=board.locator('[data-port-size=small]').first(),large=board.locator('[data-port-size=large]').first();
+  await expect(small.locator('[data-dock-walkway]')).toHaveCount(2);
+  await expect(large.locator('[data-dock-walkway]')).toHaveCount(3);
+  await expect(small.locator('[data-port-sign="2:1"]')).toHaveCount(1);
+  await expect(large.locator('[data-port-sign="3:1"]')).toHaveCount(1);
+  app.sockets[0].send(JSON.stringify({type:'portTrade',portIndex:0,playerId:session.playerId}));
+  await expect(board.locator('[data-ship-photo]')).toHaveCount(1);
+  // Place through the real touch targets; the authoritative owner remains in
+  // the visible coloured foundation and the photo roof's faction variant.
+  if(table.uiObligation()!=='setup')await table.runBotsUntilUi({timeoutMs:15000});
+  expect(table.uiObligation()).toBe('setup');
+  expect(await app.placeSetupViaUi(table)).toBeTruthy();
+  await expect(board.locator('[data-building-photo=settlement]').first()).toBeAttached();
+  const seat=table.view.players.find(p=>p.id===session.playerId).colorIndex;
+  await expect(board.locator('[data-building-photo=settlement][data-owner-color="'+seat+'"]').first()).toBeAttached();
+  await page.getByRole('button',{name:'Zoom in'}).tap();
+  await expect(board.locator('[data-terrain-photo]')).toHaveCount(n);
+  await page.reload();
+  await expect(board).toHaveAttribute('data-art-style','realistic');
+  await expect(board.locator('[data-terrain-photo]')).toHaveCount(n);
+  await page.screenshot({path:test.info().outputPath('realistic-mobile.png'),animations:'disabled'});
+  await page.getByRole('button',{name:'Settings'}).tap();
+  await page.getByLabel('Art style').selectOption('illustrated');
+  await page.getByRole('button',{name:'Settings'}).tap();
+  await expect(board.locator('[data-terrain-photo]')).toHaveCount(0);
+  await expect(board.locator('[data-terrain-lighting]')).toHaveCount(n);
+  await page.screenshot({path:test.info().outputPath('illustrated-mobile.png'),animations:'disabled'});
+  await page.reload();
+  await expect(board).toHaveAttribute('data-art-style','illustrated');
+  await expect(board.locator('[data-terrain-lighting]')).toHaveCount(n);
+  await page.getByRole('button',{name:'Settings'}).tap();
+  await page.getByLabel('Art style').selectOption('realistic');
+  await page.getByRole('button',{name:'Settings'}).tap();
+  await expect(board.locator('[data-terrain-photo]')).toHaveCount(n);
+});

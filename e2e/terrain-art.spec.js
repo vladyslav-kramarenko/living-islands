@@ -1,6 +1,9 @@
 import {test,expect,waitFor} from './fixtures.js';
 
 test('material-painted large board keeps tile landmarks and input layers readable',async({page,app,tableFor})=>{
+  await page.addInitScript(()=>localStorage.setItem('islands-art-style-v1','illustrated'));
+  const asked=[];
+  page.on('request',request=>{if(request.url().includes('.webp'))asked.push(request.url())});
   const session=await app.createGame({extended:true});
   const table=tableFor(session.roomCode);
   await table.addBots(1);
@@ -9,6 +12,8 @@ test('material-painted large board keeps tile landmarks and input layers readabl
   const board=page.locator('svg.island-map-svg');
   await expect(board).toBeVisible();
   const tileCount=Object.keys(table.view.hexes).length;
+  await expect(board).toHaveAttribute('data-art-style','illustrated');
+  expect(asked).toHaveLength(0);
   await expect(board.locator('[data-terrain-lighting="northwest"]')).toHaveCount(tileCount);
   await expect(board.locator('[data-hex]')).toHaveCount(tileCount);
   await expect(board.locator('[data-water-lighting="northwest"]')).toHaveCount(1);

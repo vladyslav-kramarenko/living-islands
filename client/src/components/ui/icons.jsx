@@ -7,6 +7,9 @@
  * Each component accepts `size` (default 20) and passes through any SVG props.
  * `stroke-linecap="round"` + `linejoin="round"` matches the naturalist aesthetic.
  */
+import {useArtAsset} from '../../lib/art-preference.jsx';
+import {RESOURCE_PHOTOS} from '../../lib/realistic-art.js';
+
 function base(d, size, props) {
   return (
     <svg
@@ -86,12 +89,22 @@ export const Icons = {
 };
 
 // Convenient map from resource id → icon component (for data-driven rows).
+function resourceIcon(resource,Vector){
+  return function ResourcePicture({size=20,...props}){
+    const photo=RESOURCE_PHOTOS[resource],ready=useArtAsset(photo);
+    // Keep the SVG API: x/y are used by port signs and animated resources.
+    if(!ready)return <Vector size={size} {...props}/>;
+    return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" {...props}>
+      <image data-resource-photo={resource} href={photo} width="24" height="24" preserveAspectRatio="xMidYMid meet"/>
+    </svg>;
+  };
+}
 export const ResourceIcons = {
-  brick: Icons.Brick,
-  lumber: Icons.Wood,
-  wool: Icons.Sheep,
-  grain: Icons.Hay,
-  ore: Icons.Ore,
+  brick: resourceIcon('brick',Icons.Brick),
+  lumber: resourceIcon('lumber',Icons.Wood),
+  wool: resourceIcon('wool',Icons.Sheep),
+  grain: resourceIcon('grain',Icons.Hay),
+  ore: resourceIcon('ore',Icons.Ore),
 };
 
 export default Icons;
