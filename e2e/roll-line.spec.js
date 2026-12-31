@@ -1,32 +1,61 @@
 // @ts-check
-/**
- * Phase 1.11 — U12: the turn card shows this turn's real roll, both dice and
- * who rolled, from the game state. It never shows the previous player's roll
- * as yours, and it survives a reload.
- */
 import { test, expect, waitFor } from './fixtures.js';
 
-test('roll line: prompt before rolling, both dice after, still there after a reload', async ({ page, app, tableFor }) => {
+test('roll on the map, brief result, live matching numbers and history after reload', async ({ page, app, tableFor }) => {
   const session = await app.createGame();
   const table = tableFor(session.roomCode);
   await app.startAndPlayToRoll(table, session);
 
-  const line = page.getByTestId('roll-line');
-  await expect(line, 'my turn, not rolled: no stale roll from the last player').toHaveText('Roll to start your turn');
-
-  await page.getByRole('button', { name: /Roll the Dice/ }).tap();
-  await waitFor(() => table.view?.hasRolledThisTurn && table.view?.diceRoll);
+  const roll=page.locator('.island-map').getByRole('button',{name:'Roll the Dice'});
+  await expect(roll).toBeVisible();
+  await expect(page.locator('.islands-turn-pane').getByRole('button',{name:'Roll the Dice'})).toHaveCount(0);
+  await expect(roll.locator('.dice-face')).toHaveCount(2);
+  await expect(page.locator('[data-roll-match]')).toHaveCount(0);
+  await roll.tap();
+  expect(await waitFor(() => table.view?.hasRolledThisTurn && table.view?.diceRoll)).toBeTruthy();
   const { die1, die2, total } = table.view.diceRoll;
-  const expected = `You rolled ${die1} + ${die2} = ${total}`;
-  await expect(page.getByTestId('roll-announcement')).toHaveText(expected);
-  const dice=line.locator('[data-die-value]');
-  await expect(dice).toHaveCount(2);
-  await expect(dice.nth(0)).toHaveAttribute('data-die-value',String(die1));
-  await expect(dice.nth(1)).toHaveAttribute('data-die-value',String(die2));
-  await expect(dice.nth(0).locator('circle')).toHaveCount(die1);
-  await expect(dice.nth(1).locator('circle')).toHaveCount(die2);
-  await expect(line.locator('.dice-total')).toHaveText(String(total));
+  const matches=Object.values(table.view.hexes).filter(h=>h.number===total).length;
+  await expect(page.getByTestId('roll-announcement')).toHaveText(`You rolled ${die1} + ${die2} = ${total}`);
+  const cinematic=page.locator('[data-roll-cinematic]');
+  await expect(cinematic.locator('.dice-face').nth(0)).toHaveAttribute('data-die-value',String(die1));
+  await expect(cinematic.locator('.dice-face').nth(1)).toHaveAttribute('data-die-value',String(die2));
+  await expect(roll).toHaveCount(0);
+  await expect(cinematic).toHaveCount(0,{timeout:5000});
+  await expect(page.getByTestId('roll-announcement')).toBeEmpty();
+  await expect(page.locator('[data-roll-match="'+total+'"]')).toHaveCount(matches);
+  await expect(page.getByTestId('roll-line')).toHaveCount(0);
+  if(total!==7){
+    await expect(page.getByText('Your move',{exact:true})).toBeVisible();
+    await expect(page.getByRole('button',{name:'End Turn'})).toBeEnabled();
+  }
 
   await page.reload();
-  await expect(page.getByTestId('roll-announcement'), 'the roll survives a reload').toHaveText(expected, { timeout: 15_000 });
+  await expect(page.locator('.island-map-svg')).toBeVisible({timeout:15000});
+  await expect(page.locator('[data-roll-match="'+total+'"]')).toHaveCount(matches);
+  await expect(page.getByTestId('roll-announcement')).toBeEmpty();
+  await expect(page.getByTestId('roll-line')).toHaveCount(0);
+  const history=await table.bots[0].client.call('getHistory');
+  expect(history.ok).toBe(true);
+  expect(history.result.records.some(e=>e.type==='diceRolled'&&e.playerId===session.playerId&&e.total===total)).toBe(true);
+});
+
+// The persisted highlight uses the server's current-turn snapshot, not the
+// old cinematic event. Simulate the next turn with no roll yet.
+test('matching number rings reset when turn ownership changes',async({page,app,tableFor})=>{
+  const session=await app.createGame();
+  const table=tableFor(session.roomCode);
+  await app.startAndPlayToRoll(table,session);
+  const state=structuredClone(table.view);
+  state.myIndex=table.uiIndex;
+  const total=Object.values(state.hexes).find(h=>h.number&&h.number!==7).number;
+  const die1=Math.max(1,total-6),die2=total-die1;
+  const matches=Object.values(state.hexes).filter(h=>h.number===total).length;
+  app.sockets[0].send(JSON.stringify({type:'gameState',state:{...state,phase:'playing',turnPhase:'main',hasRolledThisTurn:true,diceRoll:{die1,die2,total}}}));
+  await expect(page.locator('[data-roll-match="'+total+'"]')).toHaveCount(matches);
+  await expect(page.getByText('Your move',{exact:true})).toBeVisible();
+  app.sockets[0].send(JSON.stringify({type:'gameState',state:{...state,currentPlayerIndex:(state.currentPlayerIndex+1)%state.players.length,turnPhase:'roll',hasRolledThisTurn:false,diceRoll:null}}));
+  await expect(page.locator('[data-roll-match]')).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Roll the Dice'})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'End Turn'})).toHaveCount(0);
+  await expect(page.getByText(/is planning/)).toBeVisible();
 });
