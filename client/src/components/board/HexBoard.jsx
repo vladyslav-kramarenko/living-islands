@@ -1,5 +1,6 @@
 import {tr, phrase, useLanguage, LanguageSwitch} from '../../lib/i18n.jsx';
 import { memo, useMemo, useState } from 'react';
+import { useArtStyle } from '../../lib/art-preference.jsx';
 import { useBoardCamera, MAX_ZOOM } from './useBoardCamera';
 import {
   HEX,
@@ -183,6 +184,7 @@ const Ocean= memo(function Ocean({hexes,bounds}){
 
 export function HexBoard({ game, playerId, highlights, pending, onVertexClick, onEdgeClick, onHexClick }) {
   useLanguage();
+  const artStyle=useArtStyle();
   if (!game?.hexes) return null;
 
   const hexes = useMemo(() => Object.values(game.hexes), [game.hexes]);
@@ -241,6 +243,7 @@ export function HexBoard({ game, playerId, highlights, pending, onVertexClick, o
       viewBox={camera.viewBox}
       preserveAspectRatio="xMidYMid meet"
       className={`island-map-svg ${motion?'':'living-paused'}`}
+      data-art-style={artStyle}
       style={{touchAction:'none'}}
     >
       {/* Shared defs for every living terrain tile */}
