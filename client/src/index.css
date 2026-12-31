@@ -153,6 +153,11 @@
 .dice-button-pair {display:inline-flex;align-items:center;gap:1px}
 .dice-button-pair .dice-face {width:21px;height:21px}
 
-.li-sea-swell {animation:li-sea-swell 8s ease-in-out infinite;transform-origin:center}
-@keyframes li-sea-swell {0%,100%{transform:translate(0,0);opacity:.78}50%{transform:translate(3px,-1px);opacity:1}}
-@media(prefers-reduced-motion:reduce){.li-sea-swell{animation:none!important}}
+.li-ocean-current{animation:li-water-drift 10s ease-in-out infinite}
+.li-ocean-glints{animation:li-water-glimmer 6s ease-in-out infinite}
+.li-ocean-foam{animation:li-water-foam 5s ease-in-out infinite}
+@keyframes li-water-drift{0%,100%{transform:translate(0,0);opacity:.85}50%{transform:translate(2px,-1px);opacity:1}}
+@keyframes li-water-glimmer{0%,100%{opacity:.58;transform:translate(0,0)}50%{opacity:1;transform:translate(-1px,.5px)}}
+@keyframes li-water-foam{0%,100%{opacity:.72}50%{opacity:1}}
+.living-paused .li-ocean-current,.living-paused .li-ocean-glints,.living-paused .li-ocean-foam{animation-play-state:paused}
+@media(prefers-reduced-motion:reduce){.li-ocean-current,.li-ocean-glints,.li-ocean-foam{animation:none!important}}

@@ -24,6 +24,10 @@ test('map zoom, living tiles and language switching work on a phone', async ({pa
   await expect(largePort.locator('[data-port-building=fort] [data-port-sign="3:1"]')).toHaveCount(1);
   await expect(svg.locator('[data-hex]')).toHaveCount(19);
   await expect(svg.locator('[data-ocean=layered]')).toHaveCount(1);
+  await expect(svg.locator('[data-coastline=shallows]')).toHaveCount(1);
+  await expect(svg.locator('[data-water-ripples]')).toHaveCount(2);
+  await expect(svg.locator('[data-water-foam=coastal] path').first()).toHaveAttribute('d', /M.+Q/);
+  const waterMotion=svg.locator('.li-ocean-foam');
   await expect(svg.locator('[data-field-bale]').first()).toBeAttached();
   await expect(svg.locator('[data-pasture-sheep]').first()).toBeAttached();
   const robber=svg.locator('[data-robber=outlaw]');
@@ -58,6 +62,7 @@ test('map zoom, living tiles and language switching work on a phone', async ({pa
   expect(await animation.evaluate(el=>getComputedStyle(el).animationName)).toBe('li-sway');
   await page.getByRole('button',{name:'Toggle terrain animation'}).tap();
   expect(await animation.evaluate(el=>getComputedStyle(el).animationPlayState)).toBe('paused');
+  expect(await waterMotion.evaluate(el=>getComputedStyle(el).animationPlayState)).toBe('paused');
   await page.getByRole('button',{name:'Toggle terrain animation'}).tap();
   if(browserName==='chromium'){
     const box=await svg.boundingBox(), x=box.x+box.width/2,y=box.y+box.height/2;

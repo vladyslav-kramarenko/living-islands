@@ -47,6 +47,107 @@ const TERRAIN_LABEL_FILL = {
 // Six faction colors — mapped by seat index. Matches the Lobby's FACTIONS list.
 const FACTION_COLORS = ['#9c4323', '#3b5f7a', '#a48a2e', '#154212', '#6b3b7a', '#2f7a73'];
 
+// A deterministic, low-cost illustrated ocean. Tiny elongated crests and
+// shadow troughs model wind ripples at two different spatial scales. They are
+// painted as a handful of repeating SVG paths rather than hundreds of nodes.
+function waterRandom(seed) {
+  return () => { seed = (Math.imul(seed,1664525)+1013904223)>>>0; return seed/4294967296; };
+}
+function rippleTexture(seed,width,height,count,scale) {
+  const random=waterRandom(seed);
+  const shapes=[[],[],[]];
+  for(let i=0;i<count;i++){
+    const x=random()*width,y=random()*height;
+    const length=(3+random()*19)*scale, h=(.35+random()*1.6)*scale;
+    const bend=(random()-.5)*h*1.7;
+    const d=(x,y)=>`M${x.toFixed(2)} ${y.toFixed(2)}q${(length*.4).toFixed(2)} ${(-h+bend).toFixed(2)} ${length.toFixed(2)} ${bend.toFixed(2)}q${(-length*.56).toFixed(2)} ${(h*.85-bend).toFixed(2)} ${(-length).toFixed(2)} ${(-bend).toFixed(2)}Z`;
+    const group=shapes[i%3];
+    group.push(d(x,y));
+    if(x+length>width)group.push(d(x-width,y));
+    if(y<h*2)group.push(d(x,y+height));
+    if(y>height-h*2)group.push(d(x,y-height));
+  }
+  return shapes.map(p=>p.join(' '));
+}
+const OCEAN_CRESTS=rippleTexture(736,193,157,128,.87);
+const OCEAN_FLECKS=rippleTexture(1848,127,111,112,.36);
+
+const Ocean= memo(function Ocean({hexes,bounds}){
+  // Count shared hex edges once, so only the genuine exterior coastline
+  // receives water effects. Use integer geometric keys to avoid -0 rounding.
+  const coastline=useMemo(()=>{
+    const edges=new Map();
+    const pointKey=p=>`${Math.round(p.x*100)},${Math.round(p.y*100)}`;
+    hexes.forEach(h=>{
+      const center=hexToPixel(h.q,h.r,HEX.SIZE);
+      for(let i=0;i<6;i++){
+        const {a,b}=edgeEndpoints(h.q,h.r,i,HEX.SIZE);
+        const keys=[pointKey(a),pointKey(b)].sort();
+        const key=keys.join('|');
+        if(edges.has(key))edges.delete(key);
+        else edges.set(key,{a,b,center});
+      }
+    });
+    return [...edges.values()];
+  },[hexes]);
+  const rim=coastline.map(({a,b})=>`M${a.x} ${a.y}L${b.x} ${b.y}`).join(' ');
+  const foam=useMemo(()=>{
+    const random=waterRandom(617);
+    const lines=[[],[]];
+    coastline.forEach(({a,b,center})=>{
+      const dx=b.x-a.x,dy=b.y-a.y,l=Math.hypot(dx,dy);
+      let nx=dy/l,ny=-dx/l;
+      if(nx*((a.x+b.x)/2-center.x)+ny*((a.y+b.y)/2-center.y)<0){nx=-nx;ny=-ny;}
+      const p=(t,offset)=>[a.x+dx*t+nx*offset,a.y+dy*t+ny*offset];
+      for(let j=0;j<3;j++){
+        const start=j/3+.035+random()*.065,end=Math.min(.97,start+.12+random()*.13);
+        const offset=3.8+random()*3.5;
+        const line=(off)=>`M${p(start,off).join(' ')}Q${p((start+end)/2,off+1.6+random()*1.8).join(' ')} ${p(end,off+.4).join(' ')}`;
+        lines[0].push(line(offset));
+        if(random()>.3)lines[1].push(line(offset+5+random()*5));
+      }
+    });
+    return lines.map(l=>l.join(' '));
+  },[coastline]);
+  return <g data-ocean="layered" pointerEvents="none">
+    <defs>
+      <radialGradient id="li-ocean-depth" gradientUnits="userSpaceOnUse" cx={bounds.x+bounds.width*.40} cy={bounds.y+bounds.height*.32} r={Math.max(bounds.width,bounds.height)*.86}>
+        <stop stopColor="#367d8a"/><stop offset=".46" stopColor="#246378"/><stop offset=".83" stopColor="#17465e"/><stop offset="1" stopColor="#112f48"/>
+      </radialGradient>
+      <linearGradient id="li-ocean-wind" x1="0" x2="0" y1="0" y2="1">
+        <stop stopColor="#8cdacb" stopOpacity="0"/><stop offset=".42" stopColor="#86d7ca" stopOpacity=".10"/><stop offset=".72" stopColor="#0d334a" stopOpacity=".12"/><stop offset="1" stopColor="#0d334a" stopOpacity="0"/>
+      </linearGradient>
+      <pattern id="li-surface-swell" width="247" height="181" patternUnits="userSpaceOnUse" patternTransform="rotate(-15)">
+        <path d="M-18 27Q19 11 62 23T138 21T265 27L265 43Q210 37 164 43T73 40T-18 44Z M-18 112Q25 96 77 108T157 109T265 115L265 132Q206 123 152 128T65 126T-18 132Z" fill="url(#li-ocean-wind)"/>
+      </pattern>
+      <pattern id="li-ocean-ripples" width="193" height="157" patternUnits="userSpaceOnUse" patternTransform="rotate(-13)">
+        <g className="li-ocean-current"><path d={OCEAN_CRESTS[0]} fill="#9ad5cf" opacity=".30"/>
+        <path d={OCEAN_CRESTS[1]} fill="#123a53" opacity=".34"/>
+        <path d={OCEAN_CRESTS[2]} fill="#b7ded8" opacity=".14"/></g>
+      </pattern>
+      <pattern id="li-ocean-flecks" width="127" height="111" patternUnits="userSpaceOnUse" patternTransform="rotate(-21)">
+        <g className="li-ocean-glints"><path d={OCEAN_FLECKS[0]} fill="#c8f1db" opacity=".40"/>
+        <path d={OCEAN_FLECKS[1]} fill="#75b7bb" opacity=".35"/>
+        <path d={OCEAN_FLECKS[2]} fill="#183f5b" opacity=".38"/></g>
+      </pattern>
+    </defs>
+    <rect x="-3000" y="-3000" width="6000" height="6000" fill="url(#li-ocean-depth)"/>
+    <rect x="-3000" y="-3000" width="6000" height="6000" fill="url(#li-surface-swell)"/>
+    {/* Many translucent contour strokes create a soft turquoise bathymetry
+        gradient instead of hard parallel stripes around every hex. */}
+    <g data-coastline="shallows" fill="none" strokeLinecap="round" strokeLinejoin="round">
+      {Array.from({length:12},(_,i)=><path key={i} d={rim} stroke={i<5?'#44a6a2':i<9?'#64cab2':'#b5e2c1'} strokeWidth={54-i*4.2} opacity={.063+i*.007}/>)}
+    </g>
+    <rect x="-3000" y="-3000" width="6000" height="6000" fill="url(#li-ocean-ripples)" data-water-ripples="wind"/>
+    <rect x="-3000" y="-3000" width="6000" height="6000" fill="url(#li-ocean-flecks)" data-water-ripples="glints"/>
+    <g data-water-foam="coastal" fill="none" strokeLinecap="round" className="li-ocean-foam">
+      <path d={foam[1]} stroke="#b0e0d2" strokeWidth=".95" opacity=".3"/>
+      <path d={foam[0]} stroke="#eaf5dc" strokeWidth="1.65" opacity=".74"/>
+      <path d={rim} stroke="#e6ecd0" strokeWidth="1.5" opacity=".36"/>
+    </g>
+  </g>;
+});
+
 export function HexBoard({ game, playerId, highlights, pending, onVertexClick, onEdgeClick, onHexClick }) {
   useLanguage();
   if (!game?.hexes) return null;
@@ -99,28 +200,7 @@ export function HexBoard({ game, playerId, highlights, pending, onVertexClick, o
     >
       {/* Shared defs for every living terrain tile */}
       <TerrainTileDefs />
-      <defs>
-        <pattern id="island-sea-swell" width="196" height="133" patternUnits="userSpaceOnUse" patternTransform="rotate(-12)">
-          <g className="li-sea-swell">
-            <path d="M-8 15Q14 8 42 15T91 16T143 13T202 18 M-12 77Q21 67 56 74T124 75T200 72" fill="none" stroke="#7db7bd" strokeOpacity=".10" strokeWidth="13" strokeLinecap="round"/>
-            <path d="M12 32q12-4 27 0t25 0 M88 56q13-5 25 0t30-1 M24 106q14-6 30-1t24-2 M137 111q13-3 28 0" fill="none" stroke="#163e53" strokeOpacity=".35" strokeWidth="3" strokeLinecap="round"/>
-            <path d="M16 30q12-3 22 0t21-1 M92 54q14-4 22 0t24-1 M29 104q15-5 24-1t20-2 M140 109q12-3 22 0" fill="none" stroke="#b6e5df" strokeOpacity=".32" strokeWidth="1.5" strokeLinecap="round"/>
-            <path d="M67 10q6-2 12 0 M152 30q9-2 16 1 M9 63q6-2 13 0 M82 92q6-3 14-1 M180 86q6-2 12 0" fill="none" stroke="#e2f7ed" strokeOpacity=".22" strokeWidth="1.1" strokeLinecap="round"/>
-          </g>
-        </pattern>
-        <pattern id="island-sea-light" width="281" height="197" patternUnits="userSpaceOnUse">
-          <path d="M10 42Q43 15 79 33T143 29 M92 113Q137 88 179 103T250 100 M-19 181Q14 168 41 175T102 173" fill="none" stroke="#a6ddd1" strokeWidth="18" strokeOpacity=".07" strokeLinecap="round"/>
-        </pattern>
-      </defs>
-      <g data-ocean="layered" pointerEvents="none">
-        <rect x="-3000" y="-3000" width="6000" height="6000" fill="url(#island-sea-light)"/>
-        <rect x="-3000" y="-3000" width="6000" height="6000" fill="url(#island-sea-swell)"/>
-        {/* Layers below the solid island tiles expose only the coastal rim:
-            deeper water, shallows and a pale broken surf line. */}
-        {[{w:31,c:'#3f8990',o:.47},{w:19,c:'#73b5ac',o:.47},{w:10,c:'#9bd3be',o:.57},{w:4,c:'#e6f0cf',o:.62}].map(layer=><g key={layer.w} fill="none" stroke={layer.c} strokeWidth={layer.w} opacity={layer.o} strokeLinejoin="round">
-          {hexes.map(h=><polygon key={`${h.q},${h.r}`} points={hexPolygonPoints(h.q,h.r,HEX.SIZE)}/>)}
-        </g>)}
-      </g>
+      <Ocean hexes={hexes} bounds={bounds}/>
 
       {/* GROUP-A: hex tiles + number tokens */}
       <g>
