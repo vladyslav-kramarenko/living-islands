@@ -119,6 +119,10 @@ export const useGameStore = create((set, get) => ({
       get().pushNotification(achievementMessage(get().game, msg));
       return;
     }
+    if(msg.type==='botStalled'){
+      const name=get().game?.players?.find(p=>p.id===msg.playerId)?.name??'Bot';
+      get().pushNotification(`${name}: could not complete its move.`);return;
+    }
     if (msg.type === 'error') {
       get().pushNotification(msg.message || 'Unknown error');
       return;

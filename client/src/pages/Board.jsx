@@ -850,6 +850,8 @@ function PlayerPip({ player, seat, isTurn, isYou }) {
   return (
     <div
       data-player={player.name}
+      data-bot={player.botDifficulty??undefined}
+      title={player.botDifficulty?phrase('AI player','Бот','Бот'):undefined}
       data-faction={factionForSeat(seat)}
       className="islands-player-card"
       data-active-turn={isTurn}

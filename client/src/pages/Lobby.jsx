@@ -15,7 +15,7 @@ import { colorSeat, factionForSeat, settingsPatch, settingsSummary, tableSetting
  * The server controls who is in the room; we just render state + expose
  * actions. Host gets the "Start" button; everyone else gets "Waiting…"
  */
-export function Lobby({ roomCode, playerId, onStart, onLeave, onCopy, onUpdateSettings, busy }) {
+export function Lobby({ roomCode, playerId, onStart, onLeave, onCopy, onUpdateSettings, onBotAction, busy }) {
   useLanguage();
   const game = useGameStore((s) => s.game);
   const players = game?.players ?? [];
@@ -32,8 +32,7 @@ export function Lobby({ roomCode, playerId, onStart, onLeave, onCopy, onUpdateSe
   const unofficial = players.length >= 2 ? unofficialNote({ isExtended, playerCount: players.length }) : null;
 
   const expeditionMembers = useMemo(() => {
-    const seats = Array.from({ length: maxPlayers }, (_, i) => players[i] ?? null);
-    return seats;
+    return Array.from({length:maxPlayers},(_,i)=>players.find((p,j)=>colorSeat(p,j)===i)??null);
   }, [players, maxPlayers]);
 
   return (
@@ -98,9 +97,11 @@ export function Lobby({ roomCode, playerId, onStart, onLeave, onCopy, onUpdateSe
                   seatIndex={i}
                   isYou={p.id === playerId}
                   isHost={p.id === hostId}
+                  manageBot={isHost&&p.botDifficulty&&onBotAction?onBotAction:null}
+                  busy={busy}
                 />
               ) : (
-                <EmptySeat key={`empty-${i}`} index={i} />
+                <EmptySeat key={`empty-${i}`} index={i} addBot={isHost&&onBotAction?onBotAction:null} busy={busy} />
               )
             )}
           </div>
@@ -178,7 +179,7 @@ function RulesSheet({ current, onSave, onClose }) {
 }
 
 
-function PlayerRow({ player, seatIndex, isYou, isHost }) {
+function PlayerRow({ player, seatIndex, isYou, isHost, manageBot, busy }) {
   useLanguage();
   // The colour is fixed when the player joins and kept through the seat
   // shuffle at start (U10); older saved games fall back to the seat.
@@ -201,24 +202,37 @@ function PlayerRow({ player, seatIndex, isYou, isHost }) {
             <p className="truncate text-base font-bold text-on-surface">{player.name}</p>
             {isHost ? <Badge>{tr("Host")}</Badge> : null}
             {isYou ? <Badge tone="secondary">{tr("You")}</Badge> : null}
+            {player.botDifficulty?<Badge tone="secondary">{botLabel(player.botDifficulty)}</Badge>:null}
           </div>
           <p className="text-xs font-semibold uppercase tracking-wider text-on-surface/50">{tr("Faction:")} {faction}
           </p>
         </div>
-        <StatusBadge connected={player.connected !== false} />
+        {manageBot?<div className="flex shrink-0 items-center gap-1">
+          <select className="rounded-lg border border-outline-variant bg-surface px-2 py-2 text-xs font-bold" aria-label={phrase(`Difficulty ${player.name}`,`Сложность ${player.name}`,`Складність ${player.name}`)} value={player.botDifficulty} disabled={busy} onChange={e=>manageBot('changeBot',{playerId:player.id,difficulty:e.target.value})}>
+            {['easy','medium','hard'].map(d=><option key={d} value={d}>{botLabel(d)}</option>)}
+          </select>
+          <button type="button" disabled={busy} className="rounded-lg bg-surface-high p-2 text-secondary font-bold" aria-label={phrase(`Remove ${player.name}`,`Удалить ${player.name}`,`Видалити ${player.name}`)} onClick={()=>manageBot('removeBot',{playerId:player.id})}>×</button>
+        </div>:player.botDifficulty?<Badge>{phrase('AI','ИИ','ШІ')}</Badge>:<StatusBadge connected={player.connected !== false} />}
       </div>
     </div>
   );
 }
 
-function EmptySeat({ index }) {
+function botLabel(d){
+  return d==='easy'?phrase('Easy','Лёгкий','Легкий'):d==='medium'?phrase('Medium','Средний','Середній'):phrase('Hard','Сложный','Складний');
+}
+function EmptySeat({ index, addBot, busy }) {
   useLanguage();
   return (
-    <div className="flex items-center gap-3 rounded-xl bg-surface-low/50 p-3 pl-5 opacity-60">
+    <div className={`flex items-center gap-3 rounded-xl bg-surface-low/50 p-3 pl-5 ${addBot?'':'opacity-60'}`} data-empty-seat={index}>
       <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface-high text-on-surface/40">
         <Icons.UserPlus size={16} />
       </div>
-      <p className="text-sm italic text-on-surface/50">{tr("Seat")} {index + 1} {tr("open — send the code")}</p>
+      <p className="min-w-0 flex-1 text-sm italic text-on-surface/50">{tr("Seat")} {index + 1} {tr("open — send the code")}</p>
+      {addBot?<select className="rounded-lg border border-outline-variant bg-surface px-2 py-2 text-sm font-bold text-primary" aria-label={phrase(`Add bot to seat ${index+1}`,`Бот в слот ${index+1}`,`Бот у слот ${index+1}`)} value="" disabled={busy} onChange={e=>{const difficulty=e.target.value;if(difficulty)addBot('addBot',{slot:index,difficulty});}}>
+        <option value="" disabled>{phrase('+ Bot','+ Бот','+ Бот')}</option>
+        {['easy','medium','hard'].map(d=><option key={d} value={d}>{botLabel(d)}</option>)}
+      </select>:null}
     </div>
   );
 }

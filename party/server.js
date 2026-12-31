@@ -29,6 +29,7 @@ import { previewAccess } from './preview-access.js';
 import { Server, routePartykitRequest } from 'partyserver';
 import * as GameLogic from '../shared/gameLogic.js';
 import { validate } from './validate.js';
+import { nextBotWork, planBotAction, fallbackBotAction } from './bots.js';
 
 export class ClubCatanServer extends Server {
   // Let the Durable Object hibernate between messages. Idle rooms cost nothing
@@ -63,7 +64,75 @@ export class ClubCatanServer extends Server {
    */
   async persist() {
     await this.ctx.storage.put({ game: this.game, lastActivity: Date.now() });
-    await this.ctx.storage.setAlarm(Date.now() + ClubCatanServer.TTL_CHECK_MS);
+    await this.armRoomAlarm();
+  }
+
+  /** One durable alarm serves bot work AND idle cleanup. No open timer or
+   * browser tab is needed; a room with no audience stops taking bot turns. */
+  async armRoomAlarm(delay=750) {
+    const now=Date.now();
+    const audience=[...this.getConnections()].some(c=>['player','spectator'].includes(c.state?.role));
+    const work=audience?nextBotWork(this.game,now):null;
+    const player=work&&this.game.players.find(p=>p.id===work.playerId);
+    const failureKey=work&&this.botWorkKey(work);
+    const stalled=player?.botFailureKey===failureKey && player?.botFailures>=3;
+    await this.ctx.storage.setAlarm(work&&!stalled?Math.max(now+delay,work.waitUntil??0):now+ClubCatanServer.TTL_CHECK_MS);
+  }
+
+  botWorkKey(work){
+    const g=this.game;
+    return `${g.turnNumber??0}:${g.setupPhase}:${g.currentPlayerIndex}:${g.specialBuildIndex}:${work.kind}:${work.playerId}`;
+  }
+
+  async executeBotAction(player,action){
+    if(!action)return false;
+    const checked=validate(action.type,action.payload);
+    if(!checked.ok)return false;
+    const handler=HANDLERS[action.type];
+    if(!handler)return false;
+    // This internal seat is never bound to a WebSocket or exposed as a
+    // client endpoint. Reuse real handlers for legality, persistence, events
+    // (dice, construction, resource flight, ports) and achievement broadcasts.
+    let ok=false;
+    const internal={state:{role:'player',playerId:player.id},send(raw){const msg=JSON.parse(raw);if(msg.type==='_ack')ok=msg.ok===true;}};
+    await handler.call(this,internal,checked.payload,'internal-bot');
+    return ok;
+  }
+
+  async runBotStep(work){
+    const player=this.game.players.find(p=>p.id===work.playerId&&p.botDifficulty);
+    if(!player)return;
+    const view=GameLogic.getPlayerView(this.game,player.id);
+    const key=this.botWorkKey(work);
+    const turn=this.game.turnNumber??0;
+    const seed=crypto.getRandomValues(new Uint32Array(1))[0];
+    let planned;
+    try{
+      planned=planBotAction(view,work,player.botDifficulty,{seed,proposedTrade:player.botTradeTurn===turn});
+      if(planned?.type==='proposeTrade'){
+        player.botTradeTurn=turn;
+        player.botTradeUntil=Date.now()+9000;
+      }
+      // Clear any previous failure marker before persisting a valid action.
+      const oldFailures=player.botFailureKey===key?(player.botFailures??0):0;
+      player.botFailures=0;player.botFailureKey=null;
+      let ok=await this.executeBotAction(player,planned);
+      if(!ok)ok=await this.executeBotAction(player,fallbackBotAction(work,planned));
+      if(ok){
+        // Give the full-screen roll and resource effects time to read.
+        await this.armRoomAlarm(planned?.type==='rollDice'?2000:850);
+        return;
+      }
+      player.botFailureKey=key;player.botFailures=oldFailures+1;
+    }catch(err){
+      console.error('[living-islands] bot decision failed',err);
+      player.botFailures=player.botFailureKey===key?(player.botFailures??0)+1:1;
+      player.botFailureKey=key;
+    }
+    console.warn('[living-islands] bot action rejected',work.kind,player.id,player.botFailures);
+    if(player.botFailures>=3)this.broadcast({type:'botStalled',playerId:player.id});
+    await this.persist();
+    await this.armRoomAlarm(5000);
   }
 
   /** Idle-room cleanup. Fires ~24 h after the last mutation. */
@@ -76,7 +145,15 @@ export class ClubCatanServer extends Server {
       this.game = null;
       return;
     }
-    await this.ctx.storage.setAlarm(Date.now() + ClubCatanServer.TTL_CHECK_MS);
+    const audience=[...this.getConnections()].some(c=>['player','spectator'].includes(c.state?.role));
+    const work=audience?nextBotWork(this.game):null;
+    const player=work&&this.game?.players.find(p=>p.id===work.playerId);
+    const stalled=!!player&&player.botFailureKey===this.botWorkKey(work)&&player.botFailures>=3;
+    if(work&&!stalled&&(work.waitUntil??0)<=Date.now()){
+      await this.runBotStep(work);
+      return;
+    }
+    await this.armRoomAlarm();
   }
 
   onConnect(_conn) {
@@ -323,6 +400,43 @@ const HANDLERS = {
     this.broadcastGameState();
   },
 
+  async addBot(conn,{slot,difficulty},ackId){
+    const playerId=this.requirePlayer(conn,ackId),game=this.requireGame(conn,ackId);
+    if(!playerId||!game)return;
+    if(!this.isHost(game,playerId))return this.ack(conn,ackId,false,'Only host can manage bots');
+    const botId=crypto.randomUUID();
+    const r=GameLogic.addPlayer(game,{id:botId,name:`Bot ${slot+1}`,secret:crypto.randomUUID(),colorIndex:slot,botDifficulty:difficulty});
+    if(!r.success)return this.ack(conn,ackId,false,r.error);
+    await this.persist();
+    this.broadcastGameState();
+    this.ack(conn,ackId,true,{playerId:botId});
+  },
+
+  async changeBot(conn,{playerId:botId,difficulty},ackId){
+    const playerId=this.requirePlayer(conn,ackId),game=this.requireGame(conn,ackId);
+    if(!playerId||!game)return;
+    if(!this.isHost(game,playerId))return this.ack(conn,ackId,false,'Only host can manage bots');
+    if(game.phase!=='waiting')return this.ack(conn,ackId,false,'Game already started');
+    const bot=game.players.find(p=>p.id===botId&&p.botDifficulty);
+    if(!bot)return this.ack(conn,ackId,false,'Bot not found');
+    bot.botDifficulty=difficulty;
+    await this.persist();
+    this.broadcastGameState();
+    this.ack(conn,ackId,true,{});
+  },
+
+  async removeBot(conn,{playerId:botId},ackId){
+    const playerId=this.requirePlayer(conn,ackId),game=this.requireGame(conn,ackId);
+    if(!playerId||!game)return;
+    if(!this.isHost(game,playerId))return this.ack(conn,ackId,false,'Only host can manage bots');
+    if(!game.players.some(p=>p.id===botId&&p.botDifficulty))return this.ack(conn,ackId,false,'Bot not found');
+    const r=GameLogic.removePlayer(game,botId);
+    if(!r.success)return this.ack(conn,ackId,false,r.error);
+    await this.persist();
+    this.broadcastGameState();
+    this.ack(conn,ackId,true,{});
+  },
+
   /** Host changes the table rules before Start (Phase 2.5). */
   async updateSettings(conn, { settings }, ackId) {
     const playerId = this.requirePlayer(conn, ackId);
@@ -361,7 +475,7 @@ const HANDLERS = {
     this.broadcastGameState();
   },
 
-  joinAsSpectator(conn, { playerName }, ackId) {
+  async joinAsSpectator(conn, { playerName }, ackId) {
     const game = this.requireGame(conn, ackId);
     if (!game) return;
     if (game.phase === 'waiting') {
@@ -380,13 +494,14 @@ const HANDLERS = {
       gameState: { ...view, spectator: true },
     });
     if (!alreadySpectating) this.broadcast({ type: 'spectatorJoined', name: playerName });
+    await this.armRoomAlarm();
   },
 
   async reconnect(conn, { playerId, secret }, ackId) {
     const game = this.requireGame(conn, ackId);
     if (!game) return;
     const player = game.players.find((p) => p.id === playerId);
-    if (!player) return this.ack(conn, ackId, false, 'Player not found in game');
+    if (!player || player.botDifficulty) return this.ack(conn, ackId, false, 'Player not found in game');
     // Player IDs are public (every view carries them), so the seat is guarded
     // by a per-seat secret handed out once, at create/join.
     let mintedSecret = null;
@@ -412,6 +527,7 @@ const HANDLERS = {
       ...(mintedSecret ? { secret: mintedSecret } : {}),
     });
     this.broadcast({ type: 'playerReconnected', playerName: player.name });
+    await this.armRoomAlarm();
   },
 
   // --------------------------------------------------------------------------

@@ -148,6 +148,16 @@ export const VALIDATORS = {
     settings: settings(p.settings),
   }),
   updateSettings: (p) => ({ settings: settings(p.settings, { required: true }) }),
+  addBot: (p) => {
+    if(!Number.isInteger(p.slot)||p.slot<0||p.slot>5)fail('Invalid seat');
+    if(!['easy','medium','hard'].includes(p.difficulty))fail('Invalid bot difficulty');
+    return {slot:p.slot,difficulty:p.difficulty};
+  },
+  changeBot: (p) => {
+    if(!['easy','medium','hard'].includes(p.difficulty))fail('Invalid bot difficulty');
+    return {playerId:playerId(p.playerId),difficulty:p.difficulty};
+  },
+  removeBot: (p) => ({playerId:playerId(p.playerId)}),
   joinGame: (p) => ({
     playerName: name(p.playerName),
     joinToken: p.joinToken === undefined || p.joinToken === null ? undefined : playerId(p.joinToken, 'Join token'),

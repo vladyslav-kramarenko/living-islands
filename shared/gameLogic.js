@@ -1049,7 +1049,8 @@ export function addPlayer(game, player) {
   // The first colour nobody holds. Colours stay with players when someone
   // leaves the lobby and when start shuffles the seats (U10).
   const taken = new Set(game.players.map((p, i) => (Number.isInteger(p.colorIndex) ? p.colorIndex : i)));
-  let colorIndex = 0;
+  let colorIndex = Number.isInteger(player.colorIndex) ? player.colorIndex : 0;
+  if (Number.isInteger(player.colorIndex) && (colorIndex<0 || colorIndex>=maxPlayers || taken.has(colorIndex))) return {success:false,error:'Seat is occupied or unavailable'};
   while (taken.has(colorIndex)) colorIndex++;
   
   game.players.push({
@@ -1057,6 +1058,7 @@ export function addPlayer(game, player) {
     secret: player.secret ?? null, // server-only, see publicPlayer()
     joinToken: player.joinToken ?? null, // server-only: makes a repeated join idempotent
     name: player.name,
+    ...(player.botDifficulty?{botDifficulty:player.botDifficulty,connected:true}:{}),
     color: PLAYER_COLORS[colorIndex],
     colorIndex,
     turnOrder: null, // Will be set when game starts
@@ -1093,7 +1095,8 @@ export function removePlayer(game, playerId) {
   if (idx === -1) return { success: false, error: 'Player not found' };
 
   game.players.splice(idx, 1);
-  if (game.hostId === playerId) game.hostId = game.players[0]?.id ?? null;
+  if (game.hostId === playerId) game.hostId = game.players.find(p=>!p.botDifficulty)?.id ?? null;
+  if (!game.players.some(p=>!p.botDifficulty)) game.players=[];
 
   return { success: true, empty: game.players.length === 0 };
 }
@@ -2793,6 +2796,7 @@ function publicPlayer(p, revealed) {
   return {
     id: p.id,
     name: p.name,
+    ...(p.botDifficulty?{botDifficulty:p.botDifficulty}:{}),
     color: p.color,
     colorIndex: p.colorIndex,
     turnOrder: p.turnOrder,

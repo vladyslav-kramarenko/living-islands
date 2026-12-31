@@ -427,6 +427,14 @@ function App() {
     }
   }, [client, pushNotification]);
 
+  const handleBotAction=useCallback(async(type,payload)=>{
+    if(!client)return false;
+    setBusy(true);
+    try{await client.call(type,payload);return true;}
+    catch(err){pushNotification(friendlyError(err,tr("Could not change the rules")));return false;}
+    finally{setBusy(false);}
+  },[client,pushNotification]);
+
   const handleStart = useCallback(async () => {
     if (!client) return;
     setBusy(true);
@@ -545,6 +553,7 @@ function App() {
           onLeave={handleLeave}
           onCopy={handleCopy}
           onUpdateSettings={handleUpdateSettings}
+          onBotAction={handleBotAction}
         />
       ) : (
         <Board
