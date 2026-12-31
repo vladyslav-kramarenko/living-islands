@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import { fitBounds, moveCamera, MAX_ZOOM } from './src/lib/board-camera.js';
+const fit=fitBounds({x:-400,y:-500,width:800,height:1000},0.8);
+const rect={left:0,top:0,width:400,height:500};
+const start={zoom:1,cx:0,cy:0}, center={x:200,y:250};
+assert.equal(fit.width,800);assert.equal(fit.height,1000);
+const zoomed=moveCamera(start,fit,rect,center,center,2);
+assert.deepEqual(zoomed,{zoom:2,cx:0,cy:0});
+const p={x:260,y:300};
+const anchored=moveCamera(start,fit,rect,p,p,2);
+assert.equal(anchored.cx,60);assert.equal(anchored.cy,50);
+const dragged=moveCamera(zoomed,fit,rect,center,{x:250,y:300},2);
+assert.equal(dragged.cx,-50);assert.equal(dragged.cy,-50);
+const extreme=moveCamera(zoomed,fit,rect,center,{x:9999,y:9999},99);
+assert.equal(extreme.zoom,MAX_ZOOM);assert.ok(extreme.cx>=-400 && extreme.cy>=-500);
+assert.deepEqual(moveCamera(zoomed,fit,rect,p,p,1),start);
+console.log('Board camera: fit, anchored zoom, drag, bounds and reset passed.');

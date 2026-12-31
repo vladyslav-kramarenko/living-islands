@@ -1,4 +1,6 @@
-import { memo, useMemo } from 'react';
+import {tr, phrase, useLanguage, LanguageSwitch} from '../../lib/i18n.jsx';
+import { memo, useMemo, useState } from 'react';
+import { useBoardCamera, MAX_ZOOM } from './useBoardCamera';
 import {
   HEX,
   boardBounds,
@@ -45,10 +47,14 @@ const TERRAIN_LABEL_FILL = {
 const FACTION_COLORS = ['#9c4323', '#3b5f7a', '#a48a2e', '#154212', '#6b3b7a', '#2f7a73'];
 
 export function HexBoard({ game, playerId, highlights, pending, onVertexClick, onEdgeClick, onHexClick }) {
+  useLanguage();
   if (!game?.hexes) return null;
 
   const hexes = useMemo(() => Object.values(game.hexes), [game.hexes]);
   const bounds = useMemo(() => boardBounds(hexes, HEX.SIZE, HEX.SIZE * 0.9), [hexes]);
+
+  const camera = useBoardCamera(bounds);
+  const [motion, setMotion] = useState(() => !window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
 
   // Vertices that have buildings and edges that have roads — iterate engine
   // state rather than recomputing neighbors.
@@ -70,21 +76,32 @@ export function HexBoard({ game, playerId, highlights, pending, onVertexClick, o
   const colorOf = (seat) => colorSeat(game.players?.[seat], seat ?? 0);
 
   return (
+    <div className="island-map">
+      <div className="map-toolbar">
+        <div className="map-caption"><span>{tr("THE ISLAND")}</span><small>{tr("Pinch or drag to explore")}</small></div>
+        <div className="map-tools" aria-label={tr("Map controls")}>
+          <button type="button" aria-label={tr("Toggle terrain animation")} aria-pressed={motion} onClick={()=>setMotion(m=>!m)} title={motion?tr("Pause animation"):tr("Resume animation")}>{motion?'Ⅱ':'▶'}</button>
+          <button type="button" aria-label={tr("Zoom out")} disabled={camera.zoom<=1.001} onClick={()=>camera.change(1/1.4)}>−</button>
+          <button type="button" aria-label={tr("Fit board")} onClick={camera.reset} title={tr("Reset zoom")}>{Math.round(camera.zoom*100)}%</button>
+          <button type="button" aria-label={tr("Zoom in")} disabled={camera.zoom>=MAX_ZOOM-.001} onClick={()=>camera.change(1.4)}>+</button>
+        </div>
+      </div>
     <svg
+      ref={camera.svg}
+      {...camera.handlers}
       role="img"
-      aria-label="Catan board"
-      viewBox={`${bounds.x} ${bounds.y} ${bounds.width} ${bounds.height}`}
+      aria-label={tr("Catan board")}
+      viewBox={camera.viewBox}
       preserveAspectRatio="xMidYMid meet"
-      className="block w-full h-auto max-h-[min(58dvh,640px)] select-none"
-      style={{
-        // Let vertical swipes reach the page scroller (#4). Pinch/pan lands
-        // in a later pass and will switch this to `none` with an explicit
-        // gesture library.
-        touchAction: 'pan-y',
-      }}
+      className={`island-map-svg ${motion?'':'living-paused'}`}
+      style={{touchAction:'none'}}
     >
       {/* Shared defs for every living terrain tile */}
       <TerrainTileDefs />
+      <defs><pattern id="island-sea-ripples" width="96" height="64" patternUnits="userSpaceOnUse">
+        <path d="M10 22q8 -5 16 0t16 0 M56 49q8 -5 16 0t16 0" fill="none" stroke="#c1e0d5" strokeOpacity=".22" strokeWidth="1.5" strokeLinecap="round"/>
+      </pattern></defs>
+      <rect x="-3000" y="-3000" width="6000" height="6000" fill="url(#island-sea-ripples)" pointerEvents="none"/>
 
       {/* GROUP-A: hex tiles + number tokens */}
       <g>
@@ -180,6 +197,7 @@ export function HexBoard({ game, playerId, highlights, pending, onVertexClick, o
         </g>
       ) : null}
     </svg>
+    </div>
   );
 }
 
@@ -195,15 +213,16 @@ const VertexHit = memo(function VertexHit({ vKey, v, myIndex, highlighted, onCli
   if (!parsed) return null;
   const { x, y } = vertexPixel(parsed.q, parsed.r, parsed.dir, HEX.SIZE);
   const isMine = v.owner === myIndex;
-  const r = HEX.SIZE * 0.32;
+  const r = HEX.SIZE * 0.30;
   return (
-    <g transform={`translate(${x} ${y})`} onClick={() => onClick(vKey, v)} style={{ cursor: 'pointer' }}>
+    <g data-vertex={vKey} transform={`translate(${x} ${y})`} onClick={() => onClick(vKey, v)} style={{ cursor: 'pointer' }}>
       {highlighted ? (
         <circle r={HEX.SIZE * 0.22} fill="#154212" fillOpacity={0.18} stroke="#154212" strokeWidth={2} strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />
       ) : null}
       {isMine && v.building === 'settlement' ? (
         <circle r={HEX.SIZE * 0.24} fill="none" stroke="#fafaf3" strokeWidth={1} strokeDasharray="2 2" vectorEffect="non-scaling-stroke" />
       ) : null}
+      {highlighted && !v.building ? <circle r={HEX.SIZE*.1} fill="#fff6d8" stroke="#275849" strokeWidth={1.5} pointerEvents="none" /> : null}
       {/* Transparent, enlarged hit target — always on top for reliable tap */}
       <circle r={r} fill="transparent" />
     </g>
@@ -215,16 +234,16 @@ const EdgeHit = memo(function EdgeHit({ eKey, occupied, highlighted, onClick }) 
   if (!parsed) return null;
   const { a, b } = edgeEndpoints(parsed.q, parsed.r, parsed.dir, HEX.SIZE);
   return (
-    <g onClick={() => onClick(eKey)} style={{ cursor: occupied ? 'default' : 'pointer' }}>
+    <g data-edge={eKey} onClick={() => onClick(eKey)} style={{ cursor: occupied ? 'default' : 'pointer' }}>
       {highlighted ? (
         <line
           x1={a.x}
           y1={a.y}
           x2={b.x}
           y2={b.y}
-          stroke="#154212"
+          stroke="#fff0b4"
           strokeWidth={5}
-          strokeOpacity={0.35}
+          strokeOpacity={0.95}
           strokeLinecap="round"
           strokeDasharray="4 3"
           vectorEffect="non-scaling-stroke"
@@ -258,8 +277,8 @@ const HexTile = memo(function HexTile({ hex, hKey, highlighted, isRobber, onClic
       <polygon
         points={points}
         fill="none"
-        stroke="#fafaf3"
-        strokeWidth={highlighted ? 4 : 2}
+        stroke="#e5d8b8"
+        strokeWidth={highlighted ? 4 : 1.6}
         vectorEffect="non-scaling-stroke"
         pointerEvents="none"
       />
@@ -287,19 +306,19 @@ const NumberToken = memo(function NumberToken({ hex }) {
   const dots = dotsForNumber(n);
   return (
     <g transform={`translate(${c.x} ${c.y})`}>
-      <circle r={HEX.SIZE * 0.34} fill="#fafaf3" stroke="#1a1c18" strokeOpacity="0.12" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+      <circle r={HEX.SIZE * 0.30} fill="#fff6db" stroke="#1a1c18" strokeOpacity="0.12" strokeWidth={1} vectorEffect="non-scaling-stroke" />
       <text
         textAnchor="middle"
         dominantBaseline="central"
         fontFamily='"Manrope Variable", Manrope, system-ui, sans-serif'
         fontWeight={800}
-        fontSize={HEX.SIZE * 0.36}
+        fontSize={HEX.SIZE * 0.34}
         fill={isHot ? '#9c4323' : '#1a1c18'}
         y={-HEX.SIZE * 0.06}
       >
         {n}
       </text>
-      <g transform={`translate(0 ${HEX.SIZE * 0.2})`}>
+      <g transform={`translate(0 ${HEX.SIZE * 0.16})`}>
         {Array.from({ length: dots }, (_, i) => (
           <circle
             key={i}
@@ -360,6 +379,10 @@ const PortMarker = memo(function PortMarker({ port, hexes }) {
 
   return (
     <g transform={`translate(${px} ${py})`} aria-hidden="true">
+      <g transform={`translate(${mid.x/len*18} ${mid.y/len*18+15})`} pointerEvents="none"><g className="li-bob" opacity=".85">
+        <path d="M-10 -15H10L6 -10H-6Z" fill="#815e44" stroke="#f6dfa9" strokeWidth=".6"/>
+        <path d="M0 -31V-15M0 -30L-8 -17H0M2 -26L9 -17H2" fill="#f8eed0" stroke="#f8eed0" strokeWidth=".7"/>
+      </g></g>
       {/* Dashed lines to each vertex so the port's reach is obvious */}
       <line x1={pa.x - px} y1={pa.y - py} x2={0} y2={0} stroke="#fafaf3" strokeOpacity={0.9} strokeWidth={2} strokeDasharray="2 3" vectorEffect="non-scaling-stroke" />
       <line x1={pb.x - px} y1={pb.y - py} x2={0} y2={0} stroke="#fafaf3" strokeOpacity={0.9} strokeWidth={2} strokeDasharray="2 3" vectorEffect="non-scaling-stroke" />

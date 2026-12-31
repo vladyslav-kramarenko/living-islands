@@ -1,3 +1,4 @@
+import {tr, phrase, useLanguage, LanguageSwitch} from '../../lib/i18n.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../components/ui';
 import { LandingField } from './LandingField';
@@ -13,6 +14,7 @@ import { DEFAULT_TABLE_SETTINGS, houseRuleCount } from '../../lib/game-ui';
 const SPECIAL_BUILD_AVAILABLE = false;
 
 export function CreateExpeditionForm({ defaultName = '', onCreate, busy, offline = false }) {
+  useLanguage();
   const [name, setName] = useState(defaultName);
   const [extended, setExtended] = useState(false);
   const [specialBuild, setSpecialBuild] = useState(false);
@@ -45,31 +47,31 @@ export function CreateExpeditionForm({ defaultName = '', onCreate, busy, offline
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
-      <LandingField label="Your name">
+      <LandingField label={tr("Your name")}>
         <input
           className="field-input"
           value={name}
           onChange={(e) => { nameTouched.current = true; setName(e.target.value); }}
           autoFocus
           autoComplete="nickname"
-          placeholder="Name or nickname"
+          placeholder={tr("Name or nickname")}
           maxLength={24}
         />
       </LandingField>
 
       <div className="flex flex-col gap-3">
         <LandingToggle
-          label="5-6 player board"
-          hint="Use the extended map. Base game otherwise."
+          label={tr("5-6 player board")}
+          hint={tr("Use the extended map. Base game otherwise.")}
           checked={extended}
           onChange={setExtended}
         />
         {SPECIAL_BUILD_AVAILABLE ? (
           <LandingToggle
-            label="Special Building phase"
+            label={tr("Special Building phase")}
             hint={extended
-              ? 'Between turns, others may build with their own resources.'
-              : 'Only available in 5-6 player mode.'}
+              ? tr("Between turns, others may build with their own resources.")
+              : tr("Only available in 5-6 player mode.")}
             checked={extended && specialBuild}
             onChange={setSpecialBuild}
             disabled={!extended}
@@ -85,9 +87,9 @@ export function CreateExpeditionForm({ defaultName = '', onCreate, busy, offline
           onClick={() => setRulesOpen((o) => !o)}
           className="flex min-h-[44px] items-center justify-between rounded-md bg-surface px-3 text-left hover:bg-surface-container"
         >
-          <span className="text-sm font-bold text-on-surface">Table rules</span>
+          <span className="text-sm font-bold text-on-surface">{tr("Table rules")}</span>
           <span className="text-xs font-semibold text-on-surface-variant">
-            {houseRuleCount(settings)} · {rulesOpen ? 'Hide' : 'Change'}
+            {houseRuleCount(settings)} · {rulesOpen ? tr("Hide") : tr("Change")}
           </span>
         </button>
         {rulesOpen ? (
@@ -98,7 +100,7 @@ export function CreateExpeditionForm({ defaultName = '', onCreate, busy, offline
       </div>
 
       <Button size="lg" type="submit" disabled={!canSubmit || busy}>
-        {busy ? 'Connecting…' : 'Start Planning'}
+        {busy ? tr("Connecting…") : tr("Start Planning")}
       </Button>
     </form>
   );

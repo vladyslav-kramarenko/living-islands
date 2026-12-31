@@ -1,3 +1,4 @@
+import {tr, phrase, useLanguage, LanguageSwitch} from '../../lib/i18n.jsx';
 import { TABLE_RULES, VICTORY_POINT_RANGE, DEFAULT_TABLE_SETTINGS, tableSettings } from '../../lib/game-ui';
 
 /**
@@ -7,6 +8,7 @@ import { TABLE_RULES, VICTORY_POINT_RANGE, DEFAULT_TABLE_SETTINGS, tableSettings
  *   <TableRules value={settings} onChange={(next) => ...} disabled={busy} />
  */
 export function TableRules({ value, onChange, disabled = false }) {
+  useLanguage();
   const s = tableSettings(value);
   const set = (key, v) => onChange({ ...s, [key]: v });
   return (
@@ -14,7 +16,7 @@ export function TableRules({ value, onChange, disabled = false }) {
       {TABLE_RULES.map((rule) => (
         <div key={rule.key} className="flex flex-col gap-1.5 rounded-md bg-surface p-3">
           <div className="flex items-baseline justify-between gap-2">
-            <span id={`rule-${rule.key}`} className="text-sm font-bold text-on-surface">{rule.label}</span>
+            <span id={`rule-${rule.key}`} className="text-sm font-bold text-on-surface">{tr(rule.label)}</span>
           </div>
           {rule.options ? (
             <div role="radiogroup" aria-labelledby={`rule-${rule.key}`} className="grid grid-cols-2 gap-1 rounded-full bg-surface-high p-1">
@@ -33,7 +35,7 @@ export function TableRules({ value, onChange, disabled = false }) {
                       active ? 'bg-primary text-on-primary shadow-ambient' : 'text-on-surface-variant hover:bg-surface-highest'
                     }`}
                   >
-                    {text}{official ? ' (official)' : ''}
+                    {tr(text)}{official ? tr(" (official)") : ''}
                   </button>
                 );
               })}
@@ -49,7 +51,7 @@ export function TableRules({ value, onChange, disabled = false }) {
               onChange={(v) => set(rule.key, v)}
             />
           )}
-          <p className="text-xs text-on-surface-variant">{rule.hint}</p>
+          <p className="text-xs text-on-surface-variant">{tr(rule.hint)}</p>
         </div>
       ))}
     </div>
@@ -57,14 +59,15 @@ export function TableRules({ value, onChange, disabled = false }) {
 }
 
 function Stepper({ labelledBy, value, min, max, official, disabled, onChange }) {
+  useLanguage();
   const btn = 'flex h-10 w-10 items-center justify-center rounded-full bg-surface-high text-lg font-extrabold text-on-surface disabled:opacity-40';
   return (
     <div className="flex items-center gap-3" role="group" aria-labelledby={labelledBy}>
-      <button type="button" className={btn} aria-label="Fewer points" disabled={disabled || value <= min} onClick={() => onChange(value - 1)}>−</button>
+      <button type="button" className={btn} aria-label={tr("Fewer points")} disabled={disabled || value <= min} onClick={() => onChange(value - 1)}>−</button>
       <span className="min-w-[5.5rem] text-center text-base font-extrabold text-primary" aria-live="polite" data-testid="points-to-win">
-        {value}{value === official ? ' (official)' : ''}
+        {value}{value === official ? tr(" (official)") : ''}
       </span>
-      <button type="button" className={btn} aria-label="More points" disabled={disabled || value >= max} onClick={() => onChange(value + 1)}>+</button>
+      <button type="button" className={btn} aria-label={tr("More points")} disabled={disabled || value >= max} onClick={() => onChange(value + 1)}>+</button>
     </div>
   );
 }

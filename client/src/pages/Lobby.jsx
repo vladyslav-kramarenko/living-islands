@@ -1,3 +1,4 @@
+import {tr, phrase, useLanguage, LanguageSwitch} from '../lib/i18n.jsx';
 import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useGameStore } from '../stores/gameStore';
@@ -15,6 +16,7 @@ import { colorSeat, factionForSeat, settingsPatch, settingsSummary, tableSetting
  * actions. Host gets the "Start" button; everyone else gets "Waiting…"
  */
 export function Lobby({ roomCode, playerId, onStart, onLeave, onCopy, onUpdateSettings, busy }) {
+  useLanguage();
   const game = useGameStore((s) => s.game);
   const players = game?.players ?? [];
   // hostId is stable; seat 0 is only the host until someone leaves the lobby.
@@ -41,42 +43,35 @@ export function Lobby({ roomCode, playerId, onStart, onLeave, onCopy, onUpdateSe
         <button
           type="button"
           onClick={onLeave}
-          aria-label="Leave"
+          aria-label={tr("Leave")}
           className="rounded-full p-2 text-primary hover:bg-surface-container"
         >
           <Icons.ArrowLeft />
         </button>
-        <span className="text-sm font-extrabold uppercase tracking-widest text-primary">
-          Expedition {roomCode}
+        <span className="text-sm font-extrabold uppercase tracking-widest text-primary">{tr("Expedition")} {roomCode}
         </span>
-        <div className="w-10" />
+        <LanguageSwitch />
       </header>
 
       <div className="mx-auto flex max-w-xl flex-col gap-6 px-6 pb-10">
         {/* Room code hero */}
         <Card tone="low" className="relative flex flex-col gap-4">
-          <p className="text-xs font-bold uppercase tracking-[0.25em] text-on-surface/60">
-            Share to Invite
-          </p>
+          <p className="text-xs font-bold uppercase tracking-[0.25em] text-on-surface/60">{tr("Share to Invite")} </p>
           <h1 className="text-6xl font-extrabold tracking-display text-primary">{roomCode}</h1>
-          <Button variant="secondary" icon={<Icons.Copy size={16} />} onClick={onCopy}>
-            Copy Link
-          </Button>
+          <Button variant="secondary" icon={<Icons.Copy size={16} />} onClick={onCopy}>{tr("Copy Link")} </Button>
         </Card>
 
         {/* Settings summary */}
         <Card tone="surface" padded>
-          <h2 className="mb-3 text-base font-bold text-on-surface">Expedition Charter</h2>
+          <h2 className="mb-3 text-base font-bold text-on-surface">{tr("Expedition Charter")}</h2>
           <ul className="flex flex-col gap-2 text-sm">
-            <SettingRow label="Map" value={isExtended ? '5-6 player extended' : 'Classic 3-4'} />
+            <SettingRow label={tr("Map")} value={isExtended ? tr("5-6 player extended") : tr("Classic 3-4")} />
             {rules.map((r) => (
               <SettingRow key={r.key} label={r.label} value={r.value} house={r.house} />
             ))}
           </ul>
           {isHost && onUpdateSettings ? (
-            <Button variant="secondary" className="mt-3 w-full" onClick={() => setEditing(true)} disabled={busy}>
-              Change rules
-            </Button>
+            <Button variant="secondary" className="mt-3 w-full" onClick={() => setEditing(true)} disabled={busy}>{tr("Change rules")} </Button>
           ) : null}
           {unofficial ? (
             <p role="note" data-testid="unofficial-note" className="mt-3 rounded-md bg-surface-container px-3 py-2 text-sm text-on-surface-variant">
@@ -88,7 +83,7 @@ export function Lobby({ roomCode, playerId, onStart, onLeave, onCopy, onUpdateSe
         {/* Expedition members */}
         <section className="flex flex-col gap-3">
           <header className="flex items-baseline justify-between">
-            <h2 className="text-xl font-bold text-on-surface">Expedition Members</h2>
+            <h2 className="text-xl font-bold text-on-surface">{tr("Expedition Members")}</h2>
             <span className="text-sm text-on-surface/50">
               ({players.length}/{maxPlayers})
             </span>
@@ -121,12 +116,10 @@ export function Lobby({ roomCode, playerId, onStart, onLeave, onCopy, onUpdateSe
               disabled={!canStart}
               onClick={onStart}
             >
-              {players.length < 2 ? 'Waiting for a Friend' : 'Start Expedition'}
+              {players.length < 2 ? tr("Waiting for a Friend") : tr("Start Expedition")}
             </Button>
           ) : (
-            <Card tone="low" className="text-center text-sm text-on-surface-variant">
-              Waiting for the host to begin the expedition…
-            </Card>
+            <Card tone="low" className="text-center text-sm text-on-surface-variant">{tr("Waiting for the host to begin the expedition…")} </Card>
           )}
         </div>
       </div>
@@ -138,16 +131,15 @@ export function Lobby({ roomCode, playerId, onStart, onLeave, onCopy, onUpdateSe
 }
 
 function SettingRow({ label, value, house = false }) {
+  useLanguage();
   return (
     <li className="flex items-center justify-between gap-3" data-setting={label}>
-      <span className="text-xs font-bold uppercase tracking-wider text-on-surface/60">{label}</span>
+      <span className="text-xs font-bold uppercase tracking-wider text-on-surface/60">{tr(label)}</span>
       <span className="flex items-center gap-2 text-sm font-semibold text-on-surface">
         {house ? (
-          <span className="rounded-full bg-secondary/15 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-secondary">
-            House rule
-          </span>
+          <span className="rounded-full bg-secondary/15 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-secondary">{tr("House rule")} </span>
         ) : null}
-        {value}
+        {tr(value)}
       </span>
     </li>
   );
@@ -155,6 +147,7 @@ function SettingRow({ label, value, house = false }) {
 
 /** Host's sheet for changing the table rules before Start (Phase 2.5). */
 function RulesSheet({ current, onSave, onClose }) {
+  useLanguage();
   const [draft, setDraft] = useState(() => tableSettings(current));
   const [saving, setSaving] = useState(false);
   const save = async () => {
@@ -172,11 +165,11 @@ function RulesSheet({ current, onSave, onClose }) {
         className="flex max-h-[calc(100dvh-32px)] w-full max-w-md flex-col gap-4 overflow-y-auto rounded-xl bg-surface-low p-5 shadow-ambient"
         onClick={(e) => e.stopPropagation()}
       >
-        <h2 id="rules-title" className="text-xl font-bold text-on-surface">Table rules</h2>
+        <h2 id="rules-title" className="text-xl font-bold text-on-surface">{tr("Table rules")}</h2>
         <TableRules value={draft} onChange={setDraft} disabled={saving} />
         <div className="flex justify-end gap-2">
-          <Button variant="tertiary" onClick={onClose} disabled={saving}>Cancel</Button>
-          <Button onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save rules'}</Button>
+          <Button variant="tertiary" onClick={onClose} disabled={saving}>{tr("Cancel")}</Button>
+          <Button onClick={save} disabled={saving}>{saving ? tr("Saving…") : tr("Save rules")}</Button>
         </div>
       </div>
     </div>,
@@ -186,6 +179,7 @@ function RulesSheet({ current, onSave, onClose }) {
 
 
 function PlayerRow({ player, seatIndex, isYou, isHost }) {
+  useLanguage();
   // The colour is fixed when the player joins and kept through the seat
   // shuffle at start (U10); older saved games fall back to the seat.
   const slot = colorSeat(player, seatIndex);
@@ -205,11 +199,10 @@ function PlayerRow({ player, seatIndex, isYou, isHost }) {
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <p className="truncate text-base font-bold text-on-surface">{player.name}</p>
-            {isHost ? <Badge>Host</Badge> : null}
-            {isYou ? <Badge tone="secondary">You</Badge> : null}
+            {isHost ? <Badge>{tr("Host")}</Badge> : null}
+            {isYou ? <Badge tone="secondary">{tr("You")}</Badge> : null}
           </div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-on-surface/50">
-            Faction: {faction}
+          <p className="text-xs font-semibold uppercase tracking-wider text-on-surface/50">{tr("Faction:")} {faction}
           </p>
         </div>
         <StatusBadge connected={player.connected !== false} />
@@ -219,17 +212,19 @@ function PlayerRow({ player, seatIndex, isYou, isHost }) {
 }
 
 function EmptySeat({ index }) {
+  useLanguage();
   return (
     <div className="flex items-center gap-3 rounded-xl bg-surface-low/50 p-3 pl-5 opacity-60">
       <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface-high text-on-surface/40">
         <Icons.UserPlus size={16} />
       </div>
-      <p className="text-sm italic text-on-surface/50">Seat {index + 1} open — send the code</p>
+      <p className="text-sm italic text-on-surface/50">{tr("Seat")} {index + 1} {tr("open — send the code")}</p>
     </div>
   );
 }
 
 function Badge({ children, tone = 'primary' }) {
+  useLanguage();
   const cls = tone === 'primary'
     ? 'bg-primary/10 text-primary'
     : 'bg-secondary/15 text-secondary';
@@ -241,6 +236,7 @@ function Badge({ children, tone = 'primary' }) {
 }
 
 function StatusBadge({ connected }) {
+  useLanguage();
   return (
     <span
       className={`flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-bold ${
@@ -250,7 +246,7 @@ function StatusBadge({ connected }) {
       <span
         className={`inline-block h-2 w-2 rounded-full ${connected ? 'bg-primary' : 'bg-on-surface/30'}`}
       />
-      {connected ? 'Online' : 'Away'}
+      {connected ? tr("Online") : tr("Away")}
     </span>
   );
 }

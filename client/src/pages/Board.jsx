@@ -1,3 +1,4 @@
+import {tr, phrase, useLanguage, LanguageSwitch} from '../lib/i18n.jsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useGameStore } from '../stores/gameStore';
@@ -29,11 +30,13 @@ const RESOURCE_SHORT = {
 };
 
 export function Board({ roomCode, playerId, client, onLeave, spectator = false, connection = { status: 'open', bound: true } }) {
+  useLanguage();
   const game = useGameStore((s) => s.game);
   const pushNotification = useGameStore((s) => s.pushNotification);
   const pendingSteal = useGameStore((s) => s.pendingSteal);
   const clearPendingSteal = useGameStore((s) => s.clearPendingSteal);
   const [activeTab, setActiveTab] = useState('board');
+  const [placementMode, setPlacementMode] = useState('auto');
 
   // Confirm Move (#7) — placements are PROVISIONAL on the client until Confirm.
   //
@@ -106,6 +109,19 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
     return { hexes };
   }, [isRobberTurn, game?.hexes, game?.robber, game?.robberBlocked]);
 
+  const boardHighlights = useMemo(() => {
+    if (isRobberTurn) return robberHighlights;
+    if (!canPlaceNow) return undefined;
+    const vertices = {}, edges = {};
+    if (placementMode === 'settlement' || (phase === 'setup' && !setupAnchor && placementMode !== 'road')) {
+      for (const [key, v] of Object.entries(game?.vertices ?? {})) if (!v.building || (v.owner === myIndex && v.building === 'settlement' && phase !== 'setup')) vertices[key] = true;
+    }
+    if (placementMode === 'road' || (phase === 'setup' && setupAnchor && placementMode !== 'settlement')) {
+      for (const [key, e] of Object.entries(game?.edges ?? {})) if (!e.road && (!setupAnchor || phase !== 'setup' || isVertexOnEdge(setupAnchor,key))) edges[key] = true;
+    }
+    return {vertices,edges};
+  }, [game, phase, canPlaceNow, isRobberTurn, robberHighlights, placementMode, setupAnchor, myIndex]);
+
   // The board opens at the top. The scroll position used to carry over from
   // the lobby, hiding the top row of hexes under the header (U27).
   useEffect(() => { window.scrollTo(0, 0); }, []);
@@ -115,6 +131,7 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
   useEffect(() => {
     setPendingSetup({ vertex: null, edge: null });
     setPendingBuild(null);
+    setPlacementMode('auto');
   }, [phase, currentIndex, spectator]);
 
   // -------- Actions -------------------------------------------------------
@@ -142,12 +159,12 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
 
   const rollDice = () => runAction(async () => {
     try { await client?.call('rollDice'); }
-    catch (err) { pushNotification(friendlyError(err, 'Roll failed')); }
+    catch (err) { pushNotification(friendlyError(err, tr("Roll failed"))); }
   });
 
   const endTurn = () => runAction(async () => {
     try { await client?.call('endTurn'); }
-    catch (err) { pushNotification(friendlyError(err, 'Could not end turn')); }
+    catch (err) { pushNotification(friendlyError(err, tr("Could not end turn"))); }
   });
 
   const doMoveRobber = useCallback(
@@ -155,7 +172,7 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
       try {
         await client.call('moveRobber', { hexKey, stealFromPlayerId });
       } catch (err) {
-        pushNotification(friendlyError(err, 'Cannot move robber there'));
+        pushNotification(friendlyError(err, tr("Cannot move robber there")));
       }
     },
     [client, pushNotification]
@@ -165,11 +182,11 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
     async (hexKey) => {
       if (!isRobberTurn || !client) return;
       if (hexKey === game?.robber) {
-        pushNotification('Must move the robber to a different hex.');
+        pushNotification(tr("Must move the robber to a different hex."));
         return;
       }
       if (game?.robberBlocked?.includes(hexKey)) {
-        pushNotification('Friendly robber: that hex touches a player with 2 points or fewer.');
+        pushNotification(tr("Friendly robber: that hex touches a player with 2 points or fewer."));
         return;
       }
       try {
@@ -183,7 +200,7 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
           setStealChooser({ hexKey, players: stealable });
         }
       } catch (err) {
-        pushNotification(friendlyError(err, 'Could not query hex'));
+        pushNotification(friendlyError(err, tr("Could not query hex")));
       }
     },
     [client, game, isRobberTurn, doMoveRobber, pushNotification]
@@ -261,31 +278,31 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
       // a failed road Confirm or a reload mid-turn).
       if (!committedSettlement) {
         if (!vertex) {
-          pushNotification('Tap a vertex for your settlement.');
+          pushNotification(tr("Tap a vertex for your settlement."));
           return;
         }
         if (!edge) {
-          pushNotification('Tap an adjacent edge for your road.');
+          pushNotification(tr("Tap an adjacent edge for your road."));
           return;
         }
         if (!isVertexOnEdge(vertex, edge)) {
-          pushNotification('Road must connect to your new settlement.');
+          pushNotification(tr("Road must connect to your new settlement."));
           return;
         }
         try {
           await client.call('placeSettlement', { vertexKey: vertex });
         } catch (err) {
-          pushNotification(friendlyError(err, 'Cannot place settlement there'));
+          pushNotification(friendlyError(err, tr("Cannot place settlement there")));
           return;
         }
         // The gameState tick that follows carries setupTurn.settlement; from
         // here on the committed vertex is the anchor, not the local tap.
         setPendingSetup((prev) => ({ ...prev, vertex: null }));
       } else if (!edge) {
-        pushNotification('Settlement is placed. Tap an adjacent edge, then Confirm.');
+        pushNotification(tr("Settlement is placed. Tap an adjacent edge, then Confirm."));
         return;
       } else if (!isVertexOnEdge(committedSettlement, edge)) {
-        pushNotification('Road must connect to your new settlement.');
+        pushNotification(tr("Road must connect to your new settlement."));
         return;
       }
 
@@ -295,7 +312,7 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
         await client.call('placeRoad', { edgeKey: edge });
       } catch (err) {
         setPendingSetup({ vertex: null, edge: null });
-        pushNotification(friendlyError(err, 'Road didn’t land — tap an adjacent edge.'));
+        pushNotification(friendlyError(err, tr("Road didn’t land — tap an adjacent edge.")));
         return;
       }
       setPendingSetup({ vertex: null, edge: null });
@@ -309,7 +326,7 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
         else if (kind === 'road') await client.call('placeRoad', { edgeKey: key });
         setPendingBuild(null);
       } catch (err) {
-        pushNotification(friendlyError(err, 'Cannot build'));
+        pushNotification(friendlyError(err, tr("Cannot build")));
       }
     }
   }, [client, phase, pendingSetup, pendingBuild, committedSettlement, pushNotification]);
@@ -351,45 +368,48 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
   const winner = phase === 'finished' ? findWinner(players, game?.winner) : null;
 
   return (
-    <main className="relative min-h-dvh bg-surface pb-[calc(88px+env(safe-area-inset-bottom))] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]" style={{ touchAction: 'pan-y' }}>
+    <main className="islands-shell" style={{ touchAction: 'pan-y' }}>
       <ConnectionPill online={online} />
       {/* Sticky header — backdrop-blur moved to an inner span (iOS Safari
           routing bug on blur-filter containers could swallow touches). */}
-      <header className="sticky top-0 z-30 px-4 pt-[max(12px,env(safe-area-inset-top))] pb-3 bg-surface/95">
-        <span aria-hidden="true" className="absolute inset-0 -z-10 backdrop-blur-xl supports-[not(backdrop-filter:blur(0))]:hidden" />
+      <header className="islands-header">
+        
         <div className="flex items-center justify-between gap-3">
-          <button type="button" aria-label="Leave" onClick={onLeave} className="rounded-full p-2 text-primary hover:bg-surface-container">
+          <button type="button" aria-label={tr("Leave")} onClick={onLeave} className="rounded-full p-2 text-primary hover:bg-surface-container">
             <Icons.ArrowLeft size={20} />
           </button>
-          <span className="text-xs font-extrabold uppercase tracking-[0.2em] text-primary">{roomCode}</span>
-          <SettingsMenu onLeave={onLeave} />
+          <div className="islands-title"><strong>Living Islands</strong><span>{tr("ROOM")} {roomCode}</span></div>
+          <div className="flex items-center gap-1"><LanguageSwitch /><SettingsMenu onLeave={onLeave} /></div>
         </div>
 
-        <div className="mt-3 flex gap-2 overflow-x-auto no-scrollbar">
+        <div className="islands-players no-scrollbar">
           {players.map((p, i) => (
             <PlayerPip key={p.id} player={p} seat={colorSeat(p, i)} isTurn={i === currentIndex} isYou={p.id === playerId} />
           ))}
         </div>
 
         {spectator ? (
-          <div className="mt-3 rounded-full bg-primary/10 text-primary text-[11px] font-extrabold uppercase tracking-[0.2em] px-4 py-1.5 text-center">
-            Spectating — read only
-          </div>
+          <div className="mt-3 rounded-full bg-primary/10 text-primary text-[11px] font-extrabold uppercase tracking-[0.2em] px-4 py-1.5 text-center">{tr("Spectating — read only")} </div>
         ) : null}
       </header>
 
-      <section className="relative flex-1 px-2 py-2" inert={!online || undefined}>
+      <section className="islands-board-pane" inert={!online || undefined}>
         {game?.hexes ? (
-          <div className="mx-auto max-w-[640px]">
+          <div className="islands-map-container">
             <HexBoard
               game={game}
               playerId={playerId}
               pending={pendingForBoard}
-              onVertexClick={canPlaceNow ? onVertexClick : undefined}
-              onEdgeClick={canPlaceNow ? onEdgeClick : undefined}
+              onVertexClick={canPlaceNow && !committedSettlement && placementMode !== 'road' ? onVertexClick : undefined}
+              onEdgeClick={canPlaceNow && placementMode !== 'settlement' ? onEdgeClick : undefined}
               onHexClick={isRobberTurn ? onHexClick : undefined}
-              highlights={robberHighlights}
+              highlights={boardHighlights}
             />
+            {canPlaceNow ? <div className="islands-mode" role="group" aria-label={tr("Placement tool")}>
+              <span>{tr("Build")}</span>
+              {[['auto',tr("Auto")],['settlement',phase==='setup'?tr("Settlement"):tr("House / City")],['road',tr("Road")]].map(([id,label]) => <button type="button" key={id} aria-pressed={placementMode===id} disabled={id==='settlement' && !!committedSettlement} onClick={()=>setPlacementMode(id)}>{label}</button>)}
+              <small>{placementMode==='road'?tr("Tap a side"):placementMode==='settlement'?tr("Tap a corner"):tr("Corners & sides")}</small>
+            </div> : null}
           </div>
         ) : (
           <EmptyBoard />
@@ -399,7 +419,7 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
       {/* Bottom padding clears the fixed HUD (40 px) and nav (88 px) plus a
           gap, so the turn card's button is never underneath them (F24). The
           fixed-height game shell in Phase 3 replaces this. */}
-      <section className="relative z-20 px-4 pb-[calc(136px+env(safe-area-inset-bottom))]">
+      <section className="islands-turn-pane">
         <TurnCard
           phase={phase}
           turnPhase={turnPhase}
@@ -423,7 +443,7 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
       </section>
 
       {me ? (
-        <ResourceHUD>
+        <ResourceHUD className="game-resource-hud">
           {RESOURCE_ORDER.map((r) => (
             <HudResourceChip
               key={r}
@@ -485,29 +505,28 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
       ) : null}
 
       <BottomNav
+        className="game-bottom-nav"
         active={activeTab}
         onSelect={setActiveTab}
         tabs={[
-          { id: 'board', label: 'Board', icon: <Icons.Grid size={18} /> },
-          { id: 'trade', label: 'Trade', icon: <Icons.Swap size={18} /> },
-          { id: 'cards', label: 'Cards', icon: <Icons.Cards size={18} /> },
-          { id: 'status', label: 'Status', icon: <Icons.People size={18} /> },
+          { id: 'board', label: tr("Board"), icon: <Icons.Grid size={18} /> },
+          { id: 'trade', label: tr("Trade"), icon: <Icons.Swap size={18} /> },
+          { id: 'cards', label: tr("Cards"), icon: <Icons.Cards size={18} /> },
+          { id: 'status', label: tr("Status"), icon: <Icons.People size={18} /> },
         ]}
       />
 
       {stealChooser ? (
         <ModalOverlay onClose={() => setStealChooser(null)}>
           <Card tone="surface" className="w-full max-w-sm flex flex-col gap-4">
-            <h2 className="text-lg font-bold text-on-surface">Steal from whom?</h2>
-            <p className="text-sm text-on-surface-variant">
-              The rules say you take one card from a player on that hex.
-            </p>
+            <h2 className="text-lg font-bold text-on-surface">{tr("Steal from whom?")}</h2>
+            <p className="text-sm text-on-surface-variant">{tr("The rules say you take one card from a player on that hex.")} </p>
             <div className="flex flex-col gap-2">
               {stealChooser.players.map((p) => (
                 <Button key={p.id} variant="secondary" onClick={() => onStealPicked(p.id)}>{p.name}</Button>
               ))}
               {/* No "steal nothing" (F15): you can only pick another hex. */}
-              <Button variant="tertiary" onClick={() => setStealChooser(null)}>Pick another hex</Button>
+              <Button variant="tertiary" onClick={() => setStealChooser(null)}>{tr("Pick another hex")}</Button>
             </div>
           </Card>
         </ModalOverlay>
@@ -536,7 +555,7 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
           locked={locked}
           onSubmit={(picks) => runAction(async () => {
             try { await client.call('discardCards', { resources: picks }); }
-            catch (err) { pushNotification(friendlyError(err, 'Discard failed')); }
+            catch (err) { pushNotification(friendlyError(err, tr("Discard failed"))); }
           })}
         />
       ) : null}
@@ -566,10 +585,11 @@ function TurnCard({
   busy = false,
   discardLimit = 7,
 }) {
+  useLanguage();
   const phaseLabel =
-    phase === 'setup' ? 'Preparing for Settlement' :
-    phase === 'finished' ? 'Expedition Ended' :
-    'Expedition in Progress';
+    phase === 'setup' ? tr("Preparing for Settlement") :
+    phase === 'finished' ? tr("Expedition Ended") :
+    tr("Expedition in Progress");
 
   const setupHasBoth = !!(pendingSetup?.vertex && pendingSetup?.edge);
   // Server says the settlement is already down; only the road is outstanding.
@@ -577,31 +597,31 @@ function TurnCard({
 
   let status;
   let warning = null;
-  if (!isMyTurn) status = `${currentName ?? '…'} is planning`;
+  if (!isMyTurn) status = phrase(`${currentName ?? '…'} is planning`, `Ходит ${currentName ?? '…'}`, `Ходить ${currentName ?? '…'}`);
   else if (phase === 'setup') {
     if (committed) {
-      if (!pendingSetup?.edge) status = 'Settlement placed. Tap an adjacent edge, then Confirm.';
+      if (!pendingSetup?.edge) status = tr("Settlement placed. Tap an adjacent edge, then Confirm.");
       else if (!setupAdjacencyOk) {
-        status = 'Tap a different edge — it has to touch your settlement.';
-        warning = 'Road must connect to the settlement you just placed.';
-      } else status = 'Ready — tap Confirm to place the road.';
+        status = tr("Tap a different edge — it has to touch your settlement.");
+        warning = tr("Road must connect to the settlement you just placed.");
+      } else status = tr("Ready — tap Confirm to place the road.");
     }
     else if (setupHasBoth && !setupAdjacencyOk) {
-      status = 'Move the road — it must touch your settlement';
-      warning = 'Roads must share a corner with your new settlement.';
+      status = tr("Move the road — it must touch your settlement");
+      warning = tr("Roads must share a corner with your new settlement.");
     }
-    else if (setupHasBoth) status = 'Ready — tap Confirm to place both';
-    else if (pendingSetup?.vertex) status = 'Tap an adjacent edge for your road';
-    else if (pendingSetup?.edge) status = 'Tap a vertex for your settlement';
-    else status = 'Tap a vertex and an edge — then Confirm';
+    else if (setupHasBoth) status = tr("Ready — tap Confirm to place both");
+    else if (pendingSetup?.vertex) status = tr("Tap an adjacent edge for your road");
+    else if (pendingSetup?.edge) status = tr("Tap a vertex for your settlement");
+    else status = tr("Tap a vertex and an edge — then Confirm");
   }
-  else if (turnPhase === 'discard') status = `Rolled a 7 — everyone with more than ${discardLimit} cards must discard`;
-  else if (turnPhase === 'robber') status = 'Move the robber: tap a hex';
+  else if (turnPhase === 'discard') status = phrase(`Rolled a 7 — everyone with more than ${discardLimit} cards must discard`, `Выпало 7 — сброс карт при количестве больше ${discardLimit}`, `Випало 7 — скидання карт при кількості понад ${discardLimit}`);
+  else if (turnPhase === 'robber') status = tr("Move the robber: tap a hex");
   else if (pendingBuild) {
     const label = pendingBuild.kind === 'road' ? 'road' : pendingBuild.kind === 'city' ? 'city' : 'settlement';
-    status = `Tap Confirm to build the ${label}`;
+    status = phrase(`Tap Confirm to build the ${label}`, `Подтвердите: ${tr(label[0].toUpperCase()+label.slice(1))}`, `Підтвердьте: ${tr(label[0].toUpperCase()+label.slice(1))}`);
   }
-  else status = 'Your move';
+  else status = tr("Your move");
 
   // Gate Confirm: in setup we require BOTH vertex and edge AND they must be
   // adjacent. In the committed-recovery case, the vertex is already fixed
@@ -613,22 +633,22 @@ function TurnCard({
     : false;
 
   return (
-    <Card tone="low" className="mx-auto flex max-w-md flex-col items-center gap-3 text-center">
-      <p className="text-xs font-bold uppercase tracking-wider text-on-surface/50">{phaseLabel}</p>
-      <p className="text-lg font-bold text-on-surface">{status}</p>
+    <Card tone="low" padded={false} className="islands-turn-card">
+      <p className="islands-phase">{phaseLabel}</p>
+      <p className="islands-turn-status">{status}</p>
       {warning ? (
         <p className="text-xs font-semibold text-secondary">{warning}</p>
       ) : null}
       {/* This turn's dice, from the game state (survives reloads, never
           shows last turn's roll). Polite live region: screen readers hear
           each roll without interrupting. */}
-      <p className="min-h-[1.25rem] text-sm font-semibold text-on-surface-variant" aria-live="polite" data-testid="roll-line">
+      <p className="islands-roll-line text-sm font-semibold text-on-surface-variant" aria-live="polite" data-testid="roll-line">
         {rollLine?.total != null ? (
           <>
-            {rollLine.text.slice(0, rollLine.text.lastIndexOf(String(rollLine.total)))}
+            {phrase(rollLine.text.slice(0, rollLine.text.lastIndexOf(String(rollLine.total))), rollLine.text.slice(0, rollLine.text.lastIndexOf(String(rollLine.total))).replace("You rolled","Вы бросили").replace(" rolled "," бросил "), rollLine.text.slice(0, rollLine.text.lastIndexOf(String(rollLine.total))).replace("You rolled","Ви кинули").replace(" rolled "," кинув "))}
             <span className="font-extrabold text-primary">{rollLine.total}</span>
           </>
-        ) : (rollLine?.text ?? '')}
+        ) : tr(rollLine?.text ?? '')}
       </p>
 
       {/* Confirm + Reset appear whenever there's a pending placement (#7). */}
@@ -639,17 +659,13 @@ function TurnCard({
             icon={busy ? <Spinner /> : <Icons.Check size={16} />}
             onClick={onConfirm}
             disabled={confirmDisabled || locked}
-          >
-            Confirm
-          </Button>
-          <Button className="flex-1" variant="secondary" onClick={onReset} disabled={locked}>Reset</Button>
+          >{tr("Confirm")} </Button>
+          <Button className="flex-1" variant="secondary" onClick={onReset} disabled={locked}>{tr("Reset")}</Button>
         </div>
       ) : null}
 
       {isMyTurn && phase === 'playing' && turnPhase === 'roll' && !hasPending ? (
-        <Button className="w-full" icon={busy ? <Spinner /> : <Icons.Dice size={18} />} onClick={onRoll} disabled={locked}>
-          Roll the Dice
-        </Button>
+        <Button className="w-full" icon={busy ? <Spinner /> : <Icons.Dice size={18} />} onClick={onRoll} disabled={locked}>{tr("Roll the Dice")} </Button>
       ) : null}
 
       {isMyTurn && phase === 'playing' && turnPhase === 'main' && !hasPending ? (
@@ -660,6 +676,7 @@ function TurnCard({
 }
 
 function Spinner() {
+  useLanguage();
   return (
     <span
       aria-hidden="true"
@@ -676,6 +693,7 @@ function Spinner() {
  */
 const END_TURN_ARM_MS = 500;
 function ArmedEndTurn({ onEndTurn, disabled, busy }) {
+  useLanguage();
   const [armed, setArmed] = useState(false);
   const [filling, setFilling] = useState(false);
   useEffect(() => {
@@ -692,9 +710,7 @@ function ArmedEndTurn({ onEndTurn, disabled, busy }) {
         onClick={armed ? onEndTurn : undefined}
         disabled={disabled}
         aria-disabled={!armed || disabled}
-      >
-        End Turn
-      </Button>
+      >{tr("End Turn")} </Button>
       <span aria-hidden="true" className="mx-auto h-0.5 w-full overflow-hidden rounded-full bg-surface-high">
         <span
           className="block h-full bg-secondary/40 transition-[width] ease-linear motion-reduce:transition-none"
@@ -710,6 +726,7 @@ function ArmedEndTurn({ onEndTurn, disabled, busy }) {
  * unbound, so a quick reconnect never flashes it. Offers Reload after 30 s.
  */
 function ConnectionPill({ online }) {
+  useLanguage();
   const [shown, setShown] = useState(false);
   const [stale, setStale] = useState(false);
   const [netOnline, setNetOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
@@ -734,15 +751,13 @@ function ConnectionPill({ online }) {
     >
       <div className="pointer-events-auto flex items-center gap-3 rounded-full bg-on-surface px-4 py-2 text-sm font-semibold text-surface shadow-ambient">
         <span className="inline-block h-2.5 w-2.5 rounded-full bg-tertiary-container animate-pulse motion-reduce:animate-none" aria-hidden="true" />
-        <span>{netOnline ? 'Reconnecting… your seat is safe' : "You're offline. Your seat is safe."}</span>
+        <span>{netOnline ? tr("Reconnecting… your seat is safe") : tr("You're offline. Your seat is safe.")}</span>
         {stale ? (
           <button
             type="button"
             onClick={() => window.location.reload()}
             className="min-h-[36px] rounded-full bg-surface px-3 text-xs font-extrabold text-on-surface"
-          >
-            Reload
-          </button>
+          >{tr("Reload")} </button>
         ) : null}
       </div>
     </div>
@@ -762,14 +777,15 @@ const HUD_TINTS = {
 };
 
 function HudResourceChip({ resource, count }) {
+  useLanguage();
   const Icon = ResourceIcons[resource];
   const tint = HUD_TINTS[resource] ?? 'text-on-surface';
   return (
-    <span className="flex flex-1 min-w-0 items-center justify-center gap-1 rounded-full bg-surface-high px-1.5 py-1">
+    <span className="islands-resource">
       <span className={`flex shrink-0 ${tint}`} aria-hidden="true">
         {Icon ? <Icon size={14} /> : null}
       </span>
-      <span className="text-[10px] font-bold uppercase tracking-wider text-on-surface/70">{RESOURCE_SHORT[resource]}</span>
+      <span className="islands-resource-label">{tr(RESOURCE_SHORT[resource])}</span>
       <span className="text-sm font-extrabold text-on-surface">{count}</span>
     </span>
   );
@@ -782,6 +798,7 @@ function HudResourceChip({ resource, count }) {
 const FACTION_HEX = ['#9c4323', '#3b5f7a', '#a48a2e', '#154212', '#6b3b7a', '#2f7a73'];
 
 function PlayerPip({ player, seat, isTurn, isYou }) {
+  useLanguage();
   const factionColor = FACTION_HEX[seat] ?? FACTION_HEX[0];
   const vp = player.victoryPoints ?? 0;
   const connected = player.connected !== false;
@@ -791,7 +808,7 @@ function PlayerPip({ player, seat, isTurn, isYou }) {
       data-player={player.name}
       data-faction={factionForSeat(seat)}
       className={[
-        'relative flex shrink-0 items-center gap-2.5 rounded-xl pl-1.5 pr-3 py-1.5 transition-all',
+        'relative flex shrink-0 items-center gap-2 rounded-xl pl-1.5 pr-2 py-1 transition-all',
         isTurn
           ? 'bg-surface shadow-ambient ring-2 ring-primary'
           : 'bg-surface-high ring-1 ring-outline-variant/30',
@@ -809,11 +826,11 @@ function PlayerPip({ player, seat, isTurn, isYou }) {
 
       <span className="flex flex-col leading-tight min-w-0">
         <span className="text-[10px] font-bold uppercase tracking-widest text-on-surface/55 truncate max-w-[64px]">
-          {isYou ? 'You' : player.name}
+          {isYou ? tr("You") : player.name}
         </span>
         <span className="flex items-baseline gap-1">
           <span className="text-sm font-extrabold text-on-surface">{vp}</span>
-          <span className="text-[9px] font-bold uppercase tracking-wider text-on-surface/50">VP</span>
+          <span className="text-[9px] font-bold uppercase tracking-wider text-on-surface/50">{tr("VP")}</span>
         </span>
       </span>
 
@@ -821,13 +838,13 @@ function PlayerPip({ player, seat, isTurn, isYou }) {
         <span className="flex flex-col items-center gap-0.5">
           {player.hasLongestRoad ? (
             <span
-              title="Longest Road"
+              title={tr("Longest Road")}
               className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-primary text-on-primary text-[9px] font-extrabold"
             >LR</span>
           ) : null}
           {player.hasLargestArmy ? (
             <span
-              title="Largest Army"
+              title={tr("Largest Army")}
               className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-secondary text-on-secondary text-[9px] font-extrabold"
             >LA</span>
           ) : null}
@@ -838,13 +855,14 @@ function PlayerPip({ player, seat, isTurn, isYou }) {
 }
 
 function EmptyBoard() {
+  useLanguage();
   return (
     <Card tone="low" className="flex min-h-[280px] items-center justify-center text-center">
       <div>
         <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-primary/10">
           <Icons.Grid size={24} />
         </div>
-        <p className="text-sm text-on-surface-variant">Generating the isles…</p>
+        <p className="text-sm text-on-surface-variant">{tr("Generating the isles…")}</p>
       </div>
     </Card>
   );
@@ -853,6 +871,7 @@ function EmptyBoard() {
 // ---------- Settings dropdown ------------------------------------------
 
 function SettingsMenu({ onLeave }) {
+  useLanguage();
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (!open) return;
@@ -866,7 +885,7 @@ function SettingsMenu({ onLeave }) {
     <div data-settings-menu className="relative">
       <button
         type="button"
-        aria-label="Settings"
+        aria-label={tr("Settings")}
         onClick={() => setOpen((v) => !v)}
         className="rounded-full p-2 text-primary hover:bg-surface-container"
       >
@@ -878,9 +897,7 @@ function SettingsMenu({ onLeave }) {
             type="button"
             className="w-full text-left px-4 py-3 text-sm font-semibold text-on-surface hover:bg-surface-high"
             onClick={() => { setOpen(false); onLeave(); }}
-          >
-            Leave expedition
-          </button>
+          >{tr("Leave expedition")} </button>
         </div>
       ) : null}
     </div>
@@ -890,6 +907,7 @@ function SettingsMenu({ onLeave }) {
 // ---------- Trade panel (bank + player-to-player) -----------------------
 
 function TradePanel({ me, game, client, isMyTurn, turnPhase, phase, myIndex, onClose, pushNotification }) {
+  useLanguage();
   const [giveResource, setGiveResource] = useState(null);
   const [getResource, setGetResource] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -920,7 +938,7 @@ function TradePanel({ me, game, client, isMyTurn, turnPhase, phase, myIndex, onC
       setGetResource(null);
       onClose();
     } catch (err) {
-      pushNotification(friendlyError(err, 'Trade failed'));
+      pushNotification(friendlyError(err, tr("Trade failed")));
     } finally {
       setBusy(false);
     }
@@ -941,12 +959,12 @@ function TradePanel({ me, game, client, isMyTurn, turnPhase, phase, myIndex, onC
 
   const disabledCopy = !tradable
     ? (phase !== 'playing'
-        ? 'Trading opens after the setup phase.'
+        ? tr("Trading opens after the setup phase.")
         : !isMyTurn
-        ? 'You can only trade on your own turn.'
+        ? tr("You can only trade on your own turn.")
         : turnPhase === 'roll'
-        ? 'Roll the dice first, then trade.'
-        : 'Not a trading moment.')
+        ? tr("Roll the dice first, then trade.")
+        : tr("Not a trading moment."))
     : null;
 
   return createPortal(
@@ -966,10 +984,10 @@ function TradePanel({ me, game, client, isMyTurn, turnPhase, phase, myIndex, onC
           {/* Sticky header inside the scrollable sheet */}
           <div className="sticky top-0 z-10 -mx-0 px-5 pt-5 pb-3 bg-surface rounded-t-xl">
             <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-on-surface">Marketplace</h2>
+              <h2 className="text-lg font-bold text-on-surface">{tr("Marketplace")}</h2>
               <button
                 type="button"
-                aria-label="Close"
+                aria-label={tr("Close")}
                 onClick={onClose}
                 className="rounded-full p-1.5 text-on-surface-variant hover:bg-surface-container"
               >
@@ -978,8 +996,8 @@ function TradePanel({ me, game, client, isMyTurn, turnPhase, phase, myIndex, onC
             </div>
             {/* Segmented tabs */}
             <div className="mt-3 inline-flex items-center rounded-full bg-surface-high p-0.5" role="tablist">
-              <TabButton active={mode === 'bank'} onClick={() => switchMode('bank')} label="Bank" />
-              <TabButton active={mode === 'players'} onClick={() => switchMode('players')} label="With Players" />
+              <TabButton active={mode === 'bank'} onClick={() => switchMode('bank')} label={tr("Bank")} />
+              <TabButton active={mode === 'players'} onClick={() => switchMode('players')} label={tr("With Players")} />
             </div>
           </div>
 
@@ -990,11 +1008,9 @@ function TradePanel({ me, game, client, isMyTurn, turnPhase, phase, myIndex, onC
 
             {mode === 'bank' ? (
               <>
-                <p className="text-xs text-on-surface-variant">
-                  Trade with the bank. Ratio reflects the ports you sit on — 2:1 on a matching port, 3:1 on a generic, 4:1 otherwise.
-                </p>
+                <p className="text-xs text-on-surface-variant">{tr("Trade with the bank. Ratio reflects the ports you sit on — 2:1 on a matching port, 3:1 on a generic, 4:1 otherwise.")} </p>
                 <TradeRow
-                  label="I give"
+                  label={tr("I give")}
                   selected={giveResource}
                   onSelect={setGiveResource}
                   resources={resources}
@@ -1002,33 +1018,29 @@ function TradePanel({ me, game, client, isMyTurn, turnPhase, phase, myIndex, onC
                   disabled={!tradable}
                 />
                 <TradeRow
-                  label="I want"
+                  label={tr("I want")}
                   selected={getResource}
                   onSelect={setGetResource}
                   bank={game?.bank}
                   disabled={!tradable}
                 />
                 {giveResource && getResource && giveResource !== getResource ? (
-                  <div className="rounded-md bg-surface-low p-3 text-sm text-on-surface">
-                    Trade <span className="font-bold text-primary">{giveRatio} {RESOURCE_LABELS[giveResource]}</span>{' '}
-                    for <span className="font-bold text-primary">1 {RESOURCE_LABELS[getResource]}</span>
+                  <div className="rounded-md bg-surface-low p-3 text-sm text-on-surface">{tr("Trade")} <span className="font-bold text-primary">{giveRatio} {tr(RESOURCE_LABELS[giveResource])}</span>{' '}{tr("for")} <span className="font-bold text-primary">1 {tr(RESOURCE_LABELS[getResource])}</span>
                     {(resources[giveResource] ?? 0) < giveRatio ? (
-                      <span className="ml-2 text-secondary font-semibold">— need {giveRatio - (resources[giveResource] ?? 0)} more</span>
+                      <span className="ml-2 text-secondary font-semibold">{tr("— need")} {giveRatio - (resources[giveResource] ?? 0)} {tr("more")}</span>
                     ) : null}
                   </div>
                 ) : null}
                 <div className="flex justify-end gap-2">
-                  <Button variant="tertiary" onClick={onClose}>Cancel</Button>
+                  <Button variant="tertiary" onClick={onClose}>{tr("Cancel")}</Button>
                   <Button onClick={submit} disabled={!canSubmit || busy}>
-                    {busy ? 'Trading…' : 'Complete Trade'}
+                    {busy ? tr("Trading…") : tr("Complete Trade")}
                   </Button>
                 </div>
               </>
             ) : (
               <>
-                <p className="text-xs text-on-surface-variant">
-                  Offer cards to the other players. Anyone can accept or decline.
-                </p>
+                <p className="text-xs text-on-surface-variant">{tr("Offer cards to the other players. Anyone can accept or decline.")} </p>
                 <PlayerTradeSection
                   me={me}
                   game={game}
@@ -1050,6 +1062,7 @@ function TradePanel({ me, game, client, isMyTurn, turnPhase, phase, myIndex, onC
 
 // Small pill-tab component for the Marketplace's Bank / Players switch.
 function TabButton({ active, onClick, label }) {
+  useLanguage();
   return (
     <button
       type="button"
@@ -1071,6 +1084,7 @@ function TabButton({ active, onClick, label }) {
 const EMPTY = { brick: 0, lumber: 0, wool: 0, grain: 0, ore: 0 };
 
 function PlayerTradeSection({ me, game, client, myIndex, tradable, onClose, pushNotification }) {
+  useLanguage();
   const [offer, setOffer] = useState({ ...EMPTY });
   const [request, setRequest] = useState({ ...EMPTY });
   const [busy, setBusy] = useState(false);
@@ -1110,7 +1124,7 @@ function PlayerTradeSection({ me, game, client, myIndex, tradable, onClose, push
       setOffer({ ...EMPTY });
       setRequest({ ...EMPTY });
     } catch (err) {
-      pushNotification(friendlyError(err, 'Could not propose'));
+      pushNotification(friendlyError(err, tr("Could not propose")));
     } finally {
       setBusy(false);
     }
@@ -1119,7 +1133,7 @@ function PlayerTradeSection({ me, game, client, myIndex, tradable, onClose, push
   const cancel = async () => {
     setBusy(true);
     try { await client.call('cancelTrade'); }
-    catch (err) { pushNotification(friendlyError(err, 'Could not cancel')); }
+    catch (err) { pushNotification(friendlyError(err, tr("Could not cancel"))); }
     finally { setBusy(false); }
   };
 
@@ -1127,12 +1141,11 @@ function PlayerTradeSection({ me, game, client, myIndex, tradable, onClose, push
     return (
       <div className="mt-3 rounded-md bg-surface-low p-3 flex flex-col gap-3">
         <div className="text-sm text-on-surface">
-          <p className="font-bold">Your offer is on the table.</p>
-          <p className="mt-1 text-on-surface-variant">
-            You give {describeBundle(myOffer.offer)} · You want {describeBundle(myOffer.request)}
+          <p className="font-bold">{tr("Your offer is on the table.")}</p>
+          <p className="mt-1 text-on-surface-variant">{tr("You give")} {describeBundle(myOffer.offer)} {tr("· You want")} {describeBundle(myOffer.request)}
           </p>
         </div>
-        <Button variant="secondary" onClick={cancel} disabled={busy}>Cancel Offer</Button>
+        <Button variant="secondary" onClick={cancel} disabled={busy}>{tr("Cancel Offer")}</Button>
       </div>
     );
   }
@@ -1140,7 +1153,7 @@ function PlayerTradeSection({ me, game, client, myIndex, tradable, onClose, push
   return (
     <div className="mt-3 flex flex-col gap-3">
       <BundleBuilder
-        label="You give"
+        label={tr("You give")}
         bundle={offer}
         resources={resources}
         setBundle={setOffer}
@@ -1148,22 +1161,23 @@ function PlayerTradeSection({ me, game, client, myIndex, tradable, onClose, push
         disabled={!tradable || busy}
       />
       <BundleBuilder
-        label="You want"
+        label={tr("You want")}
         bundle={request}
         setBundle={setRequest}
         disabled={!tradable || busy}
       />
       {sameOnBothSides ? (
-        <p className="text-xs font-semibold text-secondary">You can&rsquo;t give and ask for the same resource.</p>
+        <p className="text-xs font-semibold text-secondary">{tr("You can’t give and ask for the same resource.")}</p>
       ) : null}
       <Button onClick={propose} disabled={!canPropose || busy}>
-        {busy ? 'Offering…' : 'Offer to everyone'}
+        {busy ? tr("Offering…") : tr("Offer to everyone")}
       </Button>
     </div>
   );
 }
 
 function BundleBuilder({ label, bundle, resources, setBundle, limit = false, disabled }) {
+  useLanguage();
   return (
     <div>
       <p className="text-xs font-bold uppercase tracking-wider text-on-surface/60 mb-2">{label}</p>
@@ -1179,8 +1193,8 @@ function BundleBuilder({ label, bundle, resources, setBundle, limit = false, dis
               <span className="flex items-center gap-2">
                 <span className={`shrink-0 ${tint}`} aria-hidden="true">{Icon ? <Icon size={18} /> : null}</span>
                 <span className="flex flex-col">
-                  <span className="text-sm font-semibold text-on-surface">{RESOURCE_LABELS[r]}</span>
-                  {have !== undefined ? <span className="text-[10px] text-on-surface-variant">have {have}</span> : null}
+                  <span className="text-sm font-semibold text-on-surface">{tr(RESOURCE_LABELS[r])}</span>
+                  {have !== undefined ? <span className="text-[10px] text-on-surface-variant">{tr("have")} {have}</span> : null}
                 </span>
               </span>
               <div className="flex items-center gap-2">
@@ -1189,7 +1203,7 @@ function BundleBuilder({ label, bundle, resources, setBundle, limit = false, dis
                   disabled={disabled || count <= 0}
                   onClick={() => setBundle((p) => ({ ...p, [r]: Math.max(0, (p[r] ?? 0) - 1) }))}
                   className="h-7 w-7 rounded-full bg-surface-high text-on-surface font-bold disabled:opacity-30"
-                  aria-label={`Less ${RESOURCE_LABELS[r]}`}
+                  aria-label={`Less ${tr(RESOURCE_LABELS[r])}`}
                 >−</button>
                 <span className="min-w-[1.5ch] text-center text-sm font-extrabold">{count}</span>
                 <button
@@ -1200,7 +1214,7 @@ function BundleBuilder({ label, bundle, resources, setBundle, limit = false, dis
                     [r]: (max !== undefined ? Math.min(max, (p[r] ?? 0) + 1) : (p[r] ?? 0) + 1),
                   }))}
                   className="h-7 w-7 rounded-full bg-surface-high text-on-surface font-bold disabled:opacity-30"
-                  aria-label={`More ${RESOURCE_LABELS[r]}`}
+                  aria-label={`More ${tr(RESOURCE_LABELS[r])}`}
                 >+</button>
               </div>
             </div>
@@ -1214,13 +1228,14 @@ function BundleBuilder({ label, bundle, resources, setBundle, limit = false, dis
 function describeBundle(bundle) {
   const parts = RESOURCE_ORDER
     .filter((r) => (bundle?.[r] ?? 0) > 0)
-    .map((r) => `${bundle[r]} ${RESOURCE_LABELS[r]}`);
+    .map((r) => `${bundle[r]} ${tr(RESOURCE_LABELS[r])}`);
   return parts.length ? parts.join(', ') : 'nothing';
 }
 
 // ---------- Incoming trade modal (renders for all non-proposers) --------
 
 function IncomingTradeModal({ offer, from, me, client, pushNotification, locked = false }) {
+  useLanguage();
   const [busy, setBusy] = useState(false);
   const canAccept = RESOURCE_ORDER.every(
     (r) => (me?.resources?.[r] ?? 0) >= (offer.request?.[r] ?? 0)
@@ -1228,28 +1243,27 @@ function IncomingTradeModal({ offer, from, me, client, pushNotification, locked 
   const respond = async (accept) => {
     setBusy(true);
     try { await client.call('respondToTrade', { accept }); }
-    catch (err) { pushNotification(friendlyError(err, 'Trade response failed')); }
+    catch (err) { pushNotification(friendlyError(err, tr("Trade response failed"))); }
     finally { setBusy(false); }
   };
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-on-surface/50 backdrop-blur-sm px-4">
       <Card tone="surface" className="w-full max-w-sm flex flex-col gap-4">
         <div>
-          <p className="text-xs font-bold uppercase tracking-[0.2em] text-on-surface/50">Incoming Offer</p>
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-on-surface/50">{tr("Incoming Offer")}</p>
           <h2 className="text-lg font-bold text-on-surface mt-1">
-            {from?.name ?? 'Someone'} proposes a trade
-          </h2>
+            {from?.name ?? tr("Someone")} {tr("proposes a trade")} </h2>
         </div>
         <div className="rounded-md bg-surface-low p-3 text-sm text-on-surface space-y-1">
-          <p><span className="text-on-surface-variant">They give:</span> <span className="font-semibold">{describeBundle(offer.offer)}</span></p>
-          <p><span className="text-on-surface-variant">They want:</span> <span className="font-semibold">{describeBundle(offer.request)}</span></p>
+          <p><span className="text-on-surface-variant">{tr("They give:")}</span> <span className="font-semibold">{describeBundle(offer.offer)}</span></p>
+          <p><span className="text-on-surface-variant">{tr("They want:")}</span> <span className="font-semibold">{describeBundle(offer.request)}</span></p>
           {!canAccept ? (
-            <p className="text-xs text-secondary font-semibold pt-1">You don't have what they're asking for.</p>
+            <p className="text-xs text-secondary font-semibold pt-1">{tr("You don't have what they're asking for.")}</p>
           ) : null}
         </div>
         <div className="flex justify-end gap-2">
-          <Button variant="secondary" disabled={busy || locked} onClick={() => respond(false)}>Decline</Button>
-          <Button disabled={busy || locked || !canAccept} onClick={() => respond(true)}>Accept</Button>
+          <Button variant="secondary" disabled={busy || locked} onClick={() => respond(false)}>{tr("Decline")}</Button>
+          <Button disabled={busy || locked || !canAccept} onClick={() => respond(true)}>{tr("Accept")}</Button>
         </div>
       </Card>
     </div>,
@@ -1258,6 +1272,7 @@ function IncomingTradeModal({ offer, from, me, client, pushNotification, locked 
 }
 
 function TradeRow({ label, selected, onSelect, resources, ratios, bank, disabled }) {
+  useLanguage();
   return (
     <div>
       <p className="text-xs font-bold uppercase tracking-wider text-on-surface/60 mb-2">{label}</p>
@@ -1284,10 +1299,10 @@ function TradeRow({ label, selected, onSelect, resources, ratios, bank, disabled
               <span aria-hidden="true" className={active ? 'text-on-primary' : HUD_TINTS[r] ?? ''}>
                 {Icon ? <Icon size={18} /> : null}
               </span>
-              <span className="uppercase tracking-wider">{RESOURCE_LABELS[r]}</span>
-              {count !== undefined ? <span className="text-[10px] opacity-80">have {count}</span> : null}
+              <span className="uppercase tracking-wider">{tr(RESOURCE_LABELS[r])}</span>
+              {count !== undefined ? <span className="text-[10px] opacity-80">{tr("have")} {count}</span> : null}
               {ratio !== undefined ? <span className="text-[10px] opacity-80">{ratio}:1</span> : null}
-              {left !== undefined ? <span className="text-[10px] opacity-80">{empty ? 'bank empty' : `bank ${left}`}</span> : null}
+              {left !== undefined ? <span className="text-[10px] opacity-80">{empty ? tr("bank empty") : `bank ${left}`}</span> : null}
             </button>
           );
         })}
@@ -1346,6 +1361,7 @@ function countCards(list) {
  * instead of the terrain's native silhouette.
  */
 function DevCardBadge({ meta, size = 56 }) {
+  useLanguage();
   if (!meta?.accentTerrain) return null;
   if (meta.glyphIcon && Icons[meta.glyphIcon]) {
     const Glyph = Icons[meta.glyphIcon];
@@ -1370,6 +1386,7 @@ function DevCardBadge({ meta, size = 56 }) {
 }
 
 function DevCardPanel({ me, game, client, isMyTurn, turnPhase, phase, onClose, pushNotification }) {
+  useLanguage();
   const [busy, setBusy] = useState(false);
   const [monopolyPick, setMonopolyPick] = useState(null); // resource id mid-play
   const [plentyOpen, setPlentyOpen] = useState(false);
@@ -1419,14 +1436,12 @@ function DevCardPanel({ me, game, client, isMyTurn, turnPhase, phase, onClose, p
         <Card tone="surface" className="flex flex-col gap-4">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-lg font-bold text-on-surface">Development Cards</h2>
-              <p className="text-xs text-on-surface-variant">
-                Costs <strong>1 Ore · 1 Hay · 1 Sheep</strong> per card. {deckLeft} left in the deck.
-              </p>
+              <h2 className="text-lg font-bold text-on-surface">{tr("Development Cards")}</h2>
+              <p className="text-xs text-on-surface-variant">{tr("Costs")} <strong>{tr("1 Ore · 1 Hay · 1 Sheep")}</strong> {tr("per card.")} {deckLeft} {tr("left in the deck.")} </p>
             </div>
             <button
               type="button"
-              aria-label="Close"
+              aria-label={tr("Close")}
               onClick={onClose}
               className="rounded-full p-1.5 text-on-surface-variant hover:bg-surface-container"
             >
@@ -1436,27 +1451,26 @@ function DevCardPanel({ me, game, client, isMyTurn, turnPhase, phase, onClose, p
 
           {!tradable ? (
             <p className="text-sm text-on-surface-variant">
-              {phase !== 'playing' ? 'Development cards become available during the main phase.' :
-               !isMyTurn ? 'You can only buy/play on your own turn.' :
-               turnPhase === 'roll' ? 'Roll the dice first.' :
-               'Not a main phase moment.'}
+              {phase !== 'playing' ? tr("Development cards become available during the main phase.") :
+               !isMyTurn ? tr("You can only buy/play on your own turn.") :
+               turnPhase === 'roll' ? tr("Roll the dice first.") :
+               tr("Not a main phase moment.")}
             </p>
           ) : null}
 
           <Button disabled={!canBuy || busy} onClick={buy}>
-            {busy ? 'Working…' : `Buy a Development Card`}
+            {busy ? tr("Working…") : tr("Buy a Development Card")}
           </Button>
 
           {alreadyPlayedThisTurn ? (
-            <p className="text-xs text-secondary font-semibold">You've already played a dev card this turn.</p>
+            <p className="text-xs text-secondary font-semibold">{tr("You've already played a dev card this turn.")}</p>
           ) : null}
 
           <div>
-            <h3 className="text-xs font-bold uppercase tracking-wider text-on-surface/60 mb-2">
-              In Your Hand ({owned.length + boughtCount})
+            <h3 className="text-xs font-bold uppercase tracking-wider text-on-surface/60 mb-2">{tr("In Your Hand (")}{owned.length + boughtCount})
             </h3>
             {owned.length === 0 && boughtCount === 0 ? (
-              <p className="text-sm text-on-surface-variant">No cards yet. Buy one above when you can afford it.</p>
+              <p className="text-sm text-on-surface-variant">{tr("No cards yet. Buy one above when you can afford it.")}</p>
             ) : (
               <div className="flex flex-col gap-2">
                 {Object.entries(ownedCounts).map(([cardType, count]) => {
@@ -1466,8 +1480,8 @@ function DevCardPanel({ me, game, client, isMyTurn, turnPhase, phase, onClose, p
                     <div key={cardType} className="rounded-md bg-surface-low p-3 flex items-center gap-3">
                       <DevCardBadge meta={meta} />
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-bold text-on-surface">{meta.title} <span className="text-on-surface-variant font-normal">× {count}</span></p>
-                        <p className="text-xs text-on-surface-variant mt-0.5">{meta.body}</p>
+                        <p className="text-sm font-bold text-on-surface">{tr(meta.title)} <span className="text-on-surface-variant font-normal">× {count}</span></p>
+                        <p className="text-xs text-on-surface-variant mt-0.5">{tr(meta.body)}</p>
                       </div>
                       {cardType === 'victoryPoint' ? null : (
                         <Button size="sm" disabled={!isPlayable || busy}
@@ -1476,7 +1490,7 @@ function DevCardPanel({ me, game, client, isMyTurn, turnPhase, phase, onClose, p
                             else if (cardType === 'yearOfPlenty') setPlentyOpen(true);
                             else play(cardType);
                           }}
-                        >Play</Button>
+                        >{tr("Play")}</Button>
                       )}
                     </div>
                   );
@@ -1496,13 +1510,11 @@ function DevCardPanel({ me, game, client, isMyTurn, turnPhase, phase, onClose, p
                       <DevCardBadge meta={meta} />
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-bold text-on-surface flex items-center gap-2 flex-wrap">
-                          {meta.title}
+                          {tr(meta.title)}
                           <span className="text-on-surface-variant font-normal">× {count}</span>
-                          <span className="inline-flex items-center gap-1 rounded-full bg-surface-high px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-on-surface-variant">
-                            Locked · next turn
-                          </span>
+                          <span className="inline-flex items-center gap-1 rounded-full bg-surface-high px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-on-surface-variant">{tr("Locked · next turn")} </span>
                         </p>
-                        <p className="text-xs text-on-surface-variant mt-0.5">{meta.body}</p>
+                        <p className="text-xs text-on-surface-variant mt-0.5">{tr(meta.body)}</p>
                       </div>
                     </div>
                   );
@@ -1515,8 +1527,8 @@ function DevCardPanel({ me, game, client, isMyTurn, turnPhase, phase, onClose, p
 
       {monopolyPick === '__open__' ? (
         <ResourcePickerModal
-          title="Monopoly — pick a resource"
-          body="Every other player hands you all of that resource."
+          title={tr("Monopoly — pick a resource")}
+          body={tr("Every other player hands you all of that resource.")}
           onPick={async (resource) => {
             setMonopolyPick(null);
             await play('monopoly', { resource });
@@ -1550,16 +1562,17 @@ function DevCardPanel({ me, game, client, isMyTurn, turnPhase, phase, onClose, p
 // cover is greyed out.
 
 function YearOfPlentyModal({ bank, busy, onTake, onCancel }) {
+  useLanguage();
   const [picks, setPicks] = useState([]);
   const left = (r) => (bank?.[r] ?? 2) - picks.filter((x) => x === r).length;
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-on-surface/50 backdrop-blur-sm px-4" onClick={onCancel}>
       <Card tone="surface" className="w-full max-w-sm flex flex-col gap-4" onClick={(e) => e.stopPropagation()}>
         <div>
-          <p className="text-xs font-bold uppercase tracking-[0.2em] text-on-surface/50">Year of Plenty</p>
-          <h2 className="text-lg font-bold text-on-surface mt-1">Take any 2 cards from the bank</h2>
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-on-surface/50">{tr("Year of Plenty")}</p>
+          <h2 className="text-lg font-bold text-on-surface mt-1">{tr("Take any 2 cards from the bank")}</h2>
           <p className="text-sm text-on-surface-variant mt-1" aria-live="polite">
-            {picks.length === 0 ? 'Tap a resource. The same one twice is fine.' :
+            {picks.length === 0 ? tr("Tap a resource. The same one twice is fine.") :
              `Chosen: ${picks.map((r) => RESOURCE_LABELS[r]).join(' + ')}`}
           </p>
         </div>
@@ -1575,17 +1588,17 @@ function YearOfPlentyModal({ bank, busy, onTake, onCancel }) {
                 className="flex flex-col items-center gap-1 rounded-md bg-surface-high px-2 py-3 text-xs font-bold text-on-surface hover:bg-surface-highest disabled:opacity-40"
               >
                 <span aria-hidden="true" className={HUD_TINTS[r] ?? ''}>{Icon ? <Icon size={18} /> : null}</span>
-                {RESOURCE_LABELS[r]}
+                {tr(RESOURCE_LABELS[r])}
               </button>
             );
           })}
         </div>
         <div className="flex justify-end gap-2">
           <Button variant="tertiary" onClick={picks.length ? () => setPicks([]) : onCancel}>
-            {picks.length ? 'Clear' : 'Cancel'}
+            {picks.length ? tr("Clear") : tr("Cancel")}
           </Button>
           <Button disabled={busy || picks.length !== 2} onClick={() => onTake(picks)}>
-            {busy ? 'Taking…' : 'Take them'}
+            {busy ? tr("Taking…") : tr("Take them")}
           </Button>
         </div>
       </Card>
@@ -1597,6 +1610,7 @@ function YearOfPlentyModal({ bank, busy, onTake, onCancel }) {
 // ---------- Generic resource picker (Monopoly) --------------------------
 
 function ResourcePickerModal({ title, body, onPick, onCancel }) {
+  useLanguage();
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-on-surface/50 backdrop-blur-sm px-4">
       <Card tone="surface" className="w-full max-w-sm flex flex-col gap-4">
@@ -1615,12 +1629,12 @@ function ResourcePickerModal({ title, body, onPick, onCancel }) {
                 className="flex flex-col items-center gap-1 rounded-md bg-surface-high px-2 py-3 text-xs font-bold text-on-surface hover:bg-surface-highest"
               >
                 <span aria-hidden="true" className={HUD_TINTS[r] ?? ''}>{Icon ? <Icon size={18} /> : null}</span>
-                {RESOURCE_LABELS[r]}
+                {tr(RESOURCE_LABELS[r])}
               </button>
             );
           })}
         </div>
-        <Button variant="tertiary" onClick={onCancel}>Cancel</Button>
+        <Button variant="tertiary" onClick={onCancel}>{tr("Cancel")}</Button>
       </Card>
     </div>,
     document.body
@@ -1635,6 +1649,7 @@ function ResourcePickerModal({ title, body, onPick, onCancel }) {
 // and dev-card VPs land — no polling, no refresh.
 
 function StatusPanel({ game, me, playerId, currentIndex, onClose }) {
+  useLanguage();
   const players = game?.players ?? [];
   const winner = findWinner(players, game?.winner);
   const victoryTarget = game?.settings?.victoryPoints ?? 10;
@@ -1662,7 +1677,7 @@ function StatusPanel({ game, me, playerId, currentIndex, onClose }) {
           <div className="sticky top-0 z-10 px-5 pt-5 pb-3 bg-surface">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h2 className="text-lg font-bold text-on-surface">Expedition Status</h2>
+                <h2 className="text-lg font-bold text-on-surface">{tr("Expedition Status")}</h2>
                 <p className="text-xs text-on-surface-variant mt-0.5">
                   {winner
                     ? `${winner.name} won the expedition.`
@@ -1671,7 +1686,7 @@ function StatusPanel({ game, me, playerId, currentIndex, onClose }) {
               </div>
               <button
                 type="button"
-                aria-label="Close"
+                aria-label={tr("Close")}
                 onClick={onClose}
                 className="rounded-full p-1.5 text-on-surface-variant hover:bg-surface-container"
               >
@@ -1700,6 +1715,7 @@ function StatusPanel({ game, me, playerId, currentIndex, onClose }) {
 }
 
 function PlayerScoreRow({ player, rank, isMe, isCurrent, victoryTarget }) {
+  useLanguage();
   const vp = player.victoryPoints ?? 0;
   const factionClass = factionBgForSeat(player.colorSlot ?? player.seat);
 
@@ -1738,26 +1754,26 @@ function PlayerScoreRow({ player, rank, isMe, isCurrent, victoryTarget }) {
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0 flex items-center gap-2">
               <p className="truncate text-base font-bold text-on-surface">{player.name}</p>
-              {isMe ? <Badge tone="secondary">You</Badge> : null}
-              {isCurrent ? <Badge>Turn</Badge> : null}
+              {isMe ? <Badge tone="secondary">{tr("You")}</Badge> : null}
+              {isCurrent ? <Badge>{tr("Turn")}</Badge> : null}
             </div>
             <div className="flex items-baseline gap-1 shrink-0">
               <span className="text-2xl font-extrabold text-primary">{vp}</span>
-              <span className="text-xs font-bold uppercase tracking-wider text-on-surface/60">/ {victoryTarget} VP</span>
+              <span className="text-xs font-bold uppercase tracking-wider text-on-surface/60">/ {victoryTarget} {tr("VP")}</span>
             </div>
           </div>
 
           <div className="flex flex-wrap gap-1.5 text-[10px] font-bold uppercase tracking-wider">
-            {player.hasLongestRoad ? <AchievementPill>Longest Road · +2</AchievementPill> : null}
-            {player.hasLargestArmy ? <AchievementPill>Largest Army · +2</AchievementPill> : null}
+            {player.hasLongestRoad ? <AchievementPill>{tr("Longest Road · +2")}</AchievementPill> : null}
+            {player.hasLargestArmy ? <AchievementPill>{tr("Largest Army · +2")}</AchievementPill> : null}
           </div>
 
           <div className="grid grid-cols-5 gap-2 text-center text-[11px]">
-            <Stat label="Settle" value={settlementsPlaced} max={5} />
-            <Stat label="City" value={citiesPlaced} max={4} />
-            <Stat label="Roads" value={roadsPlaced} max={15} />
-            <Stat label="Knights" value={player.knightsPlayed ?? 0} />
-            <Stat label="Cards" value={resourceCount} sub={totalDev ? `+${totalDev} dev` : undefined} />
+            <Stat label={tr("Settle")} value={settlementsPlaced} max={5} />
+            <Stat label={tr("City")} value={citiesPlaced} max={4} />
+            <Stat label={tr("Roads")} value={roadsPlaced} max={15} />
+            <Stat label={tr("Knights")} value={player.knightsPlayed ?? 0} />
+            <Stat label={tr("Cards")} value={resourceCount} sub={totalDev ? `+${totalDev} dev` : undefined} />
           </div>
         </div>
       </div>
@@ -1766,6 +1782,7 @@ function PlayerScoreRow({ player, rank, isMe, isCurrent, victoryTarget }) {
 }
 
 function Badge({ children, tone = 'primary' }) {
+  useLanguage();
   const cls = tone === 'primary'
     ? 'bg-primary/10 text-primary'
     : 'bg-secondary/15 text-secondary';
@@ -1777,6 +1794,7 @@ function Badge({ children, tone = 'primary' }) {
 }
 
 function AchievementPill({ children }) {
+  useLanguage();
   return (
     <span className="inline-flex items-center gap-1 rounded-full bg-primary text-on-primary px-2 py-0.5">
       <Icons.Check size={10} />
@@ -1786,6 +1804,7 @@ function AchievementPill({ children }) {
 }
 
 function Stat({ label, value, max, sub }) {
+  useLanguage();
   return (
     <div className="flex flex-col items-center gap-0.5 rounded-md bg-surface px-1 py-1.5">
       <span className="text-base font-extrabold text-on-surface leading-none">
@@ -1800,8 +1819,9 @@ function Stat({ label, value, max, sub }) {
 // ---------- Tab panels (stubs for remaining) ---------------------------
 
 function TabPanel({ tab, onClose }) {
+  useLanguage();
   const TITLES = {
-    cards: { title: 'Development Cards', hint: 'Knight, road-building, monopoly and more. Phase 1.9.' },
+    cards: { title: tr("Development Cards"), hint: 'Knight, road-building, monopoly and more. Phase 1.9.' },
   };
   const copy = TITLES[tab] ?? { title: tab, hint: 'Coming soon.' };
   return createPortal(
@@ -1812,7 +1832,7 @@ function TabPanel({ tab, onClose }) {
             <h2 className="text-lg font-bold text-on-surface">{copy.title}</h2>
             <button
               type="button"
-              aria-label="Close"
+              aria-label={tr("Close")}
               onClick={onClose}
               className="rounded-full p-1.5 text-on-surface-variant hover:bg-surface-container"
             >
@@ -1833,12 +1853,13 @@ function TabPanel({ tab, onClose }) {
 // Shows exactly once per robber-move: self-dismisses after 4s, or on tap.
 
 function StealResultToast({ pending, onDismiss }) {
+  useLanguage();
   useEffect(() => {
     const t = setTimeout(onDismiss, 4000);
     return () => clearTimeout(t);
   }, [pending, onDismiss]);
 
-  const resourceLabel = RESOURCE_LABELS[pending.resource] ?? pending.resource;
+  const resourceLabel = tr(RESOURCE_LABELS[pending.resource] ?? pending.resource);
   const message = pending.variant === 'stole'
     ? `You stole 1 ${resourceLabel} from ${pending.otherPlayer}`
     : `${pending.otherPlayer} stole 1 ${resourceLabel} from you`;
@@ -1858,6 +1879,7 @@ function StealResultToast({ pending, onDismiss }) {
 }
 
 function GameOverOverlay({ winner, players, myPlayerId, onLeave }) {
+  useLanguage();
   const ranked = useMemo(
     () => [...(players ?? [])].sort((a, b) => (b.victoryPoints ?? 0) - (a.victoryPoints ?? 0)),
     [players]
@@ -1866,9 +1888,9 @@ function GameOverOverlay({ winner, players, myPlayerId, onLeave }) {
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-on-surface/60 backdrop-blur-sm px-4">
       <Card tone="surface" className="w-full max-w-md flex flex-col gap-4 text-center">
-        <p className="text-xs font-bold uppercase tracking-[0.3em] text-on-surface/50">Expedition Concluded</p>
+        <p className="text-xs font-bold uppercase tracking-[0.3em] text-on-surface/50">{tr("Expedition Concluded")}</p>
         <h2 className="text-4xl font-extrabold tracking-display text-primary">
-          {winner ? (iWon ? 'You Won' : `${winner.name} won`) : 'The game has ended'}
+          {winner ? (iWon ? tr("You Won") : `${winner.name} won`) : tr("The game has ended")}
         </h2>
         <div className="flex flex-col gap-1 text-left">
           {ranked.map((p, i) => (
@@ -1880,13 +1902,13 @@ function GameOverOverlay({ winner, players, myPlayerId, onLeave }) {
                   {i + 1}
                 </span>
                 <span className="text-sm font-bold text-on-surface">{p.name}</span>
-                {p.id === myPlayerId ? <span className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant">you</span> : null}
+                {p.id === myPlayerId ? <span className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant">{tr("you")}</span> : null}
               </span>
-              <span className="text-sm font-extrabold text-primary">{p.victoryPoints ?? 0} VP</span>
+              <span className="text-sm font-extrabold text-primary">{p.victoryPoints ?? 0} {tr("VP")}</span>
             </div>
           ))}
         </div>
-        <Button onClick={onLeave}>Back to Landing</Button>
+        <Button onClick={onLeave}>{tr("Back to Landing")}</Button>
       </Card>
     </div>,
     document.body
@@ -1896,6 +1918,7 @@ function GameOverOverlay({ winner, players, myPlayerId, onLeave }) {
 // ---------- Modal overlay (steal chooser) ------------------------------
 
 function ModalOverlay({ children, onClose }) {
+  useLanguage();
   return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-on-surface/45 backdrop-blur-sm px-4"
@@ -1910,6 +1933,7 @@ function ModalOverlay({ children, onClose }) {
 // ---------- Discard dialog ---------------------------------------------
 
 function DiscardDialog({ required, resources, onSubmit, locked = false }) {
+  useLanguage();
   const [picks, setPicks] = useState(() =>
     Object.fromEntries(RESOURCE_ORDER.map((r) => [r, 0]))
   );
@@ -1927,10 +1951,8 @@ function DiscardDialog({ required, resources, onSubmit, locked = false }) {
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-on-surface/55 backdrop-blur-sm px-4">
       <Card tone="surface" className="w-full max-w-md flex flex-col gap-4">
         <div>
-          <h2 className="text-lg font-bold text-on-surface">You rolled into a 7</h2>
-          <p className="text-sm text-on-surface-variant mt-1">
-            Discard <span className="font-bold text-primary">{required}</span> cards. Tap + / − to pick.
-          </p>
+          <h2 className="text-lg font-bold text-on-surface">{tr("You rolled into a 7")}</h2>
+          <p className="text-sm text-on-surface-variant mt-1">{tr("Discard")} <span className="font-bold text-primary">{required}</span> {tr("cards. Tap + / − to pick.")} </p>
         </div>
         <div className="flex flex-col gap-2">
           {RESOURCE_ORDER.map((r) => {
@@ -1940,21 +1962,21 @@ function DiscardDialog({ required, resources, onSubmit, locked = false }) {
                 <div className="flex items-center gap-2">
                   <span aria-hidden="true" className={HUD_TINTS[r] ?? ''}>{Icon ? <Icon size={20} /> : null}</span>
                   <div className="flex flex-col">
-                    <span className="text-sm font-bold text-on-surface">{RESOURCE_LABELS[r]}</span>
-                    <span className="text-xs text-on-surface-variant">Have: {resources?.[r] ?? 0}</span>
+                    <span className="text-sm font-bold text-on-surface">{tr(RESOURCE_LABELS[r])}</span>
+                    <span className="text-xs text-on-surface-variant">{tr("Have:")} {resources?.[r] ?? 0}</span>
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    aria-label={`Less ${RESOURCE_LABELS[r]}`}
+                    aria-label={`Less ${tr(RESOURCE_LABELS[r])}`}
                     onClick={() => adjust(r, -1)}
                     className="h-9 w-9 rounded-full bg-surface-high text-on-surface font-bold"
                   >−</button>
                   <span className="min-w-[2ch] text-center text-base font-extrabold text-on-surface">{picks[r]}</span>
                   <button
                     type="button"
-                    aria-label={`More ${RESOURCE_LABELS[r]}`}
+                    aria-label={`More ${tr(RESOURCE_LABELS[r])}`}
                     onClick={() => adjust(r, +1)}
                     className="h-9 w-9 rounded-full bg-surface-high text-on-surface font-bold"
                   >+</button>
@@ -1964,10 +1986,9 @@ function DiscardDialog({ required, resources, onSubmit, locked = false }) {
           })}
         </div>
         <div className="flex items-center justify-between">
-          <span className="text-sm text-on-surface-variant">
-            Picked <span className="font-bold text-on-surface">{total}</span> / {required}
+          <span className="text-sm text-on-surface-variant">{tr("Picked")} <span className="font-bold text-on-surface">{total}</span> / {required}
           </span>
-          <Button disabled={!canSubmit || locked} onClick={() => onSubmit(picks)}>Confirm</Button>
+          <Button disabled={!canSubmit || locked} onClick={() => onSubmit(picks)}>{tr("Confirm")}</Button>
         </div>
       </Card>
     </div>,

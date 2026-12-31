@@ -1,3 +1,4 @@
+import {tr, phrase, useLanguage, LanguageSwitch} from './lib/i18n.jsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Landing } from './pages/Landing';
@@ -78,6 +79,7 @@ function saveSession(session) {
  * authoritative view.
  */
 function App() {
+  useLanguage();
   const [session, setSession] = useState(loadSession);
   const [defaultName, setDefaultName] = useState('');
   const [busy, setBusy] = useState(false);
@@ -140,7 +142,7 @@ function App() {
       forgetRecentRoom(s.roomCode).catch(() => {});
       saveSession(null);
       setSession(null);
-      useGameStore.getState().pushNotification('That game has ended.');
+      useGameStore.getState().pushNotification(tr("That game has ended."));
       return;
     }
     // Anything else is transient: keep the seat, retry with backoff.
@@ -407,7 +409,7 @@ function App() {
     const url = `${window.location.origin}?room=${session.roomCode}`;
     try {
       await navigator.clipboard.writeText(url);
-      pushNotification('Link copied.');
+      pushNotification(tr("Link copied."));
     } catch {
       pushNotification(`Code: ${session.roomCode}`);
     }
@@ -420,7 +422,7 @@ function App() {
       await client.call('updateSettings', { settings: patch });
       return true;
     } catch (err) {
-      pushNotification(friendlyError(err, 'Could not change the rules'));
+      pushNotification(friendlyError(err, tr("Could not change the rules")));
       return false;
     }
   }, [client, pushNotification]);
@@ -431,7 +433,7 @@ function App() {
     try {
       await client.call('startGame');
     } catch (err) {
-      pushNotification(friendlyError(err, 'Could not start'));
+      pushNotification(friendlyError(err, tr("Could not start")));
     } finally {
       setBusy(false);
     }
@@ -560,15 +562,14 @@ function App() {
 }
 
 function SpectatePrompt({ name, onSpectate, onCancel, busy }) {
+  useLanguage();
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-on-surface/50 backdrop-blur-sm px-4">
       <div className="w-full max-w-sm bg-surface rounded-xl p-6 shadow-ambient flex flex-col gap-4">
         <div>
-          <p className="text-xs font-bold uppercase tracking-[0.25em] text-on-surface/50">Game in progress</p>
-          <h2 className="text-xl font-bold text-on-surface mt-1">This game has already started.</h2>
-          <p className="text-sm text-on-surface-variant mt-2">
-            You can still watch. Spectators see the board and moves but can't take actions.
-          </p>
+          <p className="text-xs font-bold uppercase tracking-[0.25em] text-on-surface/50">{tr("Game in progress")}</p>
+          <h2 className="text-xl font-bold text-on-surface mt-1">{tr("This game has already started.")}</h2>
+          <p className="text-sm text-on-surface-variant mt-2">{tr("You can still watch. Spectators see the board and moves but can't take actions.")} </p>
         </div>
         <div className="flex justify-end gap-2">
           <button
@@ -576,13 +577,13 @@ function SpectatePrompt({ name, onSpectate, onCancel, busy }) {
             onClick={onCancel}
             disabled={busy}
             className="rounded-xl px-4 py-2 text-sm font-bold text-on-surface-variant hover:bg-surface-container disabled:opacity-40"
-          >Cancel</button>
+          >{tr("Cancel")}</button>
           <button
             type="button"
             onClick={onSpectate}
             disabled={busy}
             className="rounded-xl bg-primary px-5 py-2 text-sm font-extrabold text-on-primary shadow-ambient disabled:opacity-40"
-          >{busy ? 'Joining…' : `Watch as ${name || 'spectator'}`}</button>
+          >{busy ? tr("Joining…") : `Watch as ${name || 'spectator'}`}</button>
         </div>
       </div>
     </div>,
@@ -591,6 +592,7 @@ function SpectatePrompt({ name, onSpectate, onCancel, busy }) {
 }
 
 function LeavePrompt({ kind, onStay, onLeave }) {
+  useLanguage();
   const inLobby = kind === 'lobby';
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-on-surface/50 px-4 pb-[max(16px,env(safe-area-inset-bottom))] sm:items-center">
@@ -602,11 +604,11 @@ function LeavePrompt({ kind, onStay, onLeave }) {
         className="w-full max-w-sm rounded-xl bg-surface p-6 shadow-ambient flex flex-col gap-4"
       >
         <div>
-          <h2 id="leave-title" className="text-xl font-bold text-on-surface">Leave the game?</h2>
+          <h2 id="leave-title" className="text-xl font-bold text-on-surface">{tr("Leave the game?")}</h2>
           <p id="leave-body" className="mt-2 text-sm text-on-surface-variant">
             {inLobby
-              ? 'You\u2019ll give up your seat in this lobby. You can join again with the code.'
-              : 'Your seat stays and you can rejoin from the home screen. Nobody can play your turns while you\u2019re away.'}
+              ? tr("You’ll give up your seat in this lobby. You can join again with the code.")
+              : tr("Your seat stays and you can rejoin from the home screen. Nobody can play your turns while you’re away.")}
           </p>
         </div>
         <div className="flex justify-end gap-2">
@@ -615,12 +617,12 @@ function LeavePrompt({ kind, onStay, onLeave }) {
             onClick={onStay}
             autoFocus
             className="min-h-[44px] rounded-xl px-5 text-sm font-bold text-on-surface-variant hover:bg-surface-container"
-          >Stay</button>
+          >{tr("Stay")}</button>
           <button
             type="button"
             onClick={onLeave}
             className="min-h-[44px] rounded-xl bg-secondary px-5 text-sm font-extrabold text-on-secondary shadow-ambient"
-          >Leave game</button>
+          >{tr("Leave game")}</button>
         </div>
       </div>
     </div>,
@@ -629,6 +631,7 @@ function LeavePrompt({ kind, onStay, onLeave }) {
 }
 
 function InvitePrompt({ invited, current, inLobby, onStay, onOpen }) {
+  useLanguage();
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-on-surface/50 px-4 pb-[max(16px,env(safe-area-inset-bottom))] sm:items-center">
       <div
@@ -639,7 +642,7 @@ function InvitePrompt({ invited, current, inLobby, onStay, onOpen }) {
         className="w-full max-w-sm rounded-xl bg-surface p-6 shadow-ambient flex flex-col gap-4"
       >
         <div>
-          <h2 id="invite-title" className="text-xl font-bold text-on-surface">You were invited to {invited}</h2>
+          <h2 id="invite-title" className="text-xl font-bold text-on-surface">{tr("You were invited to")} {invited}</h2>
           <p id="invite-body" className="mt-2 text-sm text-on-surface-variant">
             {`You\u2019re still seated in ${current}. `}
             {inLobby
@@ -652,13 +655,13 @@ function InvitePrompt({ invited, current, inLobby, onStay, onOpen }) {
             type="button"
             onClick={onStay}
             className="min-h-[44px] rounded-xl px-5 text-sm font-bold text-on-surface-variant hover:bg-surface-container"
-          >Stay</button>
+          >{tr("Stay")}</button>
           <button
             type="button"
             onClick={onOpen}
             autoFocus
             className="min-h-[44px] rounded-xl bg-primary px-5 text-sm font-extrabold text-on-primary shadow-ambient"
-          >Open the new game</button>
+          >{tr("Open the new game")}</button>
         </div>
       </div>
     </div>,
@@ -667,18 +670,19 @@ function InvitePrompt({ invited, current, inLobby, onStay, onOpen }) {
 }
 
 function ConnectingCard({ code, status, online = true, trouble, onRetry, onLeave }) {
+  useLanguage();
   // "Reconnecting" only for a socket that was open and dropped; useRoom
   // reports 'closed' only after a first open.
   const label =
-    !online ? 'You\u2019re offline. Waiting for a connection\u2026' :
-    trouble ? 'Still trying to reach the table\u2026' :
-    status === 'open' ? 'Finding your seat\u2026' :
-    status === 'closed' ? 'Reconnecting\u2026' :
-    'Connecting\u2026';
+    !online ? tr("You’re offline. Waiting for a connection…") :
+    trouble ? tr("Still trying to reach the table…") :
+    status === 'open' ? tr("Finding your seat…") :
+    status === 'closed' ? tr("Reconnecting…") :
+    tr("Connecting…");
   return (
     <main className="min-h-dvh bg-surface flex items-center justify-center px-6">
       <div className="max-w-sm w-full flex flex-col items-center gap-6 text-center">
-        <p className="text-xs font-bold uppercase tracking-[0.25em] text-on-surface/50">Game {code}</p>
+        <p className="text-xs font-bold uppercase tracking-[0.25em] text-on-surface/50">{tr("Game")} {code}</p>
         <div className="flex items-center gap-3 text-on-surface-variant" role="status">
           <span className="inline-block h-3 w-3 rounded-full bg-outline animate-pulse" aria-hidden="true" />
           <span className="text-sm font-semibold">{label}</span>
@@ -688,23 +692,20 @@ function ConnectingCard({ code, status, online = true, trouble, onRetry, onLeave
             type="button"
             onClick={onRetry}
             className="rounded-full bg-primary px-6 py-3 text-sm font-extrabold text-on-primary shadow-ambient"
-          >
-            Retry
-          </button>
+          >{tr("Retry")} </button>
         ) : null}
         <button
           type="button"
           onClick={onLeave}
           className="min-h-[44px] px-4 text-sm font-semibold text-on-surface-variant underline decoration-on-surface-variant/40 underline-offset-4 hover:decoration-on-surface-variant"
-        >
-          Cancel
-        </button>
+        >{tr("Cancel")} </button>
       </div>
     </main>
   );
 }
 
 function NotificationsOverlay({ items }) {
+  useLanguage();
   if (!items?.length) return null;
   return createPortal(
     <div className="fixed inset-x-0 top-[calc(env(safe-area-inset-top,0px)+12px)] z-[60] flex flex-col items-center gap-2 px-4 pointer-events-none">

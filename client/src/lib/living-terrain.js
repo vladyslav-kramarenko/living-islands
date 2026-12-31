@@ -57,7 +57,7 @@ const scenes = {
     repeat(7,i=>path(`M${12+i*8} ${103+i*3.9}v-7`,'none','stroke="#85684b" stroke-width="2"')),
   hills: () => ground('#b8734d','#dcaa83','#9b5b42')+
     hill(70,39,.9)+hill(27,76,.79)+hill(84,102,.94)+
-    group(25,111,.8,ellipse(3,4,17,5,'#4d392b',.25)+path('M-14 -10H3L9 0H-20Z','#744f38')+path('M-14 -10H3L7 -4H-16Z','#d9ad75')+ellipse(-10,1,4,4,'#4e4b43')+ellipse(3,1,4,4,'#4e4b43'))+
+    group(25,111,.8,anim('cart',2,ellipse(3,4,17,5,'#4d392b',.25)+path('M-14 -10H3L9 0H-20Z','#744f38')+path('M-14 -10H3L7 -4H-16Z','#d9ad75')+ellipse(-10,1,4,4,'#4e4b43')+ellipse(3,1,4,4,'#4e4b43')))+
     group(84,29,1,anim('dust',1,ellipse(0,0,8,3,'#f2ccaa',.5)+ellipse(8,-3,5,2.5,'#f2ccaa',.4)))+
     repeat(4,i=>rock(18+i*15,82+(i%2)*10,.37)),
   mountains: () => ground('#6d9693','#9bb5a6','#527f7d')+
@@ -81,21 +81,23 @@ export const terrainArt = (kind) => (Object.hasOwn(scenes,kind) ? scenes[kind]()
   path('M60 0L120 34.641V103.923L60 138.564 0 103.923V34.641Z','none','stroke="#fff" stroke-opacity=".18" stroke-width="3"');
 export const terrainCss = `
 .li-sway,.li-wheat,.li-graze{transform-box:fill-box;transform-origin:center bottom}
-.li-sway{animation:li-sway 5.8s ease-in-out infinite}
-.li-wheat{animation:li-sway 2.8s ease-in-out infinite}
-.li-wander{animation:li-wander 12s ease-in-out infinite}
+.li-sway{animation:li-sway 3.8s ease-in-out infinite}
+.li-wheat{animation:li-sway 2.6s ease-in-out infinite}
+.li-wander{animation:li-wander 8s ease-in-out infinite}
 .li-graze{animation:li-graze 5s ease-in-out infinite}
-.li-cloud{animation:li-drift 14s ease-in-out infinite}
-.li-dust{animation:li-dust 7s ease-in-out infinite}
-.li-bird{animation:li-bird 8s ease-in-out infinite}
+.li-cloud{animation:li-drift 8s ease-in-out infinite}
+.li-dust{animation:li-dust 5s ease-in-out infinite}
+.li-bird{animation:li-bird 6s ease-in-out infinite}
 .li-wave{animation:li-drift 4s ease-in-out infinite}
+.li-cart{animation:li-cart 9s ease-in-out infinite}
+@keyframes li-cart{0%,100%{transform:translateX(-4px)}50%{transform:translateX(14px)}}
 .li-bob{animation:li-bob 4s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
-@keyframes li-sway{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(3deg)}}
-@keyframes li-wander{0%,100%{transform:translate(0,0)}45%,60%{transform:translate(7px,3px)}}
+@keyframes li-sway{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(9deg)}}
+@keyframes li-wander{0%,100%{transform:translate(0,0)}45%,60%{transform:translate(17px,7px)}}
 @keyframes li-graze{0%,100%{transform:rotate(0)}45%,65%{transform:rotate(28deg)}}
-@keyframes li-drift{0%,100%{transform:translateX(-4px)}50%{transform:translateX(6px)}}
-@keyframes li-dust{0%,100%{transform:translateX(-7px);opacity:.1}50%{transform:translateX(8px);opacity:.8}}
-@keyframes li-bird{0%,100%{transform:translate(-5px,2px)}50%{transform:translate(8px,-3px)}}
+@keyframes li-drift{0%,100%{transform:translateX(-16px)}50%{transform:translateX(19px)}}
+@keyframes li-dust{0%,100%{transform:translateX(-16px);opacity:.15}50%{transform:translateX(20px);opacity:.85}}
+@keyframes li-bird{0%,100%{transform:translate(-19px,5px)}50%{transform:translate(22px,-7px)}}
 @keyframes li-bob{0%,100%{transform:translateY(-1px) rotate(-2deg)}50%{transform:translateY(2px) rotate(2deg)}}
 @media(prefers-reduced-motion:reduce){[class^="li-"]{animation:none!important}}
 .living-paused [class^="li-"]{animation-play-state:paused!important}

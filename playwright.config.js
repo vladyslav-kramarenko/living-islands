@@ -38,7 +38,7 @@ export default defineConfig({
     env: { WRANGLER_SEND_METRICS: 'false' },
   },
   projects: [
-    { name: 'chromium', use: { ...devices['Pixel 7'] } },
+    { name: 'chromium', use: { ...devices['Pixel 7'], ...(process.env.CHROMIUM_EXECUTABLE ? {launchOptions:{executablePath:process.env.CHROMIUM_EXECUTABLE}} : {}) } },
     { name: 'webkit', use: { ...devices['iPhone SE (3rd gen)'] } },
   ],
 });

@@ -1,8 +1,10 @@
+import {tr, phrase, useLanguage, LanguageSwitch} from '../../lib/i18n.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../components/ui';
 import { LandingField } from './LandingField';
 
 export function JoinExpeditionForm({ defaultName = '', invitedCode = '', onJoin, busy, offline = false }) {
+  useLanguage();
   const [name, setName] = useState(defaultName);
   const [code, setCode] = useState(invitedCode ?? '');
 
@@ -24,19 +26,19 @@ export function JoinExpeditionForm({ defaultName = '', invitedCode = '', onJoin,
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
-      <LandingField label="Your name">
+      <LandingField label={tr("Your name")}>
         <input
           className="field-input"
           value={name}
           onChange={(e) => { nameTouched.current = true; setName(e.target.value); }}
           autoFocus
           autoComplete="nickname"
-          placeholder="Name or nickname"
+          placeholder={tr("Name or nickname")}
           maxLength={24}
         />
       </LandingField>
 
-      <LandingField label="Game code">
+      <LandingField label={tr("Game code")}>
         <input
           className="field-input font-mono text-2xl tracking-[0.25em] uppercase"
           value={code}
@@ -49,7 +51,7 @@ export function JoinExpeditionForm({ defaultName = '', invitedCode = '', onJoin,
       </LandingField>
 
       <Button size="lg" type="submit" disabled={!canSubmit || busy}>
-        {busy ? 'Connecting…' : 'Join'}
+        {busy ? tr("Connecting…") : tr("Join")}
       </Button>
     </form>
   );
