@@ -8,11 +8,11 @@ import { test, expect } from './fixtures.js';
 
 const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 
-test('the home screen footer shows the version and commit, linked to the releases', async ({ page }) => {
+test('the home screen footer shows the version and commit, linked to the project', async ({ page }) => {
   await page.goto('/');
   const footer = page.getByTestId('app-version');
   await expect(footer).toHaveText(new RegExp(`^v${version.replace(/\./g, '\\.')} · ([0-9a-f]{7}|dev)$`));
-  await expect(footer).toHaveAttribute('href', 'https://github.com/piyushd1/clubcatan/releases');
+  await expect(footer).toHaveAttribute('href', 'https://github.com/vladyslav-kramarenko/living-islands');
 });
 
 test('the lobby settings card has no Special Building row', async ({ page, app }) => {

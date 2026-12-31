@@ -772,16 +772,14 @@ function HudResourceChip({ resource, count }) {
   const label = `${tr(RESOURCE_LABELS[resource])}: ${count}`;
   return (
     <span className="islands-resource" data-resource={resource} role="img" aria-label={label} title={label}>
-      {Icon ? <Icon size={26} /> : null}
+      {Icon ? <Icon size={32} /> : null}
       <span className="islands-resource-count" aria-hidden="true">{count}</span>
     </span>
   );
 }
 
-// Compact player card on the top strip. Faction stripe + avatar + name + VP.
-// Active turn lifts with a primary ring + subtle shadow. Longest-Road /
-// Largest-Army pips surface when held so you can see at a glance who's
-// coming for the win.
+// Compact player card. The avatar always carries the faction colour.
+// The active player's card uses its own faction tint, not an overlapping ring.
 const FACTION_HEX = ['#9c4323', '#3b5f7a', '#a48a2e', '#154212', '#6b3b7a', '#2f7a73'];
 
 function PlayerPip({ player, seat, isTurn, isYou }) {
@@ -794,21 +792,11 @@ function PlayerPip({ player, seat, isTurn, isYou }) {
     <div
       data-player={player.name}
       data-faction={factionForSeat(seat)}
-      className={[
-        'relative flex shrink-0 items-center gap-2 rounded-xl pl-1.5 pr-2 py-1 transition-all',
-        isTurn
-          ? 'bg-surface shadow-ambient ring-2 ring-primary'
-          : 'bg-surface-high ring-1 ring-outline-variant/30',
-      ].join(' ')}
-      style={{ minWidth: 88 }}
+      className="islands-player-card"
+      data-active-turn={isTurn}
+      aria-current={isTurn ? "true" : undefined}
+      style={{'--player-color':factionColor}}
     >
-      {/* Faction stripe — 3px vertical bar pinned to the left edge */}
-      <span
-        aria-hidden="true"
-        className="absolute left-0 top-1.5 bottom-1.5 w-1 rounded-full"
-        style={{ background: factionColor }}
-      />
-
       <PlayerAvatar seat={seat} name={player.name} size={28} connected={connected} />
 
       <span className="flex flex-col leading-tight min-w-0">
@@ -821,6 +809,9 @@ function PlayerPip({ player, seat, isTurn, isYou }) {
         </span>
       </span>
 
+      {isTurn && <span className="islands-player-turn" title={tr("Active turn")} aria-label={tr("Active turn")}>
+        <svg width="10" height="12" viewBox="0 0 10 12" aria-hidden="true"><path d="M1 1l8 5-8 5z" fill="currentColor"/></svg>
+      </span>}
       {player.hasLongestRoad || player.hasLargestArmy ? (
         <span className="flex flex-col items-center gap-0.5">
           {player.hasLongestRoad ? (

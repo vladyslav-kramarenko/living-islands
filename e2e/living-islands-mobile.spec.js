@@ -9,6 +9,8 @@ test('map zoom, living tiles and language switching work on a phone', async ({pa
   await waitFor(()=>table.view?.phase==='setup');
   const svg=page.locator('svg.island-map-svg');
   await expect(svg).toBeVisible();
+  await expect(page.locator('.islands-player-card[data-active-turn=true]')).toHaveCount(1);
+  await expect(page.locator('.islands-player-turn')).toHaveCount(1);
   await expect(page.locator('.islands-resource[data-resource]')).toHaveCount(5);
   await expect(page.locator('.islands-resource-label')).toHaveCount(0);
   await expect(svg.locator('[data-port]')).toHaveCount(9);
