@@ -1,3 +1,4 @@
+import './test-terrain-art.js';
 import assert from 'node:assert/strict';
 import { fitBounds, moveCamera, MAX_ZOOM } from './src/lib/board-camera.js';
 const fit=fitBounds({x:-400,y:-500,width:800,height:1000},0.8);
