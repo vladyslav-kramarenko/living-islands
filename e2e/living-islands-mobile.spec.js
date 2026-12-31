@@ -21,6 +21,8 @@ test('map zoom, living tiles and language switching work on a phone', async ({pa
   await expect(largePort.locator('[data-dock-walkway=shore]')).toHaveCount(2);
   await expect(largePort.locator('[data-port-boat]')).toHaveCount(2);
   await expect(svg.locator('[data-hex]')).toHaveCount(19);
+  await expect(svg.locator('[data-ocean=layered]')).toHaveCount(1);
+  await expect(svg.locator('[data-field-bale]').first()).toBeAttached();
   const robber=svg.locator('[data-robber=outlaw]');
   await expect(robber).toHaveCount(1);
   await expect(robber).toHaveAttribute('data-robber-hex',table.view.robber);

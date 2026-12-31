@@ -99,10 +99,28 @@ export function HexBoard({ game, playerId, highlights, pending, onVertexClick, o
     >
       {/* Shared defs for every living terrain tile */}
       <TerrainTileDefs />
-      <defs><pattern id="island-sea-ripples" width="96" height="64" patternUnits="userSpaceOnUse">
-        <path d="M10 22q8 -5 16 0t16 0 M56 49q8 -5 16 0t16 0" fill="none" stroke="#c1e0d5" strokeOpacity=".22" strokeWidth="1.5" strokeLinecap="round"/>
-      </pattern></defs>
-      <rect x="-3000" y="-3000" width="6000" height="6000" fill="url(#island-sea-ripples)" pointerEvents="none"/>
+      <defs>
+        <pattern id="island-sea-swell" width="196" height="133" patternUnits="userSpaceOnUse" patternTransform="rotate(-12)">
+          <g className="li-sea-swell">
+            <path d="M-8 15Q14 8 42 15T91 16T143 13T202 18 M-12 77Q21 67 56 74T124 75T200 72" fill="none" stroke="#7db7bd" strokeOpacity=".10" strokeWidth="13" strokeLinecap="round"/>
+            <path d="M12 32q12-4 27 0t25 0 M88 56q13-5 25 0t30-1 M24 106q14-6 30-1t24-2 M137 111q13-3 28 0" fill="none" stroke="#163e53" strokeOpacity=".35" strokeWidth="3" strokeLinecap="round"/>
+            <path d="M16 30q12-3 22 0t21-1 M92 54q14-4 22 0t24-1 M29 104q15-5 24-1t20-2 M140 109q12-3 22 0" fill="none" stroke="#b6e5df" strokeOpacity=".32" strokeWidth="1.5" strokeLinecap="round"/>
+            <path d="M67 10q6-2 12 0 M152 30q9-2 16 1 M9 63q6-2 13 0 M82 92q6-3 14-1 M180 86q6-2 12 0" fill="none" stroke="#e2f7ed" strokeOpacity=".22" strokeWidth="1.1" strokeLinecap="round"/>
+          </g>
+        </pattern>
+        <pattern id="island-sea-light" width="281" height="197" patternUnits="userSpaceOnUse">
+          <path d="M10 42Q43 15 79 33T143 29 M92 113Q137 88 179 103T250 100 M-19 181Q14 168 41 175T102 173" fill="none" stroke="#a6ddd1" strokeWidth="18" strokeOpacity=".07" strokeLinecap="round"/>
+        </pattern>
+      </defs>
+      <g data-ocean="layered" pointerEvents="none">
+        <rect x="-3000" y="-3000" width="6000" height="6000" fill="url(#island-sea-light)"/>
+        <rect x="-3000" y="-3000" width="6000" height="6000" fill="url(#island-sea-swell)"/>
+        {/* Layers below the solid island tiles expose only the coastal rim:
+            deeper water, shallows and a pale broken surf line. */}
+        {[{w:31,c:'#3f8990',o:.47},{w:19,c:'#73b5ac',o:.47},{w:10,c:'#9bd3be',o:.57},{w:4,c:'#e6f0cf',o:.62}].map(layer=><g key={layer.w} fill="none" stroke={layer.c} strokeWidth={layer.w} opacity={layer.o} strokeLinejoin="round">
+          {hexes.map(h=><polygon key={`${h.q},${h.r}`} points={hexPolygonPoints(h.q,h.r,HEX.SIZE)}/>)}
+        </g>)}
+      </g>
 
       {/* GROUP-A: hex tiles + number tokens */}
       <g>

@@ -59,7 +59,7 @@
 .islands-players {display:flex;gap:8px;overflow-x:auto;padding:5px 4px;margin-top:4px}
 .islands-board-pane {min-height:0;min-width:0;display:flex}
 .islands-map-container {display:flex;flex:1;min-width:0;min-height:0;flex-direction:column;gap:4px}
-.island-map {display:flex;flex:1;min-height:0;min-width:0;flex-direction:column;position:relative;overflow:hidden;border-radius:18px;background:radial-gradient(ellipse at 50% 45%,#619394 0,#4c7e83 48%,#315d69 100%);border:1px solid #305969;box-shadow:inset 0 0 22px #254b5550,0 3px 10px #21473c22}
+.island-map {display:flex;flex:1;min-height:0;min-width:0;flex-direction:column;position:relative;overflow:hidden;border-radius:18px;background:radial-gradient(ellipse at 50% 40%,#438f97 0,#326e82 44%,#244d66 78%,#1c405b 100%);border:1px solid #305969;box-shadow:inset 0 0 22px #254b5550,0 3px 10px #21473c22}
 .map-toolbar {display:flex;align-items:center;justify-content:space-between;gap:5px;padding:5px 7px 3px;background:#264e57c9;color:#f9edca;min-height:45px}
 .map-caption {display:grid;gap:3px;min-width:0}
 .map-caption span {font-size:10px;font-weight:800;letter-spacing:.14em;white-space:nowrap}
@@ -150,3 +150,7 @@
 .dice-seven {background:#fae2cd;color:#9b4328;border-color:#e8bd9e}
 .dice-button-pair {display:inline-flex;align-items:center;gap:1px}
 .dice-button-pair .dice-face {width:21px;height:21px}
+
+.li-sea-swell {animation:li-sea-swell 8s ease-in-out infinite;transform-origin:center}
+@keyframes li-sea-swell {0%,100%{transform:translate(0,0);opacity:.78}50%{transform:translate(3px,-1px);opacity:1}}
+@media(prefers-reduced-motion:reduce){.li-sea-swell{animation:none!important}}

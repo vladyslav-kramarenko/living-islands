@@ -47,7 +47,14 @@ const scenes = {
     path('M-10 82 66 46 130 76 55 123Z','#dfbc66')+
     repeat(8,i=>path(`M${-16+i*13} 51l63 -30 M${-16+i*13} 88l63 -30 M${-16+i*13} 125l63 -30`,'none','stroke="#9d703d" stroke-width="1.6" opacity=".58"'))+
     repeat(6,i=>repeat(5,j=>wheat(15+j*21+(i%2)*7,31+i*17,0.56+(i%3)*.08,((i+j)%5)*.65)))+
-    group(90,100,.9,ellipse(4,3,18,7,'#805a37',.27)+path('M-15 -9 3 -18 21 -8 4 2Z','#e7be78')+path('M-15 -9V4L4 14V2Z','#8e5138')+path('M4 2V14L21 5V-8Z','#ac6343')+path('M-18 -9 3 -24 24 -9 4 1Z','#70493b')+path('M-18 -9 3 -24 4 1Z','#9e6341')),
+    // Only round straw bales in the fields; decorative houses resemble game pieces.
+    [[90,98,.83],[77,111,.65],[101,112,.56]].map(([x,y,s])=>group(x,y,s,
+      '<g data-field-bale="true">'+ellipse(1,4,12,4,'#90672c',.25)+
+      path('M-9-7Q-2-12 6-7L10-2Q11 5 3 7L-6 7Q-11 2-9-7Z','#c49a42')+
+      ellipse(-6,0,6.7,7.5,'#edcc78')+
+      path('M-8-3q6-5 7 2q-2 5-5 2q-2-2 1-3','none','stroke="#b58b3d" stroke-width=".9" stroke-linecap="round"')+
+      path('M0-7l7 3M1-4l8 3M1 0l8 3M0 4l6 2','none','stroke="#f6dc8b" stroke-width=".9" opacity=".65"')+
+      '</g>')).join(''),
   pasture: () => ground('#83ad6b','#b3ca83','#689359')+
     path('M-5 49Q42 67 77 40T126 34','none','stroke="#a0c7ac" stroke-width="8"')+
     path('M-5 49Q42 67 77 40T126 34','none','stroke="#d8eed4" stroke-width="1.4" opacity=".8"')+
