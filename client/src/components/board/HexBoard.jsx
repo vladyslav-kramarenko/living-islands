@@ -495,20 +495,29 @@ function PortHouse({wide,Icon,ratio,color}){
     <ellipse cx="3" cy="21" rx="47" ry="10" fill="#153c51" opacity=".48"/>
     <path d="M-42 14L-32 6H40L49 20 36 27H-38Z" fill="#a69778" stroke="#594a38" strokeWidth="1.3"/>
     <g>
-      {/* Limestone fort wall, two towers and a crenellated parapet. */}
+      {/* Limestone fort wall, two or three towers and a crenellated parapet. */}
       <path d="M-38-13L-29-21H36L43-12V19L35 24H-38Z" fill="#a58e6c" stroke="#67543d" strokeWidth="1.2"/>
       <path d="M-31-14H35V19H-31Z" fill="#dcc7a2" stroke="#695940" strokeWidth="1"/>
       <path d="M-36-16v-8h8v5h7v-5h8v5h7v-5h8v5h7v-5h8v5h7v-5h9v8Z" fill="#efe0bc" stroke="#776044" strokeWidth="1.1"/>
-      {[-34,34].map((x,i)=><g key={i} transform={`translate(${x} 0)`}>
+      {wide&&<g data-port-tower="keep">
+        <path d="M-12-25H12V19H-12Z" fill="#d5be96" stroke="#6d5c45" strokeWidth="1.1"/>
+        <path d="M5-25H12V19H5Z" fill="#a9916d"/>
+        <path d="M-14-25v-9h6v4h5v-4h6v4h5v-4h6v9Z" fill="#f1dfb8" stroke="#6d5c45" strokeWidth="1.1"/>
+        <path d="M-2-24h4v8h-4Z" fill="#48605e"/>
+        <path d="M-12-13H12M-12-6H12" stroke="#8d7758" strokeWidth=".65" opacity=".65"/>
+      </g>}
+      {[-34,34].map((x,i)=><g key={i} data-port-tower="side" transform={`translate(${x} 0)`}>
         <path d="M-8-14H8V20H-8Z" fill="#c8b08b" stroke="#6d5c45" strokeWidth="1"/>
         <path d="M3-14H8V20H3Z" fill="#ab946c"/>
         <path d="M-10-14v-10h5v4h4v-4h4v4h4v-4h4v10Z" fill="#e8d5ae" stroke="#6d5c45" strokeWidth="1"/>
         <path d="M-2-11h4v7h-4Z" fill="#48605e"/>
         <path d="M-8 4H8M-8 12H8" stroke="#8d7758" strokeWidth=".6" opacity=".6"/>
       </g>)}
-      <path d="M0-24v-13" stroke="#654f35" strokeWidth="1.6"/>
-      <path d="M0-37L15-33 0-29Z" fill={wide?"#527b86":color} stroke="#2d555f" strokeWidth=".8"/>
-      <path d="M0-36l7 3-7 3" fill="#e6c46e"/>
+      <g transform={wide?"translate(0 -10)":undefined}>
+        <path d="M0-24v-13" stroke="#654f35" strokeWidth="1.6"/>
+        <path d="M0-37L15-33 0-29Z" fill={wide?"#527b86":color} stroke="#2d555f" strokeWidth=".8"/>
+        <path d="M0-36l7 3-7 3" fill="#e6c46e"/>
+      </g>
     </g>
     {/* A recessed, enamel resource sign on the actual wall. */
     }
