@@ -80,8 +80,6 @@ test('with hidden bank cards, the bank trade panel shows no counts', async ({ pa
   const table = tableFor(session.roomCode);
   table.uiPlayerId = session.playerId;
 
-  // Official game first: counts shown.
-  const bankCount = page.getByText(/^bank \d+$/);
   await page.getByRole('button', { name: 'Change rules' }).tap();
   const sheet = page.getByRole('dialog', { name: 'Table rules' });
   await sheet.getByRole('radio', { name: 'Hidden' }).tap();
@@ -92,8 +90,11 @@ test('with hidden bank cards, the bank trade panel shows no counts', async ({ pa
   await app.tapStart();
   await waitFor(() => table.view?.phase === 'setup');
   await page.getByRole('button', { name: 'Trade' }).tap();
-  await expect(page.getByText('I want')).toBeVisible();
-  await expect(bankCount, 'no bank counts when hidden').toHaveCount(0);
+  const market = page.getByRole('dialog', { name: 'Marketplace' });
+  await market.getByRole('tab', { name: 'Bank' }).tap();
+  const incoming = market.locator('.trade-get');
+  await expect(incoming.getByRole('button')).toHaveCount(5);
+  await expect(incoming.getByText(/^bank \d+$/i), 'no bank counts when hidden').toHaveCount(0);
 });
 
 test('an official game shows the bank counts in the trade panel', async ({ page, app, tableFor }) => {
@@ -104,6 +105,11 @@ test('an official game shows the bank counts in the trade panel', async ({ page,
   await app.tapStart();
   await waitFor(() => table.view?.phase === 'setup');
   await page.getByRole('button', { name: 'Trade' }).tap();
-  await expect(page.getByText('I want')).toBeVisible();
-  await expect(page.getByText(/^bank \d+$/).first()).toBeVisible();
+  const market = page.getByRole('dialog', { name: 'Marketplace' });
+  await market.getByRole('tab', { name: 'Bank' }).tap();
+  const incoming = market.locator('.trade-get');
+  await expect(incoming.getByRole('button')).toHaveCount(5);
+  const counts = incoming.getByText(/^bank \d+$/i);
+  await expect(counts).toHaveCount(5);
+  for (const count of await counts.all()) await expect(count).toBeVisible();
 });
