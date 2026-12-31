@@ -634,14 +634,9 @@ function TurnCard({
       {/* This turn's dice, from the game state (survives reloads, never
           shows last turn's roll). Polite live region: screen readers hear
           each roll without interrupting. */}
-      <p className="islands-roll-line text-sm font-semibold text-on-surface-variant" aria-live="polite" data-testid="roll-line">
-        {rollLine?.total != null ? (
-          <>
-            {phrase(rollLine.text.slice(0, rollLine.text.lastIndexOf(String(rollLine.total))), rollLine.text.slice(0, rollLine.text.lastIndexOf(String(rollLine.total))).replace("You rolled","Вы бросили").replace(" rolled "," бросил "), rollLine.text.slice(0, rollLine.text.lastIndexOf(String(rollLine.total))).replace("You rolled","Ви кинули").replace(" rolled "," кинув "))}
-            <span className="font-extrabold text-primary">{rollLine.total}</span>
-          </>
-        ) : tr(rollLine?.text ?? '')}
-      </p>
+      <div className="islands-roll-line text-sm font-semibold text-on-surface-variant" aria-live="polite" data-testid="roll-line">
+        {rollLine?.total != null ? <DiceResult roll={rollLine}/> : tr(rollLine?.text ?? '')}
+      </div>
 
       {/* Confirm + Reset appear whenever there's a pending placement (#7). */}
       {isMyTurn && hasPending ? (
@@ -668,7 +663,7 @@ function TurnCard({
       ) : null}
 
       {isMyTurn && phase === 'playing' && turnPhase === 'roll' && !hasPending ? (
-        <Button className="w-full" icon={busy ? <Spinner /> : <Icons.Dice size={18} />} onClick={onRoll} disabled={locked}>{tr("Roll the Dice")} </Button>
+        <Button className="w-full" icon={busy ? <Spinner /> : <span className="dice-button-pair" aria-hidden="true"><DiceFace value={3}/><DiceFace value={5} tone="gold"/></span>} onClick={onRoll} disabled={locked}>{tr("Roll the Dice")} </Button>
       ) : null}
 
       {isMyTurn && phase === 'playing' && turnPhase === 'main' && !hasPending ? (
@@ -676,6 +671,30 @@ function TurnCard({
       ) : null}
     </Card>
   );
+}
+
+const DICE_PIPS={
+  1:[4], 2:[0,8], 3:[0,4,8], 4:[0,2,6,8], 5:[0,2,4,6,8], 6:[0,2,3,5,6,8],
+};
+function DiceFace({value,tone='ivory'}){
+  return <svg className={`dice-face dice-${tone}`} viewBox="0 0 36 36" data-die-value={value} aria-hidden="true">
+    <rect x="2.5" y="4" width="31" height="30" rx="7" fill={tone==='gold'?'#ad8240':'#ad9d7c'}/>
+    <rect x="2.5" y="1.5" width="31" height="30.5" rx="7" fill={tone==='gold'?'#f2cf81':'#fff7e5'} stroke={tone==='gold'?'#b58a48':'#c8b794'} strokeWidth="1.2"/>
+    <path d="M9 4.5h16" stroke="#fffdf0" strokeWidth="1.3" strokeLinecap="round" opacity=".8"/>
+    {(DICE_PIPS[value] ?? []).map(i=><circle key={i} cx={10+8*(i%3)} cy={9+8*Math.floor(i/3)} r="2.6" fill="#253f37"/>)}
+  </svg>;
+}
+function DiceResult({roll}){
+  const who=roll.mine?phrase('You rolled','Вы бросили','Ви кинули'):phrase(`${roll.who} rolled`,`${roll.who} бросил(а)`,`${roll.who} кинув(ла)`);
+  const both=!!DICE_PIPS[roll.die1]&&!!DICE_PIPS[roll.die2];
+  return <div className="dice-result">
+    <span className="sr-only" data-testid="roll-announcement">{who} {both?`${roll.die1} + ${roll.die2} = ${roll.total}`:roll.total}</span>
+    <span className="dice-result-who" aria-hidden="true">{who}</span>
+    <span className="dice-result-values" aria-hidden="true">
+      {both?<><DiceFace value={roll.die1}/><span className="dice-plus">+</span><DiceFace value={roll.die2} tone="gold"/><span className="dice-plus">=</span></>:null}
+      <strong className={`dice-total ${roll.total===7?'dice-seven':''}`}>{roll.total}</strong>
+    </span>
+  </div>;
 }
 
 function Spinner() {

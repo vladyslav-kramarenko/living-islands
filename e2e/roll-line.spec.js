@@ -18,8 +18,15 @@ test('roll line: prompt before rolling, both dice after, still there after a rel
   await waitFor(() => table.view?.hasRolledThisTurn && table.view?.diceRoll);
   const { die1, die2, total } = table.view.diceRoll;
   const expected = `You rolled ${die1} + ${die2} = ${total}`;
-  await expect(line).toHaveText(expected);
+  await expect(page.getByTestId('roll-announcement')).toHaveText(expected);
+  const dice=line.locator('[data-die-value]');
+  await expect(dice).toHaveCount(2);
+  await expect(dice.nth(0)).toHaveAttribute('data-die-value',String(die1));
+  await expect(dice.nth(1)).toHaveAttribute('data-die-value',String(die2));
+  await expect(dice.nth(0).locator('circle')).toHaveCount(die1);
+  await expect(dice.nth(1).locator('circle')).toHaveCount(die2);
+  await expect(line.locator('.dice-total')).toHaveText(String(total));
 
   await page.reload();
-  await expect(page.getByTestId('roll-line'), 'the roll survives a reload').toHaveText(expected, { timeout: 15_000 });
+  await expect(page.getByTestId('roll-announcement'), 'the roll survives a reload').toHaveText(expected, { timeout: 15_000 });
 });

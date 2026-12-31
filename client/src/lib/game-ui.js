@@ -83,7 +83,7 @@ export function rollSummary(game, myIndex) {
       ? `${roll.die1} + ${roll.die2} = ${roll.total}`
       : `${roll.total}`;
     const who = mine ? 'You' : (game.players?.[current]?.name ?? 'Someone');
-    return { text: `${who} rolled ${dice}`, total: roll.total };
+    return { text: `${who} rolled ${dice}`, total: roll.total, who, mine, die1: roll.die1, die2: roll.die2 };
   }
   if (mine && game.turnPhase === 'roll') return { text: 'Roll to start your turn', total: null };
   return null;

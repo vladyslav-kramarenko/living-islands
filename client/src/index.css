@@ -140,3 +140,13 @@
 .placement-summary-caption {color:#655e4c}
 .placement-summary-chip {display:inline-flex;align-items:center;gap:3px;padding:3px 6px;border-radius:6px;border:1px solid #c0a33c;background:#ffed9f;color:#263b36}
 .placement-summary-chip svg {flex-shrink:0}
+
+.dice-result {display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.dice-result-who {font-size:13px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dice-result-values {display:inline-flex;gap:5px;align-items:center;flex-shrink:0}
+.dice-face {display:block;width:38px;height:38px;flex-shrink:0;filter:drop-shadow(0 1px 1px #65533335)}
+.dice-plus {font-size:15px;font-weight:800;color:#897956}
+.dice-total {display:grid;place-items:center;min-width:36px;height:36px;padding:0 4px;background:#e5edda;color:#274c36;font-size:24px;line-height:1;border-radius:9px;border:1px solid #c6d4b5;font-variant-numeric:tabular-nums}
+.dice-seven {background:#fae2cd;color:#9b4328;border-color:#e8bd9e}
+.dice-button-pair {display:inline-flex;align-items:center;gap:1px}
+.dice-button-pair .dice-face {width:21px;height:21px}
