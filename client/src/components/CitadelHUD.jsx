@@ -38,7 +38,7 @@ export function CitadelHUD({game,playerId,client,locked=false}){
         {Array.from({length:RAID_LIMIT},(_,i)=><span key={i} className={`h-2.5 w-2.5 rounded-full border border-secondary ${i<marks?'bg-secondary':'bg-transparent'}`}/>)}
         <strong>{marks}/{RAID_LIMIT}</strong>
       </span>
-      {last?.turn===game.turnNumber?<span className="font-extrabold text-secondary">{phrase('Raid','Набег','Набіг')}: {last.affected}</span>:damaged>0?<span className="font-extrabold text-secondary">{damaged} {phrase('damaged','поврежд.','пошк.')}</span>:null}
+      {last&&last.turn===game.turnNumber?<span className="font-extrabold text-secondary">{phrase('Raid','Набег','Набіг')}: {last.affected}</span>:damaged>0?<span className="font-extrabold text-secondary">{damaged} {phrase('damaged','поврежд.','пошк.')}</span>:null}
     </button>
     {open&&createPortal(
       <div className="fixed inset-0 z-50 flex items-end justify-center bg-on-surface/50 px-3 pb-[max(16px,env(safe-area-inset-bottom))] sm:items-center" onClick={close}>
