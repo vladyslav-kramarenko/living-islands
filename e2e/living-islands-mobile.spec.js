@@ -104,6 +104,13 @@ test('map zoom, living tiles and language switching work on a phone', async ({pa
   await page.setViewportSize({width:1440,height:900});
   await expect.poll(async()=> (await page.locator('.island-map').boundingBox()).width).toBeGreaterThan(1400);
   await page.screenshot({path:test.info().outputPath('living-islands-desktop.png')});
+  await page.getByRole('button',{name:'Move panels to side'}).click();
+  await expect(page.locator('.islands-shell')).toHaveAttribute('data-panel-layout','side');
+  const sideMap=await page.locator('.island-map').boundingBox();
+  const sidePanel=await page.locator('.islands-turn-pane').boundingBox();
+  expect(sideMap.x+sideMap.width).toBeLessThanOrEqual(sidePanel.x);
+  await page.getByRole('button',{name:'Move panels to bottom'}).click();
+  await expect.poll(async()=> (await page.locator('.island-map').boundingBox()).width).toBeGreaterThan(1400);
 });
 
 test('large map selection is sent to the server and renders 30 tiles', async ({page,app,tableFor})=>{
@@ -150,4 +157,16 @@ test('large map selection is sent to the server and renders 30 tiles', async ({p
   }
   await expect(page.locator('svg.island-map-svg [data-road=built]').first().locator('rect')).not.toHaveCount(0);
   await page.screenshot({path:test.info().outputPath('living-islands-stone-roads.png')});
+  const {getVertexAdjacentHexes}=await import('../shared/gameLogic.js');
+  const [vertex,building]=Object.entries(table.view.vertices).find(([k,v])=>v.building&&getVertexAdjacentHexes(table.view,k).some(h=>h.resource&&`${h.q},${h.r}`!==table.view.robber));
+  const h=getVertexAdjacentHexes(table.view,vertex).find(h=>h.resource&&`${h.q},${h.r}`!==table.view.robber);
+  const first=Math.max(1,h.number-6);
+  // Production source is public, and the actual payout controls the bundle.
+  app.sockets[0].send(JSON.stringify({type:'diceRolled',roll:{die1:first,die2:h.number-first,total:h.number},playerId:session.playerId}));
+  app.sockets[0].send(JSON.stringify({type:'resourcesDistributed',fromRoll:h.number,allGains:[{playerIndex:building.owner,gains:{[h.resource]:1}}]}));
+  await expect(page.locator('[data-roll-cinematic]')).toHaveAttribute('data-roll-cinematic',String(h.number));
+  await expect(page.locator('[data-harvest-hex]').first()).toBeAttached();
+  await expect(page.locator(`[data-resource-flight="${h.resource}"]`)).toHaveCount(1);
+  await expect(page.locator('[data-resource-flight]').first()).toHaveAttribute('data-resource-amount','1');
+  await expect(page.locator('[data-roll-cinematic]')).toHaveCount(0,{timeout:4000});
 });

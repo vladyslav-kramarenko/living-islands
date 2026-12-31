@@ -27,6 +27,13 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
   const pendingSteal = useGameStore((s) => s.pendingSteal);
   const clearPendingSteal = useGameStore((s) => s.clearPendingSteal);
   const [activeTab, setActiveTab] = useState('board');
+  const [panelLayout,setPanelLayout]=useState(()=>localStorage.getItem('islands-panel-layout')==='side'?'side':'bottom');
+  const togglePanelLayout=()=>setPanelLayout(current=>{
+    const next=current==='side'?'bottom':'side';
+    localStorage.setItem('islands-panel-layout',next);
+    return next;
+  });
+  const rollEffect=useGameStore(s=>s.rollEffect);
   const [placementMode, setPlacementMode] = useState('auto');
 
   // Confirm Move (#7) — placements are PROVISIONAL on the client until Confirm.
@@ -360,7 +367,7 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
   const winner = phase === 'finished' ? findWinner(players, game?.winner) : null;
 
   return (
-    <main className="islands-shell" style={{ touchAction: 'pan-y' }}>
+    <main className="islands-shell" data-panel-layout={panelLayout} style={{ touchAction: 'pan-y' }}>
       <ConnectionPill online={online} />
       {/* Sticky header — backdrop-blur moved to an inner span (iOS Safari
           routing bug on blur-filter containers could swallow touches). */}
@@ -371,7 +378,7 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
             <Icons.ArrowLeft size={20} />
           </button>
           <div className="islands-title"><strong>Living Islands</strong><span>{tr("ROOM")} {roomCode}</span></div>
-          <div className="flex items-center gap-1"><LanguageSwitch /><SettingsMenu onLeave={onLeave} roomCode={roomCode} /></div>
+          <div className="flex items-center gap-1"><LanguageSwitch /><button type="button" className="islands-layout-toggle" onClick={togglePanelLayout} aria-label={panelLayout==='bottom'?phrase('Move panels to side','Панель сбоку','Панель збоку'):phrase('Move panels to bottom','Панель снизу','Панель знизу')} title={panelLayout==='bottom'?phrase('Move panels to side','Панель сбоку','Панель збоку'):phrase('Move panels to bottom','Панель снизу','Панель знизу')}><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/>{panelLayout==='bottom'?<path d="M15 4v16M17 8h2m-2 4h2m-2 4h2"/>:<path d="M3 14h18M7 17h3m4 0h3"/>}</svg></button><SettingsMenu onLeave={onLeave} roomCode={roomCode} /></div>
         </div>
 
         <div className="islands-players no-scrollbar">
@@ -554,6 +561,7 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
           })}
         />
       ) : null}
+      {rollEffect&&<DiceRollOverlay key={rollEffect.id} effect={rollEffect}/>}
     </main>
   );
 }
@@ -686,6 +694,16 @@ function DiceFace({value,tone='ivory'}){
     <path d="M9 4.5h16" stroke="#fffdf0" strokeWidth="1.3" strokeLinecap="round" opacity=".8"/>
     {(DICE_PIPS[value] ?? []).map(i=><circle key={i} cx={10+8*(i%3)} cy={9+8*Math.floor(i/3)} r="2.6" fill="#253f37"/>)}
   </svg>;
+}
+function DiceRollOverlay({effect}){
+  const {roll}=effect;
+  return <div className="li-dice-overlay" data-roll-cinematic={roll.total} aria-hidden="true">
+    <div className="li-dice-stage">
+      <div className="li-dice-tumble first"><DiceFace value={roll.die1}/></div>
+      <div className="li-dice-tumble second"><DiceFace value={roll.die2} tone="gold"/></div>
+      <strong className="li-dice-grand-total">{roll.total}</strong>
+    </div>
+  </div>;
 }
 function DiceResult({roll}){
   const who=roll.mine?phrase('You rolled','Вы бросили','Ви кинули'):phrase(`${roll.who} rolled`,`${roll.who} бросил(а)`,`${roll.who} кинув(ла)`);

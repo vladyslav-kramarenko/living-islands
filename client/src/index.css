@@ -222,3 +222,41 @@
 @keyframes li-trade-wake{0%,12%{opacity:0}20%,86%{opacity:1}100%{opacity:0}}
 .living-paused .li-trade-ship,.living-paused .li-trade-wake{animation-play-state:paused}
 @media(prefers-reduced-motion:reduce){.li-trade-ship,.li-trade-wake{animation:none;opacity:0}}
+
+/* Event-driven tabletop action: no animation changes the rules or delays taps. */
+.li-dice-overlay{position:fixed;inset:0;z-index:110;display:grid;place-items:center;pointer-events:none;background:radial-gradient(ellipse at center,#153b38d4 0%,#122c3c8a 65%,#102b4012 100%);animation:li-dice-stage-fade 1.85s ease both}
+.li-dice-stage{position:relative;display:flex;gap:clamp(18px,5vw,80px);align-items:center;perspective:800px;padding-bottom:clamp(60px,12vh,110px)}
+.li-dice-stage .dice-face{width:clamp(94px,29vw,240px);height:clamp(94px,29vw,240px);filter:drop-shadow(0 16px 12px #051f2d80)}
+.li-dice-tumble{animation:li-dice-tumble 1.1s cubic-bezier(.2,.65,.24,1) both;will-change:transform}
+.li-dice-tumble.second{animation-name:li-dice-tumble-two}
+.li-dice-grand-total{position:absolute;bottom:0;left:50%;transform:translateX(-50%);font-size:clamp(40px,9vh,88px);line-height:1;color:#fff1cd;text-shadow:0 3px 10px #071b23;animation:li-dice-total-in 1.85s ease both}
+@keyframes li-dice-stage-fade{0%{opacity:0}10%,78%{opacity:1}100%{opacity:0}}
+@keyframes li-dice-tumble{0%{transform:translate3d(-38vw,-28vh,0) rotateX(430deg) rotateZ(-460deg) scale(.45)}55%{transform:translateY(20px) rotateX(-18deg) rotateZ(15deg) scale(1.06)}78%{transform:translateY(-10px) rotateZ(-6deg)}100%{transform:none}}
+@keyframes li-dice-tumble-two{0%{transform:translate3d(40vw,-22vh,0) rotateY(-440deg) rotateZ(520deg) scale(.45)}55%{transform:translateY(24px) rotateY(20deg) rotateZ(-17deg) scale(1.05)}78%{transform:translateY(-7px) rotateZ(5deg)}100%{transform:none}}
+@keyframes li-dice-total-in{0%,59%{opacity:0;transform:translate(-50%,12px) scale(.7)}72%,100%{opacity:1;transform:translate(-50%,0) scale(1)}}
+.li-harvest-glow{animation:li-harvest-pulse 2.35s ease 1.58s both;pointer-events:none}
+@keyframes li-harvest-pulse{0%{opacity:0}12%{opacity:.7}33%{opacity:.24}52%{opacity:.52}100%{opacity:0}}
+.li-resource-flight{animation:li-resource-arc 1.55s cubic-bezier(.24,.68,.35,1) both;pointer-events:none;will-change:transform,opacity}
+@keyframes li-resource-arc{0%{opacity:0;transform:translate(0,0) scale(.55)}15%{opacity:1;transform:translate(0,0) scale(1)}53%{opacity:1;transform:translate(var(--mid-x),var(--mid-y)) scale(1.05)}86%{opacity:1;transform:translate(var(--dx),var(--dy)) scale(.85)}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.3)}}
+.li-build-rise{transform-box:fill-box;transform-origin:center bottom;animation:li-built-rise 1.25s cubic-bezier(.2,.75,.28,1) both}
+@keyframes li-built-rise{0%,13%{clip-path:inset(100% 0 0);transform:scaleY(.55);opacity:.1}36%{clip-path:inset(54% 0 0);opacity:1}80%,100%{clip-path:inset(0);transform:scaleY(1);opacity:1}}
+.li-construction-dust circle{transform-box:fill-box;transform-origin:center;animation:li-build-dust 1.1s ease-out both}
+@keyframes li-build-dust{0%{transform:scale(.5);opacity:0}25%{opacity:.7}100%{transform:translateY(-20px) scale(2.7);opacity:0}}
+.li-road-stones{transform-box:fill-box;animation:li-pave-road 1.2s ease-out both}
+@keyframes li-pave-road{0%,15%{clip-path:inset(0 100% 0 0)}100%{clip-path:inset(0)}}
+.li-road-work{transform-box:fill-box;animation:li-road-work 1.35s ease both}
+@keyframes li-road-work{0%{opacity:.75;clip-path:inset(0 100% 0 0)}75%{opacity:.55;clip-path:inset(0)}100%{opacity:0;clip-path:inset(0)}}
+@media(prefers-reduced-motion:reduce){.li-dice-overlay,.li-harvest-glow,.li-resource-flight,.li-construction-dust,.li-road-work{display:none!important}.li-build-rise,.li-road-stones{animation:none!important}}
+/* An explicit preference, never automatic desktop-mode detection. */
+.islands-layout-toggle{display:grid;place-items:center;color:#355549;padding:5px;border-radius:8px}
+.islands-layout-toggle:hover{background:#e6e6cf}
+.islands-shell[data-panel-layout=side]{grid-template-columns:minmax(0,1fr) clamp(125px,31vw,310px);grid-template-rows:auto minmax(0,1fr) auto auto;column-gap:5px}
+.islands-shell[data-panel-layout=side] .islands-header{grid-column:1/-1;grid-row:1}
+.islands-shell[data-panel-layout=side] .islands-board-pane{grid-column:1;grid-row:2/5;min-height:0}
+.islands-shell[data-panel-layout=side] .islands-turn-pane{grid-column:2;grid-row:2;align-self:start}
+.islands-shell[data-panel-layout=side] .game-resource-hud{grid-column:2;grid-row:3;display:flex;flex-wrap:wrap;justify-content:center;align-self:end}
+.islands-shell[data-panel-layout=side] .game-resource-hud .islands-resource{flex:0 0 30%}
+.islands-shell[data-panel-layout=side] .game-bottom-nav{grid-column:2;grid-row:4;display:flex;flex-wrap:wrap;justify-content:center;align-self:end}
+.islands-shell[data-panel-layout=side] .game-bottom-nav button{flex:0 0 30%}
+.islands-shell[data-panel-layout=side] .islands-turn-card{display:flex;flex-direction:column;align-items:stretch}
+@media(max-width:620px){.islands-shell[data-panel-layout=side] .islands-turn-card .dice-result-values{scale:.8;transform-origin:left center}.islands-shell[data-panel-layout=side] .map-caption{display:none}.islands-shell[data-panel-layout=side] .map-tools{margin-left:auto}.islands-shell[data-panel-layout=side] .game-resource-hud .islands-resource{flex:0 0 45%}}

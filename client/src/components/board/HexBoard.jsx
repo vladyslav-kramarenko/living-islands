@@ -158,6 +158,8 @@ export function HexBoard({ game, playerId, highlights, pending, onVertexClick, o
 
   const camera = useBoardCamera(bounds);
   const portVoyages=useGameStore(s=>s.portVoyages);
+  const buildEffects=useGameStore(s=>s.buildEffects);
+  const harvestEffect=useGameStore(s=>s.harvestEffect);
   const [motion, setMotion] = useState(() => !window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
 
   // Vertices that have buildings and edges that have roads — iterate engine
@@ -225,11 +227,19 @@ export function HexBoard({ game, playerId, highlights, pending, onVertexClick, o
         })}
       </g>
 
+      {motion&&harvestEffect&&<g key={harvestEffect.id} pointerEvents="none">
+        {harvestEffect.hexKeys.map(k=>{
+          const h=game.hexes[k];
+          if(!h)return null;
+          return <polygon key={k} data-harvest-hex={k} className="li-harvest-glow" points={hexPolygonPoints(h.q,h.r,HEX.SIZE)} fill="#ffe7a1" stroke="#fff0ad" strokeWidth="4" vectorEffect="non-scaling-stroke"/>;
+        })}
+      </g>}
+
       {/* GROUP-B: roads (rendered below vertices so settlement icons overlap road ends cleanly) */}
       <g>
         <ConnectedRoadBeds roads={roads} colorOf={colorOf}/>
         {roads.map(([eKey, e]) => (
-          <Road key={eKey} eKey={eKey} ownerIndex={colorOf(e.owner)} />
+          <Road key={eKey} eKey={eKey} ownerIndex={colorOf(e.owner)} build={motion&&buildEffects.some(b=>b.kind==='road'&&b.key===eKey)} />
         ))}
       </g>
 
@@ -253,9 +263,13 @@ export function HexBoard({ game, playerId, highlights, pending, onVertexClick, o
       {/* GROUP-E: settlements + cities */}
       <g>
         {settlements.map(([vKey, v]) => (
-          <Building key={vKey} vKey={vKey} v={v} colorIndex={colorOf(v.owner)} />
+          <Building key={vKey} vKey={vKey} v={v} colorIndex={colorOf(v.owner)} build={motion&&buildEffects.some(b=>b.kind===v.building&&b.key===vKey)} />
         ))}
       </g>
+
+      {motion&&harvestEffect&&<g key={`harvest-${harvestEffect.id}`} pointerEvents="none">
+        {harvestEffect.flights.map((f,i)=><ResourceFlight key={`${f.hKey}-${f.vKey}-${i}`} flight={f} hex={game.hexes[f.hKey]} index={i}/>)}
+      </g>}
 
       {/* GROUP-F: interactive overlay (edges first so vertex hit-discs win on overlap) */}
       {onEdgeClick ? (
@@ -654,7 +668,7 @@ function ConnectedRoadBeds({roads,colorOf}){
     })}
   </g>;
 }
-function StoneRoad({eKey,ownerIndex,ghost=false}){
+function StoneRoad({eKey,ownerIndex,ghost=false,build=false}){
   const parsed=parseEdgeKey(eKey);
   if(!parsed)return null;
   const {a,b}=edgeEndpoints(parsed.q,parsed.r,parsed.dir,HEX.SIZE);
@@ -673,7 +687,8 @@ function StoneRoad({eKey,ownerIndex,ghost=false}){
     <rect x="-3" y="-9" width={len+6} height="18" rx="7.5" fill="#f7ecd1" stroke="#534b38" strokeWidth="1.1"/>
     <rect x="-1.5" y="-7.8" width={len+3} height="15.6" rx="6" fill={color}/>
     <rect x=".5" y="-4.7" width={len-1} height="9.4" rx="3" fill="#94826a"/></g>}
-    {Array.from({length:count},(_,i)=>{
+    {build&&<g className="li-road-work" data-construction="road"><path d={`M3 0H${len-3}`} stroke="#ccb48b" strokeWidth="10" strokeLinecap="round"/><circle cx={len-4} r="4" fill="#f8e4b9"/></g>}
+    <g className={build?'li-road-stones':undefined}>{Array.from({length:count},(_,i)=>{
       const x=4+i*step, w=step-.6;
       return <g key={i}>
         <rect x={x} y="-4.4" width={w} height="4.1" rx="1.1" fill={stones[i%stones.length]} stroke="#83715a" strokeWidth=".35"/>
@@ -681,6 +696,7 @@ function StoneRoad({eKey,ownerIndex,ghost=false}){
         <path d={`M${x+1} -3.9h${Math.max(1,w-2)}`} stroke="#fff5db" strokeWidth=".45" opacity=".7"/>
       </g>;
     })}
+    </g>
     {ghost&&<path d={`M4 -6H${len-4} M4 6H${len-4}`} stroke="#fff6da" strokeOpacity=".45" strokeWidth=".7" strokeLinecap="round"/>}
     {ghost&&<g transform={`translate(${len/2} 0) rotate(${-angle})`}><SelectionBadge x={0} y={0} kind="road"/></g>}
   </g>;
@@ -730,7 +746,7 @@ function TownTower({color}){
     <path d="M-9-2L0 3l12-4M-9 3l9 5 12-4" stroke="#806749" strokeWidth=".6" opacity=".4" fill="none"/>
   </g>;
 }
-function BuildingArt({vKey,kind,ownerIndex,ghost=false}){
+function BuildingArt({vKey,kind,ownerIndex,ghost=false,build=false}){
   const parsed=parseVertexKey(vKey);
   if(!parsed)return null;
   const {x,y}=vertexPixel(parsed.q,parsed.r,parsed.dir,HEX.SIZE);
@@ -741,12 +757,16 @@ function BuildingArt({vKey,kind,ownerIndex,ghost=false}){
       <ellipse cx="0" cy="-5" rx={city?28:25} ry={city?34:28} fill="#ffdf62" fillOpacity=".27" stroke="#142b35" strokeWidth="6" vectorEffect="non-scaling-stroke"/>
       <ellipse cx="0" cy="-5" rx={city?28:25} ry={city?34:28} fill="none" stroke="#ffdc46" strokeWidth="3.5" vectorEffect="non-scaling-stroke"/>
     </g>}
+    {build&&<g data-construction={kind} className="li-construction-dust" fill="#e9d8ac">
+      {[-19,-10,0,10,19].map((x,i)=><circle key={x} cx={x} cy={i%2?5:9} r={4+i%3} style={{animationDelay:`${i*.05}s`}}/>)}
+    </g>}
     <g data-building-foundation="hex" transform={city?"scale(1.22 1.12)":undefined}>
       <path d="M-11-10H11L21 0 11 11H-11L-21 0Z" transform="translate(1 5)" fill="#243d35" opacity=".42"/>
       <path d="M-11-10H11L21 0V4L11 15H-11L-21 4V0Z" fill="#ab9777" stroke="#645642" strokeWidth="1"/>
       <path d="M-11-10H11L21 0 11 11H-11L-21 0Z" fill="#e8dec2" stroke={color} strokeWidth="2.4"/>
     </g>
-    {city?<><Cottage color={color} transform="translate(9 0) scale(.78)"/><TownTower color={color}/><Cottage color={color} transform="translate(-9 5) scale(.7)"/></>:<Cottage color={color} transform="translate(0 0)"/>}
+    <g className={build?'li-build-rise':undefined}>{city?<><Cottage color={color} transform="translate(9 0) scale(.78)"/><TownTower color={color}/><Cottage color={color} transform="translate(-9 5) scale(.7)"/></>:<Cottage color={color} transform="translate(0 0)"/>}
+    </g>
     {ghost&&<SelectionBadge x={0} y={city?-39:-36} kind={kind}/>}
   </g>;
 }
@@ -758,8 +778,24 @@ function SelectionBadge({x,y,kind}){
     <path d="M-5 0l3 4 7 -8" fill="none" stroke="#142b35" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke"/>
   </g>;
 }
-const Building=memo(function Building({vKey,v,colorIndex}){return <BuildingArt vKey={vKey} kind={v.building} ownerIndex={colorIndex??v.owner}/>;});
+const Building=memo(function Building({vKey,v,colorIndex,build}){return <BuildingArt vKey={vKey} kind={v.building} ownerIndex={colorIndex??v.owner} build={build}/>;});
 const GhostBuilding=memo(function GhostBuilding({vKey,kind,ownerIndex}){return <BuildingArt vKey={vKey} kind={kind} ownerIndex={ownerIndex} ghost/>;});
+
+// The resource token follows a short arc from the producing field to the
+// actual receiving settlement. One bundle badge reflects the exact payout.
+function ResourceFlight({flight,hex,index}){
+  const v=parseVertexKey(flight.vKey), Icon=ResourceIcons[flight.resource];
+  if(!v||!hex||!Icon)return null;
+  const start=hexToPixel(hex.q,hex.r,HEX.SIZE), end=vertexPixel(v.q,v.r,v.dir,HEX.SIZE);
+  const dx=end.x-start.x,dy=end.y-start.y-14;
+  return <g transform={`translate(${start.x} ${start.y})`} data-resource-flight={flight.resource} data-resource-destination={flight.vKey} data-resource-amount={flight.amount}>
+    <g className="li-resource-flight" style={{'--dx':`${dx}px`,'--dy':`${dy}px`,'--mid-x':`${dx*.5}px`,'--mid-y':`${dy*.5-26}px`,animationDelay:`${1.92+(index%5)*.065}s`}}>
+      <circle r="17" fill="#fff1d1" stroke="#9b7944" strokeWidth="1.6"/>
+      <Icon size={24} x="-12" y="-12"/>
+      {flight.amount>1&&<g transform="translate(13 -12)"><circle r="8" fill="#275b42" stroke="#f8ecd1"/><text y="3.6" textAnchor="middle" fill="#fff" fontSize="10" fontWeight="bold">{flight.amount}</text></g>}
+    </g>
+  </g>;
+}
 
 // ---------- Key parsing -----------------------------------------------------
 

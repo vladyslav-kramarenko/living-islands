@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { create as mutate } from 'mutative';
+import { getVertexAdjacentHexes } from '../../../shared/gameLogic.js';
 import { bankShortageMessage, devCardMessage, turnOrderMessage } from '../lib/game-ui';
 
 /**
@@ -19,6 +20,9 @@ const initial = {
   notifications: [],
   gameLog: [],
   portVoyages: [],
+  buildEffects: [],
+  rollEffect: null,
+  harvestEffect: null,
 };
 
 const asDraft = (recipe) => (state) => mutate(state, recipe);
@@ -29,6 +33,24 @@ export const useGameStore = create((set, get) => ({
   reset: () => set(() => ({ ...initial })),
 
   setGame: (snapshot) => set(asDraft((d) => { d.game = snapshot; })),
+  // Only transitions between authoritative snapshots animate; initial load
+  // and reconnect never replay existing pieces.
+  applySnapshot: (snapshot) => {
+    const prev=get().game;
+    const id=Date.now()+Math.random();
+    const effects=[];
+    if(prev?.phase!=='lobby' && prev?.hexes && snapshot?.hexes){
+      for(const [key,v] of Object.entries(snapshot.vertices??{})){
+        if(v.building && prev.vertices?.[key]?.building!==v.building)
+          effects.push({id,key,kind:v.building});
+      }
+      for(const [key,e] of Object.entries(snapshot.edges??{})){
+        if(e.road && !prev.edges?.[key]?.road) effects.push({id,key,kind:'road'});
+      }
+    }
+    set(asDraft(d=>{d.game=snapshot;if(effects.length)d.buildEffects.push(...effects);}));
+    if(effects.length)setTimeout(()=>set(asDraft(d=>{d.buildEffects=d.buildEffects.filter(e=>e.id!==id);})),1550);
+  },
 
   pushNotification: (message) => {
     const id = Date.now() + Math.random();
@@ -49,6 +71,7 @@ export const useGameStore = create((set, get) => ({
    * new server events show up as "unknown message type" warnings, not silent drops.
    */
   applyServerMessage: (msg) => {
+    if(msg.type==='gameState'){get().applySnapshot(msg.state);return;}
     if (['gameStarted','diceRolled','settlementPlaced','roadPlaced','cityBuilt','robberMoved','turnEnded','tradeAccepted','portTrade'].includes(msg.type)) {
       const player=get().game?.players?.find(p=>p.id===msg.playerId)?.name;
       const event={type:msg.type,player,total:msg.type==='diceRolled'?msg.roll?.total:undefined,at:Date.now()};
@@ -59,6 +82,36 @@ export const useGameStore = create((set, get) => ({
       set(asDraft(d=>{d.portVoyages.push({id,portIndex:msg.portIndex});if(d.portVoyages.length>12)d.portVoyages.shift();}));
       setTimeout(()=>set(asDraft(d=>{d.portVoyages=d.portVoyages.filter(v=>v.id!==id);})),16000);
       return;
+    }
+    if(msg.type==='diceRolled' && msg.roll?.total!=null){
+      const id=Date.now()+Math.random();
+      const game=get().game;
+      const hexKeys=Object.entries(game?.hexes??{}).filter(([k,h])=>h.number===msg.roll.total && h.resource && k!==game.robber).map(([k])=>k);
+      set(asDraft(d=>{d.rollEffect={id,roll:msg.roll,playerId:msg.playerId};d.harvestEffect={id,total:msg.roll.total,hexKeys,flights:[]};}));
+      setTimeout(()=>set(asDraft(d=>{if(d.rollEffect?.id===id)d.rollEffect=null;})),1900);
+      setTimeout(()=>set(asDraft(d=>{if(d.harvestEffect?.id===id)d.harvestEffect=null;})),4300);
+    }
+    if(msg.type==='resourcesDistributed'){
+      const game=get().game, effect=get().harvestEffect;
+      if(game && effect?.total===msg.fromRoll){
+        // The public distribution event contains actual amounts, including
+        // bank shortages. Map each paid resource to its contributing corner.
+        const remaining=new Map((msg.allGains??[]).map(g=>[g.playerIndex,{...g.gains}]));
+        const active=new Set(effect.hexKeys);
+        const flights=[];
+        for(const [vKey,v] of Object.entries(game.vertices??{})){
+          if(!v.building)continue;
+          const gains=remaining.get(v.owner);
+          if(!gains)continue;
+          for(const h of getVertexAdjacentHexes(game,vKey)){
+            const hKey=`${h.q},${h.r}`;
+            if(!active.has(hKey))continue;
+            const amount=Math.min(v.building==='city'?2:1,gains[h.resource]??0);
+            if(amount>0){gains[h.resource]-=amount;flights.push({vKey,hKey,resource:h.resource,amount});}
+          }
+        }
+        set(asDraft(d=>{if(d.harvestEffect?.id===effect.id)d.harvestEffect.flights=flights;}));
+      }
     }
     // Toasts are side effects (they schedule their own removal), so they go
     // through pushNotification after the state update rather than inside it.
