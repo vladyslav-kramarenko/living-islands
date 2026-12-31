@@ -110,7 +110,10 @@
   .islands-shell{height:auto;min-height:100dvh;grid-template-rows:auto minmax(340px,60dvh) auto auto auto}
 }
 .islands-language{display:inline-flex;align-items:center;gap:3px;min-height:36px;padding:0 6px;color:#275646;background:#f9f2df;border:1px solid #d0c7ae;border-radius:9px;font-weight:800}
-.islands-language select{font:inherit;font-size:11px;background:transparent;color:inherit;border:0;padding:6px 0;cursor:pointer}
+.islands-language select{font:inherit;font-size:11px;background:transparent;color:inherit;border:0;padding:6px 0;cursor:pointer;outline:none;-webkit-tap-highlight-color:transparent}
+.islands-language select:focus{outline:none;box-shadow:none}
+.islands-language:has(select:focus-visible){border-color:#52786a;background:#eceddf;outline:2px solid #52786a;outline-offset:2px}
+
 .islands-language svg{flex-shrink:0}
 
 /* Explicit board sizes with compact at-a-glance previews. Native radio semantics

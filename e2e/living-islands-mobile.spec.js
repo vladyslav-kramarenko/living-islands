@@ -37,6 +37,7 @@ test('map zoom, living tiles and language switching work on a phone', async ({pa
   await page.getByRole('button',{name:'Fit board'}).tap();
   await expect(page.getByRole('button',{name:'Fit board'})).toHaveText('100%');
   await page.getByRole('combobox',{name:'Language'}).selectOption('ru');
+  expect(await page.getByRole('combobox',{name:'Язык'}).evaluate(el=>getComputedStyle(el).outlineStyle)).toBe('none');
   await expect(page.getByRole('button',{name:'Обмен',exact:true})).toBeVisible();
   await page.getByRole('combobox',{name:'Язык'}).selectOption('uk');
   await expect(page.getByRole('button',{name:'Обмін',exact:true})).toBeVisible();
