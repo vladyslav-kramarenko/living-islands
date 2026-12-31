@@ -15,6 +15,10 @@ test('map zoom, living tiles and language switching work on a phone', async ({pa
   await expect(page.locator('.islands-resource-label')).toHaveCount(0);
   await expect(svg.locator('[data-port]')).toHaveCount(9);
   await expect(svg.locator('[data-hex]')).toHaveCount(19);
+  const robber=svg.locator('[data-robber=outlaw]');
+  await expect(robber).toHaveCount(1);
+  await expect(robber).toHaveAttribute('data-robber-hex',table.view.robber);
+  expect(await robber.evaluate(el=>getComputedStyle(el).pointerEvents)).toBe('none');
   const original=await svg.getAttribute('viewBox');
   await page.getByRole('button',{name:'Zoom in',exact:true}).tap();
   await expect(page.getByRole('button',{name:'Fit board'})).toHaveText('140%');

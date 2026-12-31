@@ -384,19 +384,34 @@ const PortMarker = memo(function PortMarker({ port }) {
   );
 });
 
+// A miniature forest outlaw rather than a generic black pawn. This original
+// vector art stays sharp when zooming; the number token remains readable.
 const Robber = memo(function Robber({ hex }) {
   const c = hexToPixel(hex.q, hex.r, HEX.SIZE);
-  const s = HEX.SIZE * 0.22;
   return (
-    <g transform={`translate(${c.x + HEX.SIZE * 0.32} ${c.y + HEX.SIZE * 0.2})`}>
-      <ellipse cx={0} cy={s * 0.95} rx={s * 0.85} ry={s * 0.2} fill="#1a1c18" opacity="0.25" />
-      <path
-        d={`M ${-s * 0.55} ${s} L ${-s * 0.55} ${-s * 0.05} A ${s * 0.55} ${s * 0.55} 0 0 1 ${s * 0.55} ${-s * 0.05} L ${s * 0.55} ${s} Z`}
-        fill="#1a1c18"
-        stroke="#fafaf3"
-        strokeWidth={1.5}
-        vectorEffect="non-scaling-stroke"
-      />
+    <g data-robber="outlaw" data-robber-hex={`${hex.q},${hex.r}`}
+       transform={`translate(${c.x + HEX.SIZE * .51} ${c.y + HEX.SIZE * .38})`}
+       pointerEvents="none" strokeLinejoin="round" strokeLinecap="round">
+      <ellipse cx="1" cy="11" rx="15.5" ry="6" fill="#253d36" opacity=".42"/>
+      <ellipse cx="0" cy="8" rx="15" ry="5.5" fill="#e8c684" stroke="#563c2d" strokeWidth="1.3"/>
+      {/* Two boots and an asymmetrical evergreen travelling cloak. */}
+      <path d="M-8 4l-1 7h8l2-7M4 4l1 7h8l-3-7" fill="#634735" stroke="#332d27" strokeWidth="1.2"/>
+      <path d="M-7-17Q-13-13-14-4L-16 5Q-6 12 14 6L12-9 7-17Z" fill="#246358" stroke="#203d35" strokeWidth="1.5"/>
+      <path d="M-6-14L-10 7 0 8 3-9 8 7 13 6 7-14Z" fill="#398b77"/>
+      <path d="M-13-1Q-3 5 7 1M-11 3L-6 7M8-9l3 12" fill="none" stroke="#18493f" strokeWidth="1" opacity=".75"/>
+      {/* Burgundy hood, lit fold and a warm-toned face with a cloth mask. */}
+      <path d="M-12-15Q-13-26-4-30Q0-34 5-29Q13-25 12-16L7-11-7-11Z" fill="#983f31" stroke="#56332d" strokeWidth="1.5"/>
+      <path d="M-10-17Q-10-27-2-29L2-31-2-23-5-13Z" fill="#c46b42"/>
+      <path d="M-7-20Q-2-25 6-20L7-15Q2-10-5-14Z" fill="#e9ba84" stroke="#653d2d" strokeWidth=".9"/>
+      <path d="M-7-16Q0-12 7-16L6-11Q0-7-6-12Z" fill="#3d4b46" stroke="#312e28" strokeWidth=".8"/>
+      <path d="M-4-19l2 1M3-18l2-1" stroke="#2e2825" strokeWidth="1.4"/>
+      <path d="M-7-12Q0-8 7-12L8-8 0-5-8-9Z" fill="#c26842" stroke="#5e3d2d" strokeWidth=".8"/>
+      <path d="M-12-2Q0 2 10-3L10 1Q0 5-12 1Z" fill="#725033" stroke="#3e3828" strokeWidth=".8"/>
+      <rect x="-2.5" y="-1.8" width="5.5" height="4.5" rx="1" fill="#e4ad50" stroke="#704f2d" strokeWidth=".8"/>
+      {/* A pouch slung over one shoulder: recognizable even in overview. */}
+      <path d="M-5-10L8 1" stroke="#c99b5a" strokeWidth="2.6"/>
+      <path d="M6-1q6-2 9 2l-1 6q-4 3-8 0Z" fill="#ca9350" stroke="#67442b" strokeWidth="1.1"/>
+      <path d="M6 1q4 2 9 0" stroke="#f3cd7c" strokeWidth="1.1"/>
     </g>
   );
 });
