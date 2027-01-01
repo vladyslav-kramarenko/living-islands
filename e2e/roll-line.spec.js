@@ -37,26 +37,82 @@ test('roll on the map, brief result, live matching numbers and history after rel
   const history=await table.bots[0].client.call('getHistory');
   expect(history.ok).toBe(true);
   expect(history.result.records.some(e=>e.type==='diceRolled'&&e.playerId===session.playerId&&e.total===total)).toBe(true);
+  if(total!==7){
+    const oldTurn=table.view.turnNumber,oldIndex=table.view.currentPlayerIndex;
+    const end=page.locator('.islands-map-container').getByRole('button',{name:'End Turn',exact:true});
+    await expect(end).toBeEnabled();
+    await end.tap();
+    const confirm=page.getByRole('button',{name:'Confirm end turn'});
+    await expect(confirm).toBeVisible();
+    expect(table.view.currentPlayerIndex).toBe(oldIndex);
+    await confirm.tap();
+    expect(await waitFor(()=>table.view?.turnNumber>oldTurn||table.view?.currentPlayerIndex!==oldIndex)).toBeTruthy();
+  }
 });
 
-// The persisted highlight uses the server's current-turn snapshot, not the
-// old cinematic event. Simulate the next turn with no roll yet.
+// Drive only real authoritative rolls and end-turn actions. In a balanced
+// deck there are six 7s; the opening two 3-player rounds suppress their
+// robber consequence. Thus within seven rolls at least one numbered tile
+// must match, without fake gameState messages or timing-dependent retries.
 test('matching number rings reset when turn ownership changes',async({page,app,tableFor})=>{
   const session=await app.createGame();
   const table=tableFor(session.roomCode);
-  await app.startAndPlayToRoll(table,session);
-  const state=structuredClone(table.view);
-  state.myIndex=table.uiIndex;
-  const total=Object.values(state.hexes).find(h=>h.number&&h.number!==7).number;
-  const die1=Math.max(1,total-6),die2=total-die1;
-  const matches=Object.values(state.hexes).filter(h=>h.number===total).length;
-  app.sockets[0].send(JSON.stringify({type:'gameState',state:{...state,phase:'playing',turnPhase:'main',hasRolledThisTurn:true,diceRoll:{die1,die2,total}}}));
-  await expect(page.locator('[data-roll-match="'+total+'"]')).toHaveCount(matches);
-  await expect(page.getByText('Your move',{exact:true})).toBeVisible();
-  app.sockets[0].send(JSON.stringify({type:'gameState',state:{...state,currentPlayerIndex:(state.currentPlayerIndex+1)%state.players.length,turnPhase:'roll',hasRolledThisTurn:false,diceRoll:null}}));
-  await expect(page.locator('[data-roll-match]')).toHaveCount(0);
-  await expect(page.getByRole('button',{name:'Roll the Dice'})).toHaveCount(0);
-  await expect(page.getByRole('button',{name:'End Turn'})).toHaveCount(0);
-  await expect(page.locator('[data-turn-caption=true]')).toContainText('is planning');
-  await expect(page.locator('.islands-player-card[data-active-turn=true]')).toHaveCount(1);
+  table.uiPlayerId=session.playerId;
+  await page.getByRole('button',{name:'Change rules'}).tap();
+  const rules=page.getByRole('dialog',{name:'Table rules'});
+  await rules.getByRole('radio',{name:'Balanced'}).tap();
+  await rules.getByRole('radio',{name:'After 2 rounds'}).tap();
+  await rules.getByRole('button',{name:'Save rules'}).tap();
+  await table.addBots(2);
+  await app.tapStart();
+  expect(await waitFor(()=>table.view?.phase==='setup')).toBeTruthy();
+  await app.playSetup(table);
+  let matched=false,ownConfirmation=false;
+  for(let attempt=0;attempt<7;attempt++){
+    const before=table.view,owner=before.currentPlayerIndex,isMine=owner===table.uiIndex;
+    expect(before.turnPhase).toBe('roll');
+    const turn=before.turnNumber;
+    if(isMine)await page.locator('.island-map').getByRole('button',{name:'Roll the Dice'}).tap();
+    else expect((await table.act(table.botAt(owner),'rollDice')).ok).toBe(true);
+    expect(await waitFor(()=>table.view?.turnNumber===turn&&table.view?.hasRolledThisTurn&&table.view?.diceRoll)).toBeTruthy();
+    const total=table.view.diceRoll.total;
+    const matches=Object.values(table.view.hexes).filter(h=>h.number===total).length;
+    const rings=page.locator('[data-roll-match="'+total+'"]');
+    if(matches){
+      matched=true;
+      await expect(rings).toHaveCount(matches);
+      for(const ring of await rings.all())await expect(ring).toBeVisible();
+    }else{
+      expect(total).toBe(7);
+      await expect(page.locator('[data-roll-match]')).toHaveCount(0);
+    }
+    await expect(page.locator('[data-roll-cinematic]')).toHaveCount(0,{timeout:5000});
+    if(isMine){
+      await expect(page.locator('[data-turn-caption=true]')).toHaveText('Your move');
+      await expect(page.locator('.islands-turn-pane .islands-turn-status')).toHaveCount(0);
+      await expect(page.locator('.islands-mode')).toHaveCount(0);
+      const end=page.locator('.islands-map-container').getByRole('button',{name:'End Turn',exact:true});
+      await expect(end).toBeEnabled();
+      await end.tap();
+      const confirm=page.getByRole('button',{name:'Confirm end turn'});
+      await expect(confirm).toBeVisible();
+      await page.locator('.map-end-turn').getByRole('button',{name:'Cancel',exact:true}).tap();
+      await expect(end).toBeEnabled();
+      expect(table.view.currentPlayerIndex).toBe(owner);
+      await end.tap();
+      await expect(confirm).toBeVisible();
+      await confirm.tap();
+      await expect(confirm).toHaveCount(0);
+      ownConfirmation=true;
+    }else expect((await table.act(table.botAt(owner),'endTurn')).ok).toBe(true);
+    expect(await waitFor(()=>table.view?.turnNumber!==turn&&table.view?.currentPlayerIndex!==owner&&!table.view?.hasRolledThisTurn&&table.view?.turnPhase==='roll')).toBeTruthy();
+    await expect(page.locator('[data-roll-match]')).toHaveCount(0);
+    await expect(page.getByRole('button',{name:'End Turn'})).toHaveCount(0);
+    const nextIsMine=table.view.currentPlayerIndex===table.uiIndex;
+    await expect(page.getByRole('button',{name:'Roll the Dice'})).toHaveCount(nextIsMine?1:0);
+    await expect(page.locator('.islands-player-card[data-active-turn=true]')).toHaveCount(1);
+    if(!nextIsMine)await expect(page.locator('[data-turn-caption=true]')).toContainText('is planning');
+    if(matched&&ownConfirmation)return;
+  }
+  throw new Error('Expected a numbered roll and real own-turn confirmation in seven authoritative turns');
 });

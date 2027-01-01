@@ -3,6 +3,7 @@
  * Run: node client/test-ui-helpers.js
  */
 import {
+  buildTargets,
   FACTIONS,
   FACTION_BG,
   factionForSeat,
@@ -21,7 +22,7 @@ import {
   settingsPatch,
   tableSettings,
 } from './src/lib/game-ui.js';
-import { DEFAULT_SETTINGS, settingsError } from '../shared/gameLogic.js';
+import { DEFAULT_SETTINGS, settingsError, createGame, addPlayer, canPlaceRoad } from '../shared/gameLogic.js';
 import { describeEntryError, isRoomTaken, OFFLINE_HINT } from './src/lib/entry-errors.js';
 
 let passed = 0;
@@ -149,6 +150,37 @@ assert(Object.keys(settingsPatch(undefined, undefined)).length === 0, 'no change
 assert(settingsPatch(undefined, { clockMode: 'async' }).clockMode === 'async', 'clock preference is included in settings patches');
 assert(settingsError(tableSettings({ clockMode: 'async' })) === null, 'async clock passes server settings validation');
 assert(settingsError(tableSettings({ discardLimit: 9 })) === null, 'every value the client can produce passes the engine check');
+
+
+console.log('\nbuildTargets (contextual map construction)');
+const buildGame=createGame('UI-BUILD',{id:'a',name:'Alice'},false,false);
+addPlayer(buildGame,{id:'b',name:'Bob'});
+buildGame.phase='setup';
+buildGame.currentPlayerIndex=0;
+const initial=buildTargets(buildGame,'a');
+const anchor=Object.keys(initial.vertices)[0];
+assert(!!anchor&&Object.keys(initial.edges).length===0,'setup offers free settlement locations before roads');
+const next=buildTargets(buildGame,'a',anchor);
+assert(Object.keys(next.edges).length>0&&Object.keys(next.edges).every(k=>canPlaceRoad({...buildGame,setupTurn:{settlement:anchor}},'a',k).valid),'setup offers only connected free roads');
+assert(Object.keys(buildTargets(buildGame,'a',anchor,anchor).vertices).length===0,'committed setup house can no longer be moved');
+buildGame.vertices[anchor]={owner:0,building:'settlement'};
+buildGame.phase='playing';
+buildGame.turnPhase='main';
+buildGame.freeRoads=0;
+buildGame.players[0].resources={brick:0,lumber:0,wool:0,grain:2,ore:3};
+const cityOnly=buildTargets(buildGame,'a');
+assert(cityOnly.vertices[anchor]==='city'&&Object.keys(cityOnly.vertices).length===1&&Object.keys(cityOnly.edges).length===0,'only the affordable city upgrade is offered');
+buildGame.players[0].resources={brick:0,lumber:0,wool:0,grain:0,ore:0};
+assert(Object.keys(buildTargets(buildGame,'a').vertices).length===0&&Object.keys(buildTargets(buildGame,'a').edges).length===0,'no affordable targets are not highlighted');
+buildGame.freeRoads=1;
+assert(Object.keys(buildTargets(buildGame,'a').edges).length>0,'free road works with an empty hand');
+buildGame.freeRoads=0;
+buildGame.players[0].resources={brick:4,lumber:4,wool:4,grain:4,ore:4};
+const both=buildTargets(buildGame,'a');
+assert(both.vertices[anchor]==='city'&&Object.keys(both.edges).length>0,'city and road targets coexist without a mode switch');
+assert(Object.keys(buildTargets(buildGame,'b').edges).length===0&&Object.keys(buildTargets(buildGame,'b').vertices).length===0,'opponent has no actionable targets');
+buildGame.turnPhase='roll';
+assert(Object.keys(buildTargets(buildGame,'a').edges).length===0&&Object.keys(buildTargets(buildGame,'a').vertices).length===0,'no construction before rolling');
 
 console.log(`\n${passed} passed, ${failed} failed\n`);
 process.exit(failed ? 1 : 0);
