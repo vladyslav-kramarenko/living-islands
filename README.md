@@ -17,11 +17,11 @@ Use the manual GitHub Actions workflow or Cloudflare Workers Builds as described
 in PROTOTYPE.md. Do not publicly release this prototype without rights review.
 
 ## Friendly table pace and resume
-The host can select no clock (default), a 2-minute decision clock, or a 24-hour
-asynchronous clock before starting. All clocks are advisory: timeouts never
+The host can set a decision clock from 0 (off, default) to 24 hours, with
+second-level precision, before starting. All clocks are advisory: timeouts never
 pass a turn, discard a card, or forfeit a seat. The deadline is saved with the
 server game, not with the local page. Discards and special-building decisions
-have their own clocks. Async rooms expire after 30 days without a game mutation;
+have their own clocks. Rooms with a clock of at least one hour expire after 30 days without a game mutation;
 other rooms after 7 days. The existing device-local **Your games** rejoin list
 retains the private seat credential so players can close the tab and return on
 the same browser, provided the room has not expired.

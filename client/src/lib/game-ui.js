@@ -4,6 +4,7 @@
  */
 
 import { canPlaceSettlement, canPlaceRoad, BUILDING_COSTS } from '../../../shared/gameLogic.js';
+import { clockDurationSeconds, clockDurationLabel } from '../../../shared/turn-clock.js';
 
 /** Only actionable map targets; use the same resource/connectivity predicates
  * as the server. Initial setup still allows reselecting the provisional house. */
@@ -243,8 +244,8 @@ export const TABLE_RULES = Object.freeze([
     hint: 'Players holding more than this give back half when a 7 is rolled.' },
   { key: 'robberFreeRounds', label: 'Robber on a 7', options: [[0, 'From the start'], [2, 'After 2 rounds']],
     hint: 'After 2 rounds: a 7 in the first two rounds does nothing.' },
-  { key: 'clockMode', label: 'Turn clock', options: [['off', 'No timer'], ['live', '2 minutes'], ['async', '24 hours (async)']],
-    hint: 'Optional friendly countdown. Overtime is allowed; 24-hour rooms keep your seats for 30 days of inactivity.' },
+  { key: 'clockMode', label: 'Turn clock', kind: 'duration',
+    hint: '0 means no timer. Overtime is allowed. Clocks of 1 hour or more keep rooms for 30 days of inactivity.' },
 ]);
 
 /** The table's rules with the official value for anything missing. */
@@ -259,6 +260,10 @@ export function tableSettings(settings) {
 export function settingsSummary(settings) {
   const s = tableSettings(settings);
   return TABLE_RULES.map(({ key, label, options }) => {
+    if (key === 'clockMode') {
+      const seconds = clockDurationSeconds(s[key]);
+      return { key, label, value: seconds ? clockDurationLabel(s[key]) : 'No timer', house: seconds > 0 };
+    }
     const value = options ? (options.find(([v]) => v === s[key])?.[1] ?? String(s[key])) : String(s[key]);
     return { key, label, value, house: s[key] !== DEFAULT_TABLE_SETTINGS[key] };
   });
@@ -274,5 +279,5 @@ export function houseRuleCount(settings) {
 export function settingsPatch(before, after) {
   const a = tableSettings(before);
   const b = tableSettings(after);
-  return Object.fromEntries(Object.keys(DEFAULT_TABLE_SETTINGS).filter((k) => a[k] !== b[k]).map((k) => [k, b[k]]));
+  return Object.fromEntries(Object.keys(DEFAULT_TABLE_SETTINGS).filter((k) => k === 'clockMode' ? clockDurationSeconds(a[k]) !== clockDurationSeconds(b[k]) : a[k] !== b[k]).map((k) => [k, b[k]]));
 }
