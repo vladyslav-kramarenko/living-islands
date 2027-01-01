@@ -31,8 +31,8 @@ export function TradePreferences({prefs,update}){
     return <button type="button" key={r} aria-label={label+': '+tr(RESOURCE_LABELS[r])} aria-pressed={on} onClick={()=>update({[key]:on?prefs[key].filter(x=>x!==r):[...prefs[key],r]})}
     className={'flex h-10 w-10 items-center justify-center rounded-md border-2 '+(on?'border-primary bg-primary/15':'border-transparent bg-surface-high opacity-70')}><Icon size={25}/></button>;
   })}</div></fieldset>;
-  return <details className="rounded-lg bg-surface-low p-3">
-    <summary className="font-bold cursor-pointer text-sm">{phrase('Incoming trade preferences','Настройки входящих обменов','Налаштування вхідних обмінів')}</summary>
+  return <section className="rounded-lg bg-surface-low p-3">
+    <h3 className="font-bold text-sm">{phrase('Incoming trade preferences','Настройки входящих обменов','Налаштування вхідних обмінів')}</h3>
     <p className="text-xs my-2 text-on-surface-variant">{phrase('Private to this device. No selection means any resource. A matching offer contains at least one selected resource on each selected side.','Только на этом устройстве. Пустой список означает любые ресурсы. Обмен подходит, если есть хотя бы один выбранный ресурс на каждой выбранной стороне.','Лише на цьому пристрої. Порожній список означає будь-які ресурси. Обмін підходить, якщо є хоча б один вибраний ресурс на кожній вибраній стороні.')}</p>
     {row('receive',phrase('I want to receive','Хочу получить','Хочу отримати'))}
     {row('give',phrase('I am willing to give','Готов отдать','Готовий віддати'))}
@@ -41,7 +41,7 @@ export function TradePreferences({prefs,update}){
       {option('autoDecline',phrase('Automatically decline nonmatching offers','Автоматически отклонять неподходящие обмены','Автоматично відхиляти невідповідні обміни'))}
       {option('declineUnaffordable',phrase('Automatically decline offers I cannot afford','Автоматически отклонять обмены, для которых нет ресурсов','Автоматично відхиляти обміни, для яких бракує ресурсів'))}
     </div>
-  </details>;
+  </section>;
 }
 export function TradeCountdown({expiresAt}){
   useLanguage();

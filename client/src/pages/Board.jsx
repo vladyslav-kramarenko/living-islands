@@ -51,12 +51,14 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
     if(tradeReceipt?.status==='completed'&&tradeReceipt.role==='proposer')
       setActiveTab(tab=>tab==='trade'?'board':tab);
   },[tradeReceipt?.id]);
-  const [panelLayout,setPanelLayout]=useState(()=>localStorage.getItem('islands-panel-layout')==='side'?'side':'bottom');
-  const togglePanelLayout=()=>setPanelLayout(current=>{
-    const next=current==='side'?'bottom':'side';
-    localStorage.setItem('islands-panel-layout',next);
-    return next;
+  const [panelLayout,setPanelLayout]=useState(()=>{
+    try{
+      const saved=localStorage.getItem('islands-panel-layout');
+      // Existing right-hand panel preference migrates to the new right rail.
+      return saved==='side'?'right':['bottom','top','left','right'].includes(saved)?saved:'bottom';
+    }catch{return 'bottom';}
   });
+  useEffect(()=>{try{localStorage.setItem('islands-panel-layout',panelLayout);}catch{}},[panelLayout]);
 
   // Confirm Move (#7) — placements are PROVISIONAL on the client until Confirm.
   //
@@ -419,7 +421,7 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
           </div>
           <div className="islands-header-actions">
             <FullscreenToggle notify={pushNotification}/>
-            <SettingsMenu onLeave={onLeave} roomCode={roomCode} panelLayout={panelLayout} togglePanelLayout={togglePanelLayout}/>
+            <SettingsMenu onLeave={onLeave} roomCode={roomCode} panelLayout={panelLayout} setPanelLayout={setPanelLayout}/>
           </div>
         </div>
 
@@ -494,7 +496,7 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
       {tradeReceipt&&!spectator ? <TradeReceipt receipt={tradeReceipt} onClose={dismissTradeReceipt}/> : null}
 
       {activeTab === 'trade' ? (
-        <div inert={!online || undefined}>
+        <div className="islands-portal-host" inert={!online || undefined}>
         <TradePanel
           me={me}
           game={game}
@@ -527,7 +529,7 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
         />
       ) : null}
       {activeTab === 'cards' ? (
-        <div inert={!online || undefined}>
+        <div className="islands-portal-host" inert={!online || undefined}>
         <DevCardPanel
           me={me}
           game={game}
@@ -947,7 +949,7 @@ function FullscreenToggle({notify}) {
 
 // ---------- Settings dropdown ------------------------------------------
 
-function SettingsMenu({ onLeave, roomCode, panelLayout, togglePanelLayout }) {
+function SettingsMenu({ onLeave, roomCode, panelLayout, setPanelLayout }) {
   useLanguage();
   const [open,setOpen]=useState(false);
   const trigger=useRef(null);
@@ -963,14 +965,8 @@ function SettingsMenu({ onLeave, roomCode, panelLayout, togglePanelLayout }) {
     <button ref={trigger} type="button" aria-label={tr('Settings')} aria-expanded={open} onClick={()=>setOpen(v=>!v)} className="settings-trigger"><Icons.Settings size={20}/></button>
     {open&&<section data-settings-dropdown className="settings-desk" aria-label={tr('Settings')}>
       <header className="settings-header"><div className="settings-title"><h2>{tr('Settings')}</h2><small>{tr('ROOM')} {roomCode}</small></div><button type="button" className="settings-close" aria-label={tr('Close')} onClick={()=>{setOpen(false);trigger.current?.focus();}}><Icons.X size={19}/></button></header>
-      <div className="settings-quick">
-        <LanguageSwitch/>
-        <button type="button" className="settings-panel-toggle" onClick={()=>{togglePanelLayout();setOpen(false);}}
-          aria-label={panelLayout==='bottom'?phrase('Move panels to side','Панель сбоку','Панель збоку'):phrase('Move panels to bottom','Панель снизу','Панель знизу')}>
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/>{panelLayout==='bottom'?<path d="M15 4v16M17 8h2m-2 4h2"/>:<path d="M3 14h18M7 17h3m4 0h3"/>}</svg>
-          {panelLayout==='bottom'?phrase('Panels on side','Панель сбоку','Панель збоку'):phrase('Panels at bottom','Панель снизу','Панель знизу')}
-        </button>
-      </div>
+      <div className="settings-quick"><LanguageSwitch/></div>
+      <ControlLayoutPicker selected={panelLayout} onSelect={next=>{setPanelLayout(next);setOpen(false);trigger.current?.focus();}}/>
       <ArtPreference/>
       <div className="settings-controls">
         <MotionPreference/>
@@ -979,6 +975,33 @@ function SettingsMenu({ onLeave, roomCode, panelLayout, togglePanelLayout }) {
       <button type="button" className="settings-leave" onClick={()=>{setOpen(false);onLeave();}}><Icons.ArrowLeft size={18}/>{tr('Leave expedition')}</button>
     </section>}
   </div>;
+}
+
+// Four positions use the same navigation, not duplicate control instances.
+function ControlLayoutPicker({selected,onSelect}){
+  const heading=phrase('Control layout','Расположение управления','Розташування керування');
+  const layouts=[
+    ['bottom',phrase('Bottom','Снизу','Знизу'),phrase('Controls at bottom','Управление снизу','Керування знизу')],
+    ['top',phrase('Top','Сверху','Зверху'),phrase('Controls at top','Управление сверху','Керування зверху')],
+    ['left',phrase('Left','Слева','Зліва'),phrase('Controls on left','Управление слева','Керування зліва')],
+    ['right',phrase('Right','Справа','Справа'),phrase('Controls on right','Управление справа','Керування справа')],
+  ];
+  const bars={bottom:[5,19,30,4],top:[5,7,30,4],left:[5,7,4,16],right:[31,7,4,16]};
+  return <fieldset className="settings-layout-picker">
+    <legend>{heading}</legend>
+    <div className="settings-layout-options">
+      {layouts.map(([id,label,accessible])=>{
+        const [x,y,w,h]=bars[id];
+        return <button type="button" key={id} data-control-layout={id} className="settings-layout-choice" aria-label={accessible} aria-pressed={selected===id} onClick={()=>onSelect(id)}>
+          <svg viewBox="0 0 40 28" width="40" height="28" fill="none" aria-hidden="true">
+            <rect x="2" y="2" width="36" height="24" rx="3" stroke="currentColor" strokeWidth="1.3" opacity=".7"/>
+            <path d="M5 5h30" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" opacity=".42"/>
+            <rect x={x} y={y} width={w} height={h} rx="1.6" fill="currentColor"/>
+          </svg><span>{label}</span>
+        </button>;
+      })}
+    </div>
+  </fieldset>;
 }
 
 // Read-only visual reference. The same engine constants validate purchases.
@@ -1071,6 +1094,8 @@ function TradePanel({ me, game, client, isMyTurn, turnPhase, phase, myIndex, pre
 
   // Hard-split tabs so a Bank bundle can't accidentally broadcast to players (#1).
   const [mode, setMode] = useState(()=>game?.tradeOffer?.from===myIndex?'players':'bank'); // 'bank' | 'players'
+  const [preferencesOpen,setPreferencesOpen]=useState(false);
+  const preferencesLabel=phrase('Incoming trade preferences','Настройки входящих обменов','Налаштування вхідних обмінів');
 
   // Reset the currently-active pane's in-progress state when the user flips tabs.
   const switchMode = (next) => {
@@ -1079,6 +1104,7 @@ function TradePanel({ me, game, client, isMyTurn, turnPhase, phase, myIndex, pre
       setGiveResource(null);
       setGetResource(null);
     }
+    setPreferencesOpen(false);
     setMode(next);
   };
 
@@ -1098,22 +1124,25 @@ function TradePanel({ me, game, client, isMyTurn, turnPhase, phase, myIndex, pre
         <header className="trade-desk-header">
           <span className="trade-heading-icon"><Icons.Swap size={23}/></span>
           <h2>{tr("Marketplace")}</h2>
+          {mode==='players'&&<button type="button" className="trade-icon-button trade-preferences-toggle" aria-label={preferencesOpen?phrase('Back to trade','Назад к обмену','Назад до обміну'):preferencesLabel} aria-pressed={preferencesOpen} title={preferencesLabel} onClick={()=>setPreferencesOpen(v=>!v)}>{preferencesOpen?<Icons.ArrowLeft size={20}/>:<Icons.Settings size={20}/>}</button>}
           <button type="button" className="trade-icon-button" aria-label={tr("Close")} onClick={onClose}><Icons.X size={20}/></button>
         </header>
         <div className="trade-tabs" role="tablist">
           <TabButton active={mode === 'bank'} onClick={() => switchMode('bank')} label={tr("Bank")} icon={<Icons.Anchor size={19}/>}/>
           <TabButton active={mode === 'players'} onClick={() => switchMode('players')} label={tr("With Players")} icon={<Icons.People size={19}/>}/>
         </div>
-        <div className={'trade-desk-scroll'+(mode==='bank'?' trade-bank-content':'')}>
+        {mode==='bank'?<div className="trade-desk-scroll trade-bank-content">
           {disabledCopy && <p className="trade-notice" role="status">{disabledCopy}</p>}
-          {mode==='bank'?<div className="trade-bank-rows">
+          <div className="trade-bank-rows">
             <TradeRow label={tr("I give")} tone="give" selected={giveResource} onSelect={r=>{setGiveResource(r);if(r===getResource)setGetResource(null);}} resources={resources} ratios={ratios} disabled={!tradable||busy}/>
             <TradeRow label={phrase('I receive','Получаю','Отримую')} tone="get" selected={getResource} onSelect={setGetResource} bank={game?.bank} exclude={giveResource} disabled={!tradable||busy}/>
-          </div>:<>
-            <PlayerTradeSection me={me} game={game} client={client} myIndex={myIndex} tradable={tradable} locked={locked} pushNotification={pushNotification}/>
-            <TradePreferences prefs={prefs} update={updatePrefs}/>
-          </>}
-        </div>
+          </div>
+        </div>:<>
+          <div className="trade-player-pane" hidden={preferencesOpen}>
+            <PlayerTradeSection me={me} game={game} client={client} myIndex={myIndex} tradable={tradable} locked={locked} disabledCopy={disabledCopy} pushNotification={pushNotification}/>
+          </div>
+          {preferencesOpen&&<div className="trade-desk-scroll trade-preferences-pane"><TradePreferences prefs={prefs} update={updatePrefs}/></div>}
+        </>}
         {mode==='bank'&&<footer className="trade-bank-footer">
           <TradeAction primary onClick={submit} disabled={!canSubmit||busy} aria-label={busy?tr('Trading…'):tr('Complete Trade')} aria-description={giveResource&&getResource?tr('I give')+': '+giveRatio+' '+tr(RESOURCE_LABELS[giveResource])+'; '+phrase('I receive','Получаю','Отримую')+': 1 '+tr(RESOURCE_LABELS[getResource]):undefined}>
             <span>{busy?tr('Trading…'):tr('Complete Trade')}</span>
@@ -1186,7 +1215,7 @@ function MissingTrade({missing}) {
 }
 
 // ---------- Player trade builder ---------------------------------------
-function PlayerTradeSection({me,game,client,myIndex,tradable,locked,pushNotification}) {
+function PlayerTradeSection({me,game,client,myIndex,tradable,locked,disabledCopy,pushNotification}) {
   useLanguage();
   const [offer,setOffer]=useState({...EMPTY});
   const [request,setRequest]=useState({...EMPTY});
@@ -1213,7 +1242,8 @@ function PlayerTradeSection({me,game,client,myIndex,tradable,locked,pushNotifica
     catch(err){pushNotification(friendlyError(err,tr('Could not cancel')));}
     finally{setBusy(false);}
   };
-  if(myOffer)return <div className="trade-stack">
+  if(myOffer)return <div className="trade-desk-scroll trade-stack">
+    {disabledCopy&&<p className="trade-notice" role="status">{disabledCopy}</p>}
     <div className="trade-status-heading"><strong>{tr('Your offer is on the table.')}</strong><TradeCountdown expiresAt={myOffer.expiresAt}/></div>
     <TradeExchange give={myOffer.offer} receive={myOffer.request} hand={resources}/>
     <div className="trade-replies">{game.players.map((p,i)=>i===myIndex?null:<div key={p.id}>
@@ -1239,39 +1269,48 @@ function PlayerTradeSection({me,game,client,myIndex,tradable,locked,pushNotifica
     })}
     <TradeAction danger onClick={cancel} disabled={busy||locked}>{tr('Cancel Offer')}</TradeAction>
   </div>;
-  return <div className="trade-stack">
-    <BundleBuilder label={tr('You give')} tone="give" bundle={offer} opposite={request} resources={resources} setBundle={setOffer} disabled={!tradable||busy}/>
-    <BundleBuilder label={tr('You want')} tone="get" bundle={request} opposite={offer} setBundle={setRequest} disabled={!tradable||busy}/>
-    {sameOnBothSides&&<p className="trade-notice trade-notice-warning">{tr('You can’t give and ask for the same resource.')}</p>}
-    <MissingTrade missing={missing}/>
-    <label className="trade-timeout"><span>{phrase('Offer expires after','Предложение истекает через','Пропозиція спливає через')}</span>
-      <select value={timeoutSeconds} disabled={!tradable||busy} onChange={e=>setTimeoutSeconds(Number(e.target.value))}>
-        <option value={0}>{phrase('No limit','Без ограничения','Без обмеження')}</option>{[15,30,60].map(n=><option key={n} value={n}>{n} {phrase('sec','сек','сек')}</option>)}
-      </select>
-    </label>
-    <TradeAction primary onClick={propose} disabled={!canPropose||busy}>{busy?tr('Offering…'):tr('Offer to everyone')}</TradeAction>
-  </div>;
+  return <>
+    <div className="trade-desk-scroll trade-player-content">
+      {disabledCopy&&<p className="trade-notice" role="status">{disabledCopy}</p>}
+      <TradeBundleMatrix give={offer} want={request} resources={resources} setGive={setOffer} setWant={setRequest} disabled={!tradable||busy}/>
+      {sameOnBothSides&&<p className="trade-notice trade-notice-warning">{tr('You can’t give and ask for the same resource.')}</p>}
+      <MissingTrade missing={missing}/>
+    </div>
+    <footer className="trade-player-footer">
+      <label className="trade-timeout"><span>{phrase('Offer expires after','Предложение истекает через','Пропозиція спливає через')}</span>
+        <select value={timeoutSeconds} disabled={!tradable||busy} onChange={e=>setTimeoutSeconds(Number(e.target.value))}>
+          <option value={0}>{phrase('No limit','Без ограничения','Без обмеження')}</option>{[15,30,60].map(n=><option key={n} value={n}>{n} {phrase('sec','сек','сек')}</option>)}
+        </select>
+      </label>
+      <TradeAction primary onClick={propose} disabled={!canPropose||busy}>{busy?tr('Offering…'):tr('Offer to everyone')}</TradeAction>
+    </footer>
+  </>;
 }
 
-function BundleBuilder({label,tone,bundle,opposite,resources,setBundle,disabled}) {
-  const adjust=(r,delta,max)=>setBundle(prev=>({...prev,[r]:delta<0?Math.max(0,(prev[r]??0)-1):Math.min(max,(prev[r]??0)+1)}));
-  return <fieldset className={'trade-builder trade-'+tone}>
-    <legend>{label} <span className="trade-total">{totalTradeBundle(bundle)}</span></legend>
-    <div className="trade-resource-grid">
-      {RESOURCE_ORDER.map(r=>{
-        const Icon=ResourceIcons[r],count=bundle[r]??0,have=resources?.[r]??0;
-        const max=resources?have:Infinity;
-        const name=tr(RESOURCE_LABELS[r]);
-        return <div key={r} className="trade-builder-tile" data-selected={count>0} data-insufficient={count>max}>
-          <button type="button" className="trade-add" disabled={disabled||count>=max||opposite?.[r]>0} aria-label={label+': '+phrase('Add','Добавить','Додати')+' '+name} title={name}
-            onClick={()=>adjust(r,1,max)}><Icon size={32}/><span className="trade-qty" aria-hidden="true">{count}</span><span className="trade-plus" aria-hidden="true">+</span></button>
-          {resources&&<span className="trade-have">{tr('have')} {have}</span>}
-          <button type="button" className="trade-remove" disabled={disabled||count<=0} aria-label={label+': '+phrase('Remove','Убрать','Прибрати')+' '+name} onClick={()=>adjust(r,-1,max)}>−</button>
-          <output className="sr-only" aria-live="polite">{name}: {count}</output>
-        </div>;
-      })}
-    </div>
-  </fieldset>;
+function TradeBundleMatrix({give,want,resources,setGive,setWant,disabled}) {
+  const giveLabel=tr('You give'),wantLabel=tr('You want');
+  const ownedLabel=tr('have');
+  return <div className="trade-bundle-matrix" role="group" aria-label={giveLabel+' / '+wantLabel}>
+    <div className="trade-matrix-heading trade-give">{giveLabel} <span className="trade-total">{totalTradeBundle(give)}</span></div>
+    <div className="trade-matrix-owned-title">{ownedLabel}</div>
+    <div className="trade-matrix-heading trade-get">{wantLabel} <span className="trade-total">{totalTradeBundle(want)}</span></div>
+    {RESOURCE_ORDER.map(r=>{
+      const Icon=ResourceIcons[r],have=resources?.[r]??0,name=tr(RESOURCE_LABELS[r]);
+      return <div className="trade-matrix-row" key={r} data-resource={r}>
+        <TradeStepper name={name} label={giveLabel} tone="give" count={give[r]??0} max={have} opposite={want[r]??0} disabled={disabled} setBundle={setGive} resource={r}/>
+        <div className="trade-matrix-resource" role="img" aria-label={name+', '+ownedLabel+' '+have} title={name+', '+ownedLabel+' '+have}><Icon size={32}/><span className="trade-owned">{have}</span></div>
+        <TradeStepper name={name} label={wantLabel} tone="get" count={want[r]??0} max={Infinity} opposite={give[r]??0} disabled={disabled} setBundle={setWant} resource={r}/>
+      </div>;
+    })}
+  </div>;
+}
+function TradeStepper({name,label,tone,count,max,opposite,disabled,setBundle,resource}) {
+  const adjust=delta=>setBundle(prev=>({...prev,[resource]:delta<0?Math.max(0,(prev[resource]??0)-1):Math.min(max,(prev[resource]??0)+1)}));
+  return <div className={'trade-stepper trade-'+tone} data-resource={resource} data-selected={count>0} data-insufficient={count>max}>
+    <button type="button" className="trade-stepper-remove" disabled={disabled||count<=0} aria-label={label+': '+phrase('Remove','Убрать','Прибрати')+' '+name} onClick={()=>adjust(-1)}>−</button>
+    <output className="trade-stepper-count" aria-live="polite" aria-label={label+': '+name}>{count}</output>
+    <button type="button" className="trade-stepper-add" disabled={disabled||count>=max||opposite>0} aria-label={label+': '+phrase('Add','Добавить','Додати')+' '+name} onClick={()=>adjust(1)}>+</button>
+  </div>;
 }
 
 function ResourceAmount({resource,count}) {
@@ -1319,8 +1358,7 @@ function IncomingTradeModal({offer,from,seat,me,client,prefs,pushNotification,lo
           <TradeExchange give={offer.request} receive={offer.offer} hand={me?.resources}/>
           <MissingTrade missing={missing}/>
         </>:<>
-          <BundleBuilder label={tr('You give')} tone="give" bundle={give} opposite={want} resources={me?.resources??{}} setBundle={setGive} disabled={locked||busy}/>
-          <BundleBuilder label={tr('You want')} tone="get" bundle={want} opposite={give} setBundle={setWant} disabled={locked||busy}/>
+          <TradeBundleMatrix give={give} want={want} resources={me?.resources??{}} setGive={setGive} setWant={setWant} disabled={locked||busy}/>
           <MissingTrade missing={counterMissing}/>
         </>}
       </div>

@@ -266,17 +266,96 @@
 .li-road-work{transform-box:fill-box;animation:li-road-work 1.35s ease both}
 @keyframes li-road-work{0%{opacity:.75;clip-path:inset(0 100% 0 0)}75%{opacity:.55;clip-path:inset(0)}100%{opacity:0;clip-path:inset(0)}}
 @media(prefers-reduced-motion:reduce){.li-dice-overlay,.li-dice-tumble,.li-dice-grand-total{animation:none!important}.li-harvest-glow,.li-resource-flight,.li-construction-dust,.li-road-work{display:none!important}.li-build-rise,.li-road-stones{animation:none!important}}
-/* An explicit preference, never automatic desktop-mode detection. */
-.islands-shell[data-panel-layout=side]{grid-template-columns:minmax(0,1fr) clamp(125px,31vw,310px);grid-template-rows:auto minmax(0,1fr) auto auto;column-gap:5px}
-.islands-shell[data-panel-layout=side] .islands-header{grid-column:1/-1;grid-row:1}
-.islands-shell[data-panel-layout=side] .islands-board-pane{grid-column:1;grid-row:2/5;min-height:0}
-.islands-shell[data-panel-layout=side] .islands-turn-pane{grid-column:2;grid-row:2;align-self:start}
-.islands-shell[data-panel-layout=side] .game-resource-hud{grid-column:2;grid-row:3;display:flex;flex-wrap:wrap;justify-content:center;align-self:end}
-.islands-shell[data-panel-layout=side] .game-resource-hud .islands-resource{flex:0 0 30%}
-.islands-shell[data-panel-layout=side] .game-bottom-nav{grid-column:2;grid-row:4;display:flex;flex-wrap:wrap;justify-content:center;align-self:end}
-.islands-shell[data-panel-layout=side] .game-bottom-nav button{flex:0 0 30%}
-.islands-shell[data-panel-layout=side] .islands-turn-card{display:flex;flex-direction:column;align-items:stretch}
-@media(max-width:620px){.islands-shell[data-panel-layout=side] .map-roll-dice .dice-face{width:clamp(42px,12vw,90px);height:clamp(42px,12vw,90px)}.islands-shell[data-panel-layout=side] .map-caption span{font-size:10px}.islands-shell[data-panel-layout=side] .map-tools{margin-left:auto}.islands-shell[data-panel-layout=side] .game-resource-hud .islands-resource{flex:0 0 45%}}
+/* Explicit four-edge control preference. The inventory is a readable
+   horizontal HUD, not part of the narrow action rail. No overlay on the map. */
+.islands-portal-host{display:contents}
+.islands-shell[data-panel-layout=top]{
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:auto auto minmax(0,1fr) auto auto;
+  grid-template-areas:"header" "nav" "map" "turn" "resources";
+}
+.islands-shell:is([data-panel-layout=left],[data-panel-layout=right]){
+  --control-rail:clamp(48px,12vw,58px);
+  grid-template-rows:auto minmax(0,1fr) auto auto;
+}
+.islands-shell[data-panel-layout=left]{
+  grid-template-columns:var(--control-rail) minmax(0,1fr);
+  grid-template-areas:"header header" "nav map" "nav turn" "resources resources";
+}
+.islands-shell[data-panel-layout=right]{
+  grid-template-columns:minmax(0,1fr) var(--control-rail);
+  grid-template-areas:"header header" "map nav" "turn nav" "resources resources";
+}
+.islands-shell:not([data-panel-layout=bottom]) .islands-header{grid-area:header}
+.islands-shell:not([data-panel-layout=bottom]) .islands-board-pane{grid-area:map;min-width:0;min-height:0}
+.islands-shell:not([data-panel-layout=bottom]) .islands-turn-pane{grid-area:turn;min-width:0}
+.islands-shell:not([data-panel-layout=bottom]) .game-resource-hud{grid-area:resources;min-width:0;align-self:center}
+.islands-shell:not([data-panel-layout=bottom]) .game-bottom-nav{grid-area:nav;min-width:0;min-height:0}
+.islands-shell[data-panel-layout=top] .game-bottom-nav{width:min(100%,520px);justify-self:center;align-self:center;flex-direction:row}
+.islands-shell[data-panel-layout=top] .game-bottom-nav button{min-height:44px}
+.islands-shell:is([data-panel-layout=left],[data-panel-layout=right]) .game-bottom-nav{
+  flex-direction:column;flex-wrap:nowrap;align-self:stretch;align-items:stretch;
+  justify-content:flex-start;justify-content:safe center;padding:1px 2px;gap:3px;overflow-y:auto;overflow-x:hidden;
+  scrollbar-width:none;overscroll-behavior:contain;
+}
+.islands-shell:is([data-panel-layout=left],[data-panel-layout=right]) .game-bottom-nav button{
+  flex:0 0 44px;min-height:44px;min-width:44px;width:100%;padding:2px;gap:0;
+}
+.islands-shell:is([data-panel-layout=left],[data-panel-layout=right]) .nav-tab-label{
+  position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;
+}
+@media(min-width:900px) and (orientation:landscape){
+  .islands-shell[data-panel-layout=top]{
+    grid-template-columns:minmax(0,1fr) minmax(235px,310px);
+    grid-template-rows:auto auto minmax(0,1fr) auto;
+    grid-template-areas:"header header" "nav nav" "map map" "turn resources";
+  }
+  .islands-shell[data-panel-layout=left]{
+    grid-template-columns:var(--control-rail) minmax(0,1fr) minmax(235px,310px);
+    grid-template-rows:auto minmax(0,1fr) auto;
+    grid-template-areas:"header header header" "nav map map" "nav turn resources";
+  }
+  .islands-shell[data-panel-layout=right]{
+    grid-template-columns:minmax(0,1fr) minmax(235px,310px) var(--control-rail);
+    grid-template-rows:auto minmax(0,1fr) auto;
+    grid-template-areas:"header header header" "map map nav" "turn resources nav";
+  }
+}
+/* Short landscape: let the rail use the entire height, keeping all six
+   touch targets visible without consuming the board's remaining height. */
+@media(orientation:landscape) and (min-width:620px) and (max-height:460px){
+  .islands-shell[data-panel-layout=left]{
+    grid-template-columns:var(--control-rail) minmax(0,1fr);
+    grid-template-rows:auto minmax(0,1fr) auto auto;
+    grid-template-areas:"nav header" "nav map" "nav turn" "nav resources";
+  }
+  .islands-shell[data-panel-layout=right]{
+    grid-template-columns:minmax(0,1fr) var(--control-rail);
+    grid-template-rows:auto minmax(0,1fr) auto auto;
+    grid-template-areas:"header nav" "map nav" "turn nav" "resources nav";
+  }
+  .islands-shell[data-panel-layout=top]{
+    grid-template-columns:minmax(0,1fr) minmax(220px,45%);
+    grid-template-rows:auto auto minmax(0,1fr) auto;
+    grid-template-areas:"header header" "nav nav" "map map" "turn resources";
+  }
+}
+
+/* Keep the existing default on short landscape phones as a lower row,
+   with the turn notice and inventory sharing the row above it. */
+@media(orientation:landscape) and (min-width:620px) and (max-width:899px) and (max-height:460px){
+  .islands-shell[data-panel-layout=bottom]{
+    grid-template-columns:minmax(0,1fr) minmax(220px,45%);
+    grid-template-rows:auto minmax(0,1fr) auto auto;
+    grid-template-areas:"header header" "map map" "turn resources" "nav nav";
+  }
+  .islands-shell[data-panel-layout=bottom] .islands-header{grid-area:header}
+  .islands-shell[data-panel-layout=bottom] .islands-board-pane{grid-area:map}
+  .islands-shell[data-panel-layout=bottom] .islands-turn-pane{grid-area:turn}
+  .islands-shell[data-panel-layout=bottom] .game-resource-hud{grid-area:resources;align-self:center}
+  .islands-shell[data-panel-layout=bottom] .game-bottom-nav{grid-area:nav;width:min(100%,520px);justify-self:center}
+  .islands-shell[data-panel-layout=bottom] .game-bottom-nav button{min-height:44px}
+}
 
 /* Explicitly disable input on every animated descendant, including
    transformed and clipped SVG nodes (WebKit's compositor hit regions). */
