@@ -155,3 +155,41 @@
 @media(prefers-reduced-motion:reduce){.home-screen button{transition:none}}
 :root[data-islands-motion="off"] .home-island-art,
 :root[data-islands-motion="off"] .home-island-art *{animation:none!important;transition:none!important}
+
+/* Release/recovery notices use explicit grid tracks. The copy always gets
+   the available width; long action labels never compete with it. */
+.home-entry-card{
+  display:grid;grid-template-columns:32px minmax(0,1fr) 44px;
+  grid-template-areas:"icon copy close";align-items:start;column-gap:7px;row-gap:5px;
+  width:100%;min-width:0;max-width:460px;margin-inline:auto;padding:8px;
+  background:#f8f0dd;color:#28483c;border:1px solid #e8d7b2;border-radius:14px;
+  box-shadow:0 4px 14px #102e4260;
+}
+.home-entry-card[data-has-action=true]{grid-template-areas:"icon copy close" "action action action"}
+.home-notice-icon{grid-area:icon;display:grid;place-items:center;width:32px;height:32px;align-self:start;margin-top:3px;border-radius:9px;color:#2c6655;background:#e1e9d5}
+.home-entry-card[data-notice-kind=error] .home-notice-icon,.home-entry-card[data-notice-kind=sign-in] .home-notice-icon{color:#94462c;background:#f0ddc7}
+.home-notice-copy{grid-area:copy;min-width:0;align-self:center;display:flex;flex-direction:column;gap:2px;overflow-wrap:break-word}
+.home-notice-title{font-size:14px;font-weight:850;line-height:1.2;margin:0}
+.home-notice-message{font-size:12px;font-weight:650;line-height:1.25;margin:0;color:#4b6254;overflow-wrap:break-word}
+.home-entry-card[data-notice-kind=error] .home-notice-message{font-size:13px;color:#633e2d;font-weight:750}
+.home-notice-dismiss{grid-area:close;display:grid;place-items:center;min-height:44px;min-width:44px;padding:0;color:#627367;border-radius:9px;background:transparent}
+.home-notice-action{grid-area:action;display:flex;align-items:center;justify-content:center;width:100%;min-width:0;min-height:44px;padding:5px 10px;
+  font-size:14px;line-height:1.15;font-weight:850;text-align:center;border:1px solid #2b644e;border-radius:10px;background:#2c6149;color:#fff6df;overflow-wrap:break-word}
+.home-entry-card[data-notice-kind=error] .home-notice-action,.home-entry-card[data-notice-kind=sign-in] .home-notice-action{background:#ae5836;border-color:#93482f;color:#fff7e6}
+.home-notice-action:disabled{opacity:.5;cursor:not-allowed}
+.home-notice-action:focus-visible,.home-notice-dismiss:focus-visible{outline:2px solid #247064;outline-offset:2px}
+/* In the menu a notice has its own grid slot; on form screens it stays
+   with the form's scroll region. Landscape uses the artwork column so
+   the saved game and both main actions keep all their vertical space. */
+.home-screen[data-home-mode=menu] .home-inner[data-menu-notice=true]{
+  grid-template-rows:auto minmax(0,1fr) auto auto auto;
+  grid-template-areas:"header" "scene" "notice" "actions" "version";
+}
+.home-screen[data-home-mode=menu] .home-inner>.home-entry-card{grid-area:notice;align-self:end}
+@media(min-width:500px) and (orientation:landscape){
+  .home-screen[data-home-mode=menu] .home-inner[data-menu-notice=true]{
+    grid-template-rows:auto minmax(0,1fr) auto auto;
+    grid-template-areas:"header header" "scene actions" "notice actions" "version version";
+  }
+  .home-screen[data-home-mode=menu] .home-inner>.home-entry-card{justify-self:center}
+}

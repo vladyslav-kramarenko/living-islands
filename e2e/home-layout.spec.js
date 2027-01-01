@@ -104,3 +104,47 @@ test('decorative one-screen home with responsive menu and all saved seats',async
   await page.getByRole('button',{name:'Войти по коду',exact:true}).tap();
   await expect(home.locator('input[placeholder=XXXXXX]')).toBeVisible();
 });
+
+test('release notice keeps the home actions and saved game visible in every language',async({page})=>{
+  await page.goto('/');
+  await page.evaluate(()=>new Promise((resolve,reject)=>{
+    const req=indexedDB.open('clubcatan',1);
+    req.onupgradeneeded=()=>{
+      const db=req.result;
+      if(!db.objectStoreNames.contains('profile'))db.createObjectStore('profile',{keyPath:'id'});
+      if(!db.objectStoreNames.contains('recentRooms')){const store=db.createObjectStore('recentRooms',{keyPath:'code'});store.createIndex('joinedAt','joinedAt');}
+      if(!db.objectStoreNames.contains('activeGame'))db.createObjectStore('activeGame',{keyPath:'roomCode'});
+      if(!db.objectStoreNames.contains('settings'))db.createObjectStore('settings',{keyPath:'id'});
+    };
+    req.onerror=()=>reject(req.error);
+    req.onsuccess=()=>{const db=req.result,tx=db.transaction('recentRooms','readwrite');tx.objectStore('recentRooms').put({code:'TEST01',playerId:'test-seat-1',secret:'synthetic-test',name:'Saved player',joinedAt:1});tx.oncomplete=()=>{db.close();resolve(null)};tx.onerror=()=>reject(tx.error)};
+  }));
+  await page.route('**/__client-version.json*',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({build:'0000000',version:'1.2.0'})}));
+  await page.reload();
+  const home=page.locator('.home-screen'),notice=home.locator('.home-entry-card[data-notice-kind=update]'),language=home.locator('.home-version select');
+  await expect(notice).toBeVisible();
+  await expect(home.locator('.home-resume')).toBeVisible();
+  const fits=()=>home.evaluate(el=>{
+    const card=el.querySelector('.home-entry-card'),copy=card.querySelector('.home-notice-copy'),btn=card.querySelector('.home-notice-action'),dismiss=card.querySelector('.home-notice-dismiss');
+    const rect=el.getBoundingClientRect(),c=card.getBoundingClientRect(),p=copy.getBoundingClientRect(),a=btn.getBoundingClientRect(),d=dismiss.getBoundingClientRect();
+    const contained=r=>r.top>=rect.top-1&&r.bottom<=rect.bottom+1&&r.left>=rect.left-1&&r.right<=rect.right+1;
+    return el.scrollHeight<=el.clientHeight+1&&el.scrollWidth<=el.clientWidth+1&&el.scrollTop===0&&
+      c.height<=150&&p.width>=120&&a.top>=p.bottom-1&&a.height>=44&&d.height>=44&&d.width>=44&&
+      [c,p,a,d,...[...el.querySelectorAll('.home-menu-button,.home-resume,.home-version select')].map(x=>x.getBoundingClientRect())].every(contained);
+  });
+  for(const locale of ['en','ru','uk']){
+    await language.selectOption(locale);
+    await expect(page.locator('html')).toHaveAttribute('lang',locale);
+    for(const size of [{width:320,height:568},{width:393,height:700},{width:568,height:320},{width:740,height:360},{width:1024,height:768}]){
+      await page.setViewportSize(size);
+      await expect.poll(fits).toBe(true);
+    }
+  }
+  await language.selectOption('en');
+  await page.setViewportSize({width:320,height:568});
+  await expect(notice).toContainText('Your saved games will stay.');
+  await notice.getByRole('button',{name:'Dismiss'}).tap();
+  await expect(notice).toHaveCount(0);
+  await expect(home.locator('.home-resume')).toBeVisible();
+  await assertFits(page);
+});
