@@ -64,3 +64,20 @@ export function resolveCounter(game,proposerId,tradeId,counterPlayerId,accept,no
   finally { if(!result?.success)game.tradeOffer=t; }
   return result?.success ? result : failure('The counteroffer can no longer be completed');
 }
+
+/** Capture the two private perspectives before settlement clears the offer.
+ * Callers must only deliver these messages after a successful persisted trade. */
+export function tradeReceipts(game, otherPlayerId, counter=false){
+  const t=game.tradeOffer;
+  const proposer=game.players[t?.from];
+  const other=game.players.find(p=>p.id===otherPlayerId);
+  const terms=counter?t?.counters?.[otherPlayerId]:t;
+  if(!proposer||!other||proposer.id===other.id||!terms)return [];
+  const give={...(counter?terms.request:terms.offer)};
+  const receive={...(counter?terms.offer:terms.request)};
+  const base={type:'tradeReceipt',tradeId:t.id,status:'completed'};
+  return [
+    {playerId:proposer.id,message:{...base,role:'proposer',counterparty:other.name,give,receive}},
+    {playerId:other.id,message:{...base,role:'responder',counterparty:proposer.name,give:receive,receive:give}}
+  ];
+}

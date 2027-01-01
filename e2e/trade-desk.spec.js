@@ -71,3 +71,45 @@ test('compact mobile offer, visual cost reference and fullscreen',async({page,ap
   await expect(offer.getByRole('button',{name:'Принять',exact:true})).toBeDisabled();
   await expect(offer.getByText(/Не хватает/)).toBeVisible();
 });
+
+test('private trade receipt confirms settlement and closes the initiator market',async({page,app,tableFor})=>{
+  const session=await app.createGame();
+  const table=tableFor(session.roomCode);
+  table.uiPlayerId=session.playerId;
+  await table.addBots(2);
+  await app.tapStart();
+  expect(await waitFor(()=>table.view?.phase==='setup',10000)).toBeTruthy();
+  await expect(page.locator('.island-map')).toBeVisible();
+  await page.setViewportSize({width:360,height:740});
+  const state=structuredClone(table.view),myIndex=table.uiIndex;
+  state.myIndex=myIndex;
+  const other=state.players.find(p=>p.id!==session.playerId);
+  const send=message=>app.sockets[0].send(JSON.stringify(message));
+  const offer={id:'receipt-trade',from:myIndex,offer:{brick:1},request:{ore:2},responses:{},counters:{}};
+  send({type:'gameState',state:{...state,tradeOffer:offer}});
+  await page.getByRole('button',{name:'Trade',exact:true}).tap();
+  const market=page.getByRole('dialog',{name:'Marketplace'});
+  await expect(market).toBeVisible();
+  // A disappearing offer alone does not indicate a successful settlement.
+  send({type:'gameState',state:{...state,tradeOffer:null}});
+  await expect(market).toBeVisible();
+  await expect(page.locator('.trade-receipt')).toHaveCount(0);
+  send({type:'tradeReceipt',tradeId:offer.id,role:'proposer',status:'declined'});
+  await expect(page.locator('.trade-receipt')).toHaveText(/Offer declined/);
+  await expect(market).toBeVisible();
+  await page.locator('.trade-receipt').getByRole('button',{name:'Close'}).tap();
+  send({type:'gameState',state:{...state,tradeOffer:{...offer,id:'completed-trade'}}});
+  send({type:'gameState',state:{...state,tradeOffer:null}});
+  send({type:'tradeReceipt',tradeId:'completed-trade',role:'proposer',status:'completed',counterparty:other.name,give:{brick:1},receive:{ore:2}});
+  await expect(market).toHaveCount(0);
+  const receipt=page.locator('.trade-receipt');
+  await expect(receipt).toContainText('Trade completed');
+  await expect(receipt).toContainText(other.name);
+  await expect(receipt.locator('.trade-give [data-resource=brick]')).toHaveText('−1');
+  await expect(receipt.locator('.trade-get [data-resource=ore]')).toHaveText('+2');
+  const bounds=await receipt.boundingBox();
+  expect(bounds.x).toBeGreaterThanOrEqual(0);
+  expect(bounds.x+bounds.width).toBeLessThanOrEqual(360);
+  await receipt.getByRole('button',{name:'Close'}).tap();
+  await expect(receipt).toHaveCount(0);
+});
