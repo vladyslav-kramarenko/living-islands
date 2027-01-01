@@ -24,7 +24,13 @@ test('house rules chosen on the Create screen reach the lobby and the server', a
   await page.getByRole('button', { name: 'More points' }).tap();
   await page.getByRole('radio', { name: '9 cards' }).tap();
   await page.getByRole('radio', { name: 'After 2 rounds' }).tap();
+  const duration = page.getByTestId('turn-duration');
+  await duration.getByRole('button',{name:'10 min',exact:true}).tap();
+  await expect(toggle).toContainText('7 house rules');
+  await duration.getByRole('button',{name:'Off',exact:true}).tap();
   await expect(toggle).toContainText('6 house rules');
+  await duration.getByRole('spinbutton',{name:'Seconds',exact:true}).fill('45');
+  await expect(toggle).toContainText('7 house rules');
   await expect(page.getByTestId('points-to-win')).toHaveText('12');
   await page.getByRole('button', { name: /Start Planning/ }).tap();
   await expect(page.getByText('Share to Invite')).toBeVisible({ timeout: 15_000 });
@@ -36,6 +42,7 @@ test('house rules chosen on the Create screen reach the lobby and the server', a
   await expect(row(page, 'Friendly robber')).toContainText('On');
   await expect(row(page, 'Discard on a 7 above')).toContainText('9 cards');
   await expect(row(page, 'Robber on a 7')).toContainText('After 2 rounds');
+  await expect(row(page, 'Turn clock')).toContainText('00:00:45');
 
   // The server holds the same rules.
   const session = await app.session();
@@ -43,7 +50,7 @@ test('house rules chosen on the Create screen reach the lobby and the server', a
   await table.addBots(1);
   await waitFor(() => table.view?.settings);
   expect(table.view.settings).toEqual({
-    dice: 'balanced', friendlyRobber: true, hideBank: true, victoryPoints: 12, discardLimit: 9, robberFreeRounds: 2, clockMode: 'off',
+    dice: 'balanced', friendlyRobber: true, hideBank: true, victoryPoints: 12, discardLimit: 9, robberFreeRounds: 2, clockMode: 45,
   });
 });
 

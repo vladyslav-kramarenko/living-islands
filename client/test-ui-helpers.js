@@ -149,6 +149,11 @@ assert(JSON.stringify(settingsPatch({ dice: 'random' }, { ...DEFAULT_TABLE_SETTI
 assert(Object.keys(settingsPatch(undefined, undefined)).length === 0, 'no change: empty patch');
 assert(settingsPatch(undefined, { clockMode: 'async' }).clockMode === 'async', 'clock preference is included in settings patches');
 assert(settingsError(tableSettings({ clockMode: 'async' })) === null, 'async clock passes server settings validation');
+assert(settingsPatch(undefined, { clockMode: 5415 }).clockMode === 5415, 'custom clock included in settings patches');
+assert(Object.keys(settingsPatch({clockMode:'live'}, {clockMode:120})).length === 0, 'equivalent legacy clock does not change settings');
+assert(settingsSummary({clockMode:5415}).find(r=>r.key==='clockMode').value === '01:30:15', 'custom duration displayed unambiguously');
+assert(settingsSummary({clockMode:0}).find(r=>r.key==='clockMode').value === 'No timer' && houseRuleCount({clockMode:0})==='Official rules', 'numeric zero is official no timer');
+assert(houseRuleCount({clockMode:1}) === '1 house rule', 'one-second clock is a house rule');
 assert(settingsError(tableSettings({ discardLimit: 9 })) === null, 'every value the client can produce passes the engine check');
 
 

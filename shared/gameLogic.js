@@ -29,6 +29,8 @@
  * @author Viral Doshi
  */
 
+import { isClockSetting } from "./turn-clock.js";
+
 // ============================================================================
 // CONSTANTS AND CONFIGURATION
 // ============================================================================
@@ -195,7 +197,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   victoryPoints: 10,       // points to win
   discardLimit: 7,         // a 7 makes players holding more than this discard half
   robberFreeRounds: 0,     // opening rounds in which a 7 doesn't move the robber
-  clockMode: 'off',        // off | live (2 min) | async (24h), advisory only
+  clockMode: 'off',        // legacy preset or integer seconds (0–86400), advisory only
 });
 
 /** What each setting accepts. Shared by the engine and party/validate.js. */
@@ -206,7 +208,7 @@ export const SETTING_RULES = Object.freeze({
   victoryPoints: (v) => Number.isInteger(v) && v >= 8 && v <= 15,
   discardLimit: (v) => v === 7 || v === 9,
   robberFreeRounds: (v) => v === 0 || v === 2,
-  clockMode: (v) => v === 'off' || v === 'live' || v === 'async',
+  clockMode: isClockSetting,
 });
 
 /**
