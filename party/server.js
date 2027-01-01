@@ -31,7 +31,7 @@ import * as GameLogic from '../shared/gameLogic.js';
 import { validate } from './validate.js';
 import { needsModeVersion } from '../shared/expansion-rules.js';
 import { refreshTurnClock } from '../shared/turn-clock.js';
-import { identifyTrade, tradeExpired, checkTrade, counterTrade, resolveCounter } from '../shared/tradeOptions.js';
+import { identifyTrade, tradeExpired, checkTrade, counterTrade, resolveCounter, tradeReceipts } from '../shared/tradeOptions.js';
 import { nextBotWork, planBotAction, fallbackBotAction } from './bots.js';
 import { appendHistory, historyKey, historyPageBounds, HISTORY_META_KEY } from '../shared/history.js';
 
@@ -157,11 +157,13 @@ export class ClubCatanServer extends Server {
 
   async expireTradeIfNeeded(){
     if(!tradeExpired(this.game))return false;
-    const playerId=this.game.players[this.game.tradeOffer?.from]?.id;
+    const offer=this.game.tradeOffer;
+    const playerId=this.game.players[offer?.from]?.id;
     this.game.tradeOffer=null;
     this.broadcast({type:'tradeCancelled',expired:true});
     await this.persist({type:'tradeCancelled',playerId});
     this.broadcastGameState();
+    this.sendTradeOutcome(playerId,offer,'expired');
     return true;
   }
 
@@ -287,6 +289,11 @@ export class ClubCatanServer extends Server {
   sendToPlayer(playerId, data) {
     const conn = this.connectionForPlayer(playerId);
     if (conn) this.sendTo(conn, data);
+  }
+
+  // Private, terminal trade outcomes follow the persisted resource snapshot.
+  sendTradeOutcome(playerId,offer,status) {
+    if(playerId&&offer)this.sendToPlayer(playerId,{type:'tradeReceipt',tradeId:offer.id,role:'proposer',status});
   }
 
   /**
@@ -817,15 +824,20 @@ const HANDLERS = {
     const active=checkTrade(game,tradeId);
     if(!active.success)return this.ack(conn,ackId,false,active.error);
     if(game.tradeOffer.responses?.[playerId])return this.ack(conn,ackId,false,'You already responded to this offer');
-    const counterpartyId=game.players[game.tradeOffer?.from]?.id;
+    const offer=game.tradeOffer;
+    const counterpartyId=game.players[offer.from]?.id;
+    const receipts=accept?tradeReceipts(game,playerId):[];
     const result = GameLogic.respondToTrade(game, playerId, accept);
     if (result.success) {
       this.broadcast({
         type: result.traded ? 'tradeAccepted' : 'tradeDeclined',
         by: playerId,
       });
+      const terminal=!game.tradeOffer;
       await this.persist({type:result.traded?'tradeAccepted':'tradeDeclined',playerId,counterpartyId});
       this.broadcastGameState();
+      if(result.traded)for(const receipt of receipts)this.sendToPlayer(receipt.playerId,receipt.message);
+      else if(terminal)this.sendTradeOutcome(counterpartyId,offer,'declined');
     } else if (result.voided) {
       // The proposer no longer holds the offered cards. The engine left the
       // game untouched; clearing the offer is a server decision, applied here
@@ -835,6 +847,7 @@ const HANDLERS = {
       this.broadcast({ type: 'tradeVoided', reason: `${proposer} no longer has the cards` });
       await this.persist({type:'tradeVoided',playerId});
       this.broadcastGameState();
+      this.sendTradeOutcome(counterpartyId,offer,'voided');
     }
     this.ack(conn, ackId, result.success, result.success ? result : result.error);
   },
@@ -855,11 +868,16 @@ const HANDLERS = {
     const playerId=this.requirePlayer(conn,ackId),game=this.requireGame(conn,ackId);
     if(!playerId||!game)return;
     if(await this.expireTradeIfNeeded())return this.ack(conn,ackId,false,'Trade offer expired');
+    const offer=game.tradeOffer;
+    const receipts=accept?tradeReceipts(game,counterPlayerId,true):[];
     const result=resolveCounter(game,playerId,tradeId,counterPlayerId,accept);
     if(result.success){
       if(result.traded)this.broadcast({type:'tradeAccepted',by:counterPlayerId});
+      const terminal=!game.tradeOffer;
       await this.persist({type:result.traded?'tradeAccepted':'tradeDeclined',playerId:result.traded?counterPlayerId:playerId,counterpartyId:result.traded?playerId:null});
       this.broadcastGameState();
+      if(result.traded)for(const receipt of receipts)this.sendToPlayer(receipt.playerId,receipt.message);
+      else if(terminal)this.sendTradeOutcome(playerId,offer,'declined');
     }
     this.ack(conn,ackId,result.success,result.success?result:result.error);
   },

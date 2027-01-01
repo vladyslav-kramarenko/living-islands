@@ -1,5 +1,5 @@
 import {tr, phrase, useLanguage, LanguageSwitch} from '../../lib/i18n.jsx';
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useBoardCamera, MAX_ZOOM } from './useBoardCamera';
 import {
@@ -197,7 +197,7 @@ const Ocean= memo(function Ocean({hexes,bounds}){
   </g>;
 });
 
-export function HexBoard({ game, playerId, highlights, pending, onVertexClick, onEdgeClick, onHexClick, status, rollControl, toolbarHost }) {
+export function HexBoard({ game, playerId, highlights, pending, onVertexClick, onEdgeClick, onHexClick, status, rollControl, toolbarHost, placementActions }) {
   useLanguage();
   const artStyle=useArtStyle();
   useArtAsset(PROP_PHOTOS.ship); // Ready before the first real maritime exchange.
@@ -398,9 +398,79 @@ export function HexBoard({ game, playerId, highlights, pending, onVertexClick, o
         {pending?.vertex ? <GhostBuilding vKey={pending.vertex} kind={pending.vertexKind ?? 'settlement'} ownerIndex={colorOf(pending.ownerIndex ?? 0)} /> : null}
       </g>
     </svg>
+    {placementActions?<PlacementActions svgRef={camera.svg} viewBox={camera.viewBox} pending={pending} highlightedEdges={highlights?.edges} actions={placementActions}/>:null}
     {rollControl ? <div className="map-roll-overlay">{rollControl}</div> : null}
     </div>
   );
+}
+
+// HTML buttons stay a consistent touch size regardless of the SVG zoom.
+function PlacementActions({svgRef,viewBox,pending,highlightedEdges,actions}){
+  const key=pending?.edge??pending?.vertex;
+  const target=useMemo(()=>{
+    if(pending?.edge){
+      const e=parseEdgeKey(pending.edge);
+      if(!e)return null;
+      const {a,b}=edgeEndpoints(e.q,e.r,e.dir,HEX.SIZE);
+      return {x:(a.x+b.x)/2,y:(a.y+b.y)/2};
+    }
+    const v=parseVertexKey(pending?.vertex);
+    return v?vertexPixel(v.q,v.r,v.dir,HEX.SIZE):null;
+  },[pending?.edge,pending?.vertex]);
+  // In setup, keep neighbouring legal road targets tappable while the
+  // confirmation is disabled awaiting the second piece.
+  const avoid=useMemo(()=>actions.confirmDisabled?Object.keys(highlightedEdges??{}).filter(k=>highlightedEdges[k]).map(k=>{
+    const e=parseEdgeKey(k);
+    if(!e)return null;
+    const {a,b}=edgeEndpoints(e.q,e.r,e.dir,HEX.SIZE);
+    return {x:(a.x+b.x)/2,y:(a.y+b.y)/2};
+  }).filter(Boolean):[],[actions.confirmDisabled,highlightedEdges]);
+  const [position,setPosition]=useState(null);
+  useLayoutEffect(()=>{
+    const svg=svgRef.current;
+    if(!svg||!target)return;
+    const place=()=>{
+      const matrix=svg.getScreenCTM(),container=svg.parentElement;
+      if(!matrix||!container)return;
+      const rect=svg.getBoundingClientRect(),parent=container.getBoundingClientRect();
+      const point=svg.createSVGPoint();
+      point.x=target.x;point.y=target.y;
+      const screen=point.matrixTransform(matrix);
+      const width=96,height=44,pad=6,gap=30;
+      const minX=rect.left-parent.left+pad,maxX=Math.max(minX,rect.right-parent.left-width-pad);
+      const minY=rect.top-parent.top+pad,maxY=Math.max(minY,rect.bottom-parent.top-height-pad);
+      const x=screen.x-parent.left,y=screen.y-parent.top;
+      const candidates=[
+        {left:x+gap,top:y-height/2},
+        {left:x-gap-width,top:y-height/2},
+        {left:x-width/2,top:y-gap-height},
+        {left:x-width/2,top:y+gap}
+      ];
+      const clampPosition=p=>({left:Math.max(minX,Math.min(maxX,p.left)),top:Math.max(minY,Math.min(maxY,p.top))});
+      const protectedPoints=avoid.map(p=>{
+        point.x=p.x;point.y=p.y;
+        const s=point.matrixTransform(matrix);
+        return {x:s.x-parent.left,y:s.y-parent.top};
+      });
+      const score=q=>{
+        const c=clampPosition(q);
+        const covered=protectedPoints.filter(p=>p.x>=c.left-10&&p.x<=c.left+width+10&&p.y>=c.top-10&&p.y<=c.top+height+10).length;
+        return covered*1000+Math.hypot(q.left-c.left,q.top-c.top);
+      };
+      const next=clampPosition(candidates.reduce((best,p)=>score(p)<score(best)?p:best));
+      setPosition(old=>old&&Math.abs(old.left-next.left)<.5&&Math.abs(old.top-next.top)<.5?old:next);
+    };
+    place();
+    const observer=typeof ResizeObserver!=='undefined'?new ResizeObserver(place):null;
+    observer?.observe(svg);
+    window.addEventListener('resize',place);
+    return ()=>{observer?.disconnect();window.removeEventListener('resize',place);};
+  },[svgRef,viewBox,target,avoid]);
+  if(!position||!target)return null;
+  return <div className="map-placement-actions" style={position} data-placement-target={key} role="group" aria-label={phrase('Placement actions','Действия постройки','Дії будівництва')}>
+    <button type="button" className="map-placement-cancel" aria-label={tr('Reset')} title={phrase('Cancel placement','Отменить постройку','Скасувати будівництво')} disabled={actions.locked} onClick={actions.onReset}>×</button>
+    <button type="button" className="map-placement-confirm" aria-label={tr('Confirm')} title={tr('Confirm')} disabled={actions.locked||actions.confirmDisabled} aria-busy={actions.busy||undefined} onClick={actions.onConfirm}><Icons.Check size={23}/></button>
+  </div>;
 }
 
 // ---------- Interactive overlays --------------------------------------------
