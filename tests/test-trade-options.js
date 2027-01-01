@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import * as GL from '../shared/gameLogic.js';
 import {validate} from '../party/validate.js';
 import {nextBotWork,planBotAction} from '../party/bots.js';
-import {identifyTrade,tradeExpired,checkTrade,counterTrade,resolveCounter} from '../shared/tradeOptions.js';
+import {identifyTrade,tradeExpired,checkTrade,counterTrade,resolveCounter,tradeReceipts} from '../shared/tradeOptions.js';
 import {normalizeTradePrefs,tradeShortfall,wantedTrade,shouldAutoDecline} from '../client/src/lib/trade-preferences.js';
 
 const pid=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
@@ -77,3 +77,29 @@ const make=()=>{
  assert(resolveCounter(g,pid(1),pid(99),pid(2),action.payload.accept).success);
 }
 console.log('Trade options: expiration, counters, privacy, affordability, validation and preferences passed.');
+
+// The server captures only the negotiated terms, with one recipient per
+// participant and mirrored amounts. The original offer is already gone
+// when the persisted successful receipt is sent.
+{
+ const g=make();
+ const receipts=tradeReceipts(g,pid(2));
+ assert(GL.respondToTrade(g,pid(2),true).traded);
+ assert.equal(g.tradeOffer,null);
+ assert.deepEqual(receipts,[
+  {playerId:pid(1),message:{type:'tradeReceipt',tradeId:pid(99),status:'completed',role:'proposer',counterparty:'Second',give:{brick:1},receive:{ore:1}}},
+  {playerId:pid(2),message:{type:'tradeReceipt',tradeId:pid(99),status:'completed',role:'responder',counterparty:'First',give:{ore:1},receive:{brick:1}}}
+ ]);
+}
+{
+ const g=make();
+ assert(counterTrade(g,pid(2),pid(99),{ore:2},{lumber:1},1001).success);
+ assert.deepEqual(tradeReceipts(g,pid(3),true),[]);
+ const receipts=tradeReceipts(g,pid(2),true);
+ assert(resolveCounter(g,pid(1),pid(99),pid(2),true,1001).traded);
+ assert.deepEqual(receipts[0].message.give,{lumber:1});
+ assert.deepEqual(receipts[0].message.receive,{ore:2});
+ assert.deepEqual(receipts[1].message.give,{ore:2});
+ assert.deepEqual(receipts[1].message.receive,{lumber:1});
+}
+console.log('Trade receipt: private recipients, direct and counteroffer bundles passed.');

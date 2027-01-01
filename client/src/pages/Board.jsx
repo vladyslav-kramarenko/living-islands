@@ -35,6 +35,14 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
   const pendingSteal = useGameStore((s) => s.pendingSteal);
   const clearPendingSteal = useGameStore((s) => s.clearPendingSteal);
   const [activeTab, setActiveTab] = useState('board');
+  const tradeReceipt=useGameStore(s=>s.tradeReceipt);
+  const dismissTradeReceipt=useGameStore(s=>s.dismissTradeReceipt);
+  // An absent offer is not proof of settlement. Only the server's private
+  // receipt closes the initiating player's marketplace on success.
+  useEffect(()=>{
+    if(tradeReceipt?.status==='completed'&&tradeReceipt.role==='proposer')
+      setActiveTab(tab=>tab==='trade'?'board':tab);
+  },[tradeReceipt?.id]);
   const [panelLayout,setPanelLayout]=useState(()=>localStorage.getItem('islands-panel-layout')==='side'?'side':'bottom');
   const togglePanelLayout=()=>setPanelLayout(current=>{
     const next=current==='side'?'bottom':'side';
@@ -479,6 +487,8 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
           ))}
         </ResourceHUD>
       ) : null}
+
+      {tradeReceipt&&!spectator ? <TradeReceipt receipt={tradeReceipt} onClose={dismissTradeReceipt}/> : null}
 
       {activeTab === 'trade' ? (
         <div inert={!online || undefined}>
@@ -1156,6 +1166,21 @@ function TradeExchange({give,receive,hand}) {
     <span className="trade-exchange-arrow" aria-hidden="true"><Icons.Swap size={20}/></span>
     {side(receive,'get','+',phrase('You receive','Вы получаете','Ви отримуєте'))}
   </div>;
+}
+function TradeReceipt({receipt,onClose}) {
+  const completed=receipt.status==='completed';
+  const title=completed?phrase('Trade completed','Обмен завершён','Обмін завершено'):
+    receipt.status==='declined'?phrase('Offer declined','Предложение отклонено','Пропозицію відхилено'):
+    receipt.status==='expired'?phrase('Offer expired','Время обмена истекло','Час обміну вичерпано'):
+    phrase('Trade not completed','Обмен не состоялся','Обмін не відбувся');
+  return createPortal(<aside className="trade-desk trade-receipt" data-outcome={receipt.status} role="status" aria-live="polite">
+    <header className="trade-desk-header">
+      <span className="trade-receipt-mark" aria-hidden="true">{completed?'✓':'!'}</span>
+      <div className="trade-sender"><h2>{title}</h2>{completed&&receipt.counterparty?<span>{receipt.counterparty}</span>:null}</div>
+      <button className="trade-icon-button" type="button" aria-label={tr('Close')} onClick={onClose}>×</button>
+    </header>
+    {completed?<TradeExchange give={receipt.give} receive={receipt.receive}/>:null}
+  </aside>,document.body);
 }
 function MissingTrade({missing}) {
   return Object.keys(missing).length>0?<p className="trade-notice trade-notice-warning" role="status">{phrase('Missing','Не хватает','Бракує')}: {describeBundle(missing)}</p>:null;

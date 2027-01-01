@@ -23,6 +23,7 @@ const initial = {
   buildEffects: [],
   rollEffect: null,
   harvestEffect: null,
+  tradeReceipt: null,
 };
 
 const asDraft = (recipe) => (state) => mutate(state, recipe);
@@ -64,6 +65,8 @@ export const useGameStore = create((set, get) => ({
     }, 4000);
   },
 
+  dismissTradeReceipt: () => set({tradeReceipt:null}),
+
   clearPendingSteal: () => set(asDraft((d) => { d.pendingSteal = null; })),
 
   /**
@@ -72,6 +75,12 @@ export const useGameStore = create((set, get) => ({
    */
   applyServerMessage: (msg) => {
     if(msg.type==='gameState'){get().applySnapshot(msg.state);return;}
+    if(msg.type==='tradeReceipt'){
+      const receipt={...msg,id:Date.now()+Math.random()};
+      set({tradeReceipt:receipt});
+      setTimeout(()=>{if(get().tradeReceipt?.id===receipt.id)set({tradeReceipt:null});},6500);
+      return;
+    }
     if (['gameStarted','diceRolled','settlementPlaced','roadPlaced','cityBuilt','robberMoved','turnEnded','tradeAccepted','portTrade'].includes(msg.type)) {
       const player=get().game?.players?.find(p=>p.id===msg.playerId)?.name;
       const event={type:msg.type,player,total:msg.type==='diceRolled'?msg.roll?.total:undefined,at:Date.now()};

@@ -141,3 +141,10 @@
 .settings-quick .islands-language{min-height:40px;flex:0 0 auto}
 .settings-panel-toggle{display:flex;align-items:center;justify-content:center;gap:6px;flex:1;min-width:0;min-height:40px;padding:5px 8px;font-size:12px;font-weight:750;color:#275646;border:1px solid #d0c7ae;background:#f6efdb;border-radius:9px}
 .settings-panel-toggle svg{flex-shrink:0}
+
+/* A receipt confirms the exchange without reopening or blocking the board. */
+.trade-receipt{position:fixed;z-index:75;top:calc(102px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);width:min(360px,calc(100vw - 20px));max-height:calc(100dvh - 130px);overflow:auto;gap:6px;padding:9px;pointer-events:auto}
+.trade-receipt-mark{display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:50%;color:#f9f8ec;background:#285745;font-size:23px;font-weight:900}
+.trade-receipt:not([data-outcome="completed"]) .trade-receipt-mark{background:#9a633b}
+.trade-receipt .trade-icon-button{background:transparent}
+.trade-receipt .trade-exchange-token svg,.trade-receipt .trade-exchange-token img{width:28px;height:28px}
