@@ -4,7 +4,6 @@ import { createPortal } from 'react-dom';
 import { Landing } from './pages/Landing';
 import { Lobby } from './pages/Lobby';
 import { Board } from './pages/Board';
-import PWAInstallHint from './components/PWAInstallHint';
 import { useGameStore } from './stores/gameStore';
 import { useRoom, leaveRoom } from './hooks/useRoom';
 import { friendlyError, OFFLINE, TIMEOUT } from './lib/partykit-client';
@@ -499,9 +498,6 @@ function App() {
           onOpen={openInvitedGame}
         />
       ) : null}
-      {/* Only outside a game: it covered buttons on the board, and an iOS
-          install mid-game starts a fresh app with none of this tab's storage. */}
-      {!session?.roomCode ? createPortal(<PWAInstallHint />, document.body) : null}
       <NotificationsOverlay items={notifications} />
     </>
   );

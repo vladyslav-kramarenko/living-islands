@@ -193,6 +193,61 @@ const Ocean= memo(function Ocean({hexes,bounds}){
   </g>;
 });
 
+// The title screen is a decorative, fixed diorama, not a saved or live game.
+// Both art styles and the same terrain, coastline, roads and buildings are used.
+const SHOWCASE_HEXES=[
+  {q:0,r:-1,terrain:'fields',number:9},
+  {q:1,r:-1,terrain:'mountains',number:4},
+  {q:-1,r:0,terrain:'forest',number:8},
+  {q:0,r:0,terrain:'pasture',number:6},
+  {q:1,r:0,terrain:'fields',number:10},
+  {q:-1,r:1,terrain:'hills',number:5},
+  {q:0,r:1,terrain:'forest',number:11},
+];
+const SHOWCASE_BOUNDS={x:-205,y:-166,width:480,height:342};
+const SHOWCASE_ROADS=[['e_0_0_0',{owner:1}],['e_0_0_1',{owner:1}],['e_0_0_3',{owner:0}],['e_0_0_4',{owner:0}],['e_-1_1_2',{owner:0}]];
+const SHOWCASE_PORT={type:'GENERIC',vertices:['v_1_0_1','v_1_0_2']};
+const showcaseSeat=seat=>seat;
+function BoardArtDefs(){
+  return <defs>
+        <radialGradient id="li-token-ivory" cx="27%" cy="18%" r="100%">
+          <stop stopColor="#fffdf0"/><stop offset=".62" stopColor="#fff2d4"/><stop offset="1" stopColor="#ddb982"/>
+        </radialGradient>
+        <linearGradient id="li-fort-stone" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#fae9bf"/><stop offset=".6" stopColor="#d8bf93"/><stop offset="1" stopColor="#ae936e"/></linearGradient>
+        <linearGradient id="li-port-reflection" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#ead6aa" stopOpacity=".36"/><stop offset="1" stopColor="#c9e5c8" stopOpacity="0"/></linearGradient>
+      </defs>;
+}
+function ShowcaseDie({x,y,angle,gold=false,points}){
+  return <g transform={`translate(${x} ${y}) rotate(${angle})`} className="home-die">
+    <rect x="-23" y="-19" width="46" height="46" rx="10" fill="#123846" opacity=".43"/>
+    <rect x="-23" y="-23" width="46" height="46" rx="10" fill={gold?'#dfb65d':'#fff1d4'} stroke={gold?'#a67a38':'#b7a17c'} strokeWidth="1.6"/>
+    <rect x="-20" y="-20" width="40" height="40" rx="8" fill="none" stroke="#fff8e4" opacity=".72" strokeWidth="1.3"/>
+    {points.map(([px,py],i)=><circle key={i} cx={px} cy={py} r="3.7" fill="#265149"/>)}
+  </g>;
+}
+export function IslandShowcase(){
+  const artStyle=useArtStyle();
+  return <svg className="home-island-art" viewBox={`${SHOWCASE_BOUNDS.x} ${SHOWCASE_BOUNDS.y} ${SHOWCASE_BOUNDS.width} ${SHOWCASE_BOUNDS.height}`}
+    preserveAspectRatio="xMidYMid meet" data-home-island={artStyle} aria-hidden="true" focusable="false">
+    <TerrainTileDefs/><BoardArtDefs/>
+    <Ocean hexes={SHOWCASE_HEXES} bounds={SHOWCASE_BOUNDS}/>
+    <g className="home-island-tiles">
+      {SHOWCASE_HEXES.map(h=><HexTile key={`${h.q},${h.r}`} hex={h} hKey={`${h.q},${h.r}`}/>)}
+      <ConnectedRoadBeds roads={SHOWCASE_ROADS} colorOf={showcaseSeat}/>
+      {SHOWCASE_ROADS.map(([key,e])=><Road key={key} eKey={key} ownerIndex={e.owner}/>)}
+      {SHOWCASE_HEXES.map(h=><NumberToken key={`${h.q},${h.r}`} hex={h}/>)}
+      <PortMarker port={SHOWCASE_PORT}/>
+      <BuildingArt vKey="v_0_0_0" kind="city" ownerIndex={1}/>
+      <BuildingArt vKey="v_0_0_3" kind="settlement" ownerIndex={0}/>
+      <BuildingArt vKey="v_-1_1_3" kind="settlement" ownerIndex={0}/>
+    </g>
+    <g data-home-dice="true">
+      <ShowcaseDie x={-160} y={-84} angle={-16} points={[[-11,-11],[0,0],[11,11]]}/>
+      <ShowcaseDie x={-171} y={-36} angle={14} gold points={[[-11,-11],[11,-11],[0,0],[-11,11],[11,11]]}/>
+    </g>
+  </svg>;
+}
+
 export function HexBoard({ game, playerId, highlights, pending, onVertexClick, onEdgeClick, onHexClick, status, rollControl, toolbarHost, placementActions }) {
   useLanguage();
   const artStyle=useArtStyle();
@@ -290,13 +345,7 @@ export function HexBoard({ game, playerId, highlights, pending, onVertexClick, o
     >
       {/* Shared defs for every living terrain tile */}
       <TerrainTileDefs />
-      <defs>
-        <radialGradient id="li-token-ivory" cx="27%" cy="18%" r="100%">
-          <stop stopColor="#fffdf0"/><stop offset=".62" stopColor="#fff2d4"/><stop offset="1" stopColor="#ddb982"/>
-        </radialGradient>
-        <linearGradient id="li-fort-stone" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#fae9bf"/><stop offset=".6" stopColor="#d8bf93"/><stop offset="1" stopColor="#ae936e"/></linearGradient>
-        <linearGradient id="li-port-reflection" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#ead6aa" stopOpacity=".36"/><stop offset="1" stopColor="#c9e5c8" stopOpacity="0"/></linearGradient>
-      </defs>
+      <BoardArtDefs />
       <Ocean hexes={hexes} bounds={bounds}/>
 
       {/* GROUP-A: hex tiles + number tokens */}
