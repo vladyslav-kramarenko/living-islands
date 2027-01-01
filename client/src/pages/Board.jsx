@@ -1089,7 +1089,7 @@ function TradePanel({ me, game, client, isMyTurn, turnPhase, phase, myIndex, pre
 
   return createPortal(
     <div className="trade-market-backdrop" onClick={onClose}>
-      <section className="trade-desk trade-market" aria-label={tr("Marketplace")} role="dialog" onClick={e=>e.stopPropagation()}>
+      <section className="trade-desk trade-market" data-market-mode={mode} aria-label={tr("Marketplace")} role="dialog" onClick={e=>e.stopPropagation()}>
         <header className="trade-desk-header">
           <span className="trade-heading-icon"><Icons.Swap size={23}/></span>
           <h2>{tr("Marketplace")}</h2>
@@ -1099,24 +1099,34 @@ function TradePanel({ me, game, client, isMyTurn, turnPhase, phase, myIndex, pre
           <TabButton active={mode === 'bank'} onClick={() => switchMode('bank')} label={tr("Bank")} icon={<Icons.Anchor size={19}/>}/>
           <TabButton active={mode === 'players'} onClick={() => switchMode('players')} label={tr("With Players")} icon={<Icons.People size={19}/>}/>
         </div>
-        <div className="trade-desk-scroll">
+        <div className={'trade-desk-scroll'+(mode==='bank'?' trade-bank-content':'')}>
           {disabledCopy && <p className="trade-notice" role="status">{disabledCopy}</p>}
-          {mode==='bank'?<>
+          {mode==='bank'?<div className="trade-bank-rows">
             <TradeRow label={tr("I give")} tone="give" selected={giveResource} onSelect={r=>{setGiveResource(r);if(r===getResource)setGetResource(null);}} resources={resources} ratios={ratios} disabled={!tradable||busy}/>
             <TradeRow label={phrase('I receive','Получаю','Отримую')} tone="get" selected={getResource} onSelect={setGetResource} bank={game?.bank} exclude={giveResource} disabled={!tradable||busy}/>
-            {giveResource && getResource && <TradeExchange give={{[giveResource]:giveRatio}} receive={{[getResource]:1}} hand={resources}/>}
-            <div className="trade-actions">
-              <TradeAction onClick={onClose}>{tr("Cancel")}</TradeAction>
-              <TradeAction primary onClick={submit} disabled={!canSubmit||busy}>{busy?tr("Trading…"):tr("Complete Trade")}</TradeAction>
-            </div>
-          </>:<>
+          </div>:<>
             <PlayerTradeSection me={me} game={game} client={client} myIndex={myIndex} tradable={tradable} locked={locked} pushNotification={pushNotification}/>
             <TradePreferences prefs={prefs} update={updatePrefs}/>
           </>}
         </div>
+        {mode==='bank'&&<footer className="trade-bank-footer">
+          <TradeAction primary onClick={submit} disabled={!canSubmit||busy} aria-label={busy?tr('Trading…'):tr('Complete Trade')} aria-description={giveResource&&getResource?tr('I give')+': '+giveRatio+' '+tr(RESOURCE_LABELS[giveResource])+'; '+phrase('I receive','Получаю','Отримую')+': 1 '+tr(RESOURCE_LABELS[getResource]):undefined}>
+            <span>{busy?tr('Trading…'):tr('Complete Trade')}</span>
+            {giveResource&&getResource&&<BankTradePreview give={giveResource} amount={giveRatio} receive={getResource}/>}
+          </TradeAction>
+        </footer>}
       </section>
     </div>,document.body
   );
+}
+
+function BankTradePreview({give,amount,receive}) {
+  const Give=ResourceIcons[give],Receive=ResourceIcons[receive];
+  return <span className="trade-bank-preview" aria-hidden="true">
+    <span data-direction="give" data-resource={give}><Give size={22}/><b>−{amount}</b></span>
+    <span className="trade-bank-preview-arrow">→</span>
+    <span data-direction="receive" data-resource={receive}><Receive size={22}/><b>+1</b></span>
+  </span>;
 }
 
 function TabButton({active,onClick,label,icon}) {
@@ -1328,9 +1338,9 @@ function TradeRow({label,tone,selected,onSelect,resources,ratios,bank,exclude,di
       {RESOURCE_ORDER.map(r=>{
         const Icon=ResourceIcons[r],active=selected===r,have=resources?.[r]??0,ratio=ratios?.[r]??4,left=bank?.[r];
         const unavailable=r===exclude||left===0||(resources&&have<ratio);
-        return <button key={r} type="button" className="trade-bank-tile" aria-pressed={active} disabled={disabled||unavailable} aria-label={label+': '+tr(RESOURCE_LABELS[r])}
+        return <button key={r} type="button" className="trade-bank-tile" data-resource={r} aria-pressed={active} disabled={disabled||unavailable} aria-label={label+': '+tr(RESOURCE_LABELS[r])}
           title={tr(RESOURCE_LABELS[r])} onClick={()=>onSelect(active?null:r)}>
-          <Icon size={34}/>
+          <Icon size={30}/>
           <strong>{resources?ratio+':1':'+1'}</strong>
           {resources?<small>{tr('have')} {have}</small>:left!==undefined?<small>{tr('Bank')} {left}</small>:null}
         </button>;
