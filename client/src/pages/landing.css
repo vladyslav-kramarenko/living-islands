@@ -131,6 +131,27 @@
   .home-resume{min-height:56px;padding-block:6px}
   .home-actions,.home-main-buttons{gap:6px}
 }
+/* A wide setup screen is a two-pane workspace, not a scrolling document.
+   Only the settings pane grows/scrolls; the artwork, title and footer keep
+   their grid tracks. Short/portrait screens retain the keyboard-safe flow. */
+@media(min-width:768px) and (min-height:400px) and (orientation:landscape){
+  .home-screen:not([data-home-mode=menu]){overflow:hidden}
+  .home-screen:not([data-home-mode=menu]) .home-inner{
+    height:100%;min-height:0;
+    grid-template-columns:minmax(0,1.2fr) minmax(300px,1fr);
+    grid-template-rows:auto minmax(0,1fr) auto;
+  }
+  .home-screen:not([data-home-mode=menu]) .home-actions{
+    align-self:stretch;min-height:0;max-width:490px;
+    overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;
+    scrollbar-gutter:stable;padding:4px 8px;
+  }
+  /* Auto margins center a short form/notice group, but resolve to zero
+     when the contents exceed the available height (all fields stay reachable). */
+  .home-screen:not([data-home-mode=menu]) .home-actions > *{flex:none}
+  .home-screen:not([data-home-mode=menu]) .home-actions > :first-child{margin-block-start:auto}
+  .home-screen:not([data-home-mode=menu]) .home-actions > :last-child{margin-block-end:auto}
+}
 @media(prefers-reduced-motion:reduce){.home-screen button{transition:none}}
 :root[data-islands-motion="off"] .home-island-art,
 :root[data-islands-motion="off"] .home-island-art *{animation:none!important;transition:none!important}
