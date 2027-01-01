@@ -7,7 +7,7 @@ test('per-seat incoming filters can be changed without waiting for a turn',async
   expect(await waitFor(()=>table.view?.phase==='setup',10000)).toBeTruthy();
   await page.getByRole('button',{name:'Trade',exact:true}).tap();
   await page.getByRole('tab',{name:'With Players'}).tap();
-  await page.getByText('Incoming trade preferences',{exact:true}).tap();
+  await page.getByRole('button',{name:'Incoming trade preferences',exact:true}).tap();
   await page.getByRole('button',{name:'I want to receive: Brick',exact:true}).tap();
   await page.getByLabel('Keep all offers minimized',{exact:true}).check();
   await page.getByLabel('Automatically decline nonmatching offers',{exact:true}).check();
