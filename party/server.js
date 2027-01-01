@@ -762,6 +762,22 @@ const HANDLERS = {
     this.ack(conn,ackId,result.success,result.success?result:result.error);
   },
 
+  async buildFacility(conn,{output},ackId){
+    const playerId=this.requirePlayer(conn,ackId),game=this.requireGame(conn,ackId);
+    if(!playerId||!game)return;
+    const result=GameLogic.buildFacility(game,playerId,output);
+    if(result.success){await this.persist({type:'facilityBuilt',playerId});this.broadcastGameState();}
+    this.ack(conn,ackId,result.success,result.success?result:result.error);
+  },
+
+  async runFacility(conn,{},ackId){
+    const playerId=this.requirePlayer(conn,ackId),game=this.requireGame(conn,ackId);
+    if(!playerId||!game)return;
+    const result=GameLogic.runFacility(game,playerId);
+    if(result.success){await this.persist({type:'facilityRun',playerId});this.broadcastGameState();}
+    this.ack(conn,ackId,result.success,result.success?result:result.error);
+  },
+
   async developCity(conn, {vertexKey,project}, ackId) {
     const playerId=this.requirePlayer(conn,ackId);
     const game=this.requireGame(conn,ackId);

@@ -164,6 +164,19 @@ function chooseSurvey(view,id,difficulty,seed){
 // Contracts compete with construction rather than blindly consuming the hand.
 // Near a win, prefer an immediately affordable point. Otherwise preserve
 // resources for legal construction when the bot has few spare cards.
+function chooseIndustry(view,id,difficulty,seed){
+  const me=view.players[view.myIndex];
+  if(!view.industry||!me||typeof me.resources!=='object')return null;
+  const hand=me.resources;
+  const f=view.industry.facilities.find(f=>f.playerId===id);
+  if(f){
+    const c=GL.canRunFacility(view,id,view.bank);
+    return c.valid&&view.bank&&hand[c.output]<2&&Object.values(hand).reduce((sum,n)=>sum+n,0)>=4&&Object.keys(c.cost).some(r=>hand[r]>=2)?action('runFacility',{}):null;
+  }
+  if((me.victoryPoints??0)>(view.settings?.victoryPoints??10)-3||Object.values(hand).reduce((sum,n)=>sum+n,0)<6||['brick','lumber','ore'].some(r=>hand[r]<1)||(difficulty==='easy'&&seed%3!==0))return null;
+  const choices=GL.RESOURCE_KEYS.filter(r=>GL.canBuildFacility(view,id,r).valid).sort((a,b)=>hand[a]-hand[b]);
+  return choices.length?action('buildFacility',{output:choices[0]}):null;
+}
 function chooseContract(view,id,difficulty,seed){
   const me=view.players[view.myIndex];
   if(!view.dynasties||!me||typeof me.resources!=='object')return null;
@@ -197,7 +210,7 @@ export function planBotAction(view,work,difficulty,{seed=Date.now(),proposedTrad
       const stealFromPlayerId=difficulty==='hard'?withCards[0]?.id:brain.chooseSteal(candidates);
       return action('moveRobber',{hexKey,...(stealFromPlayerId?{stealFromPlayerId}:{})});
     }
-    case 'main':return chooseContract(view,id,difficulty,seed)??chooseSurvey(view,id,difficulty,seed)??chooseCityProject(view,id,difficulty,seed)??brain.mainAction(view,id)??action('endTurn');
+    case 'main':return chooseContract(view,id,difficulty,seed)??chooseSurvey(view,id,difficulty,seed)??chooseIndustry(view,id,difficulty,seed)??chooseCityProject(view,id,difficulty,seed)??brain.mainAction(view,id)??action('endTurn');
     case 'special':return chooseCityProject(view,id,difficulty,seed)??brain.specialBuildAction(view,id)??action('endSpecialBuild');
     case 'respond':return action('respondToTrade',{accept:brain.respondToTrade(view)});
     case 'counter':{

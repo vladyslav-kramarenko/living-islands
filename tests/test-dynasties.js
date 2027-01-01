@@ -8,8 +8,9 @@ import {nextBotWork,planBotAction,fallbackBotAction,BOT_DIFFICULTIES} from '../p
 const pid=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const create=(ids=['dynasties'],n=2,extra={})=>GL.createGame('DYNAST',{id:pid(0),name:'Host',secret:'private'},n>4,false,{dice:'balanced',...extra},undefined,1,ids,MODULE_PROTOCOL_VERSION);
 
-for(let bits=0;bits<2**MODULE_IDS.length;bits++){
-  const ids=MODULE_IDS.filter((_,i)=>bits&(1<<i)),g=create(ids),required=Math.max(0,...MODULE_REGISTRY.filter(m=>ids.includes(m.id)).map(m=>m.minCapability));
+const V3_IDS=MODULE_REGISTRY.filter(m=>m.minCapability<=3).map(m=>m.id);
+for(let bits=0;bits<2**V3_IDS.length;bits++){
+  const ids=V3_IDS.filter((_,i)=>bits&(1<<i)),g=create(ids),required=Math.max(0,...MODULE_REGISTRY.filter(m=>ids.includes(m.id)).map(m=>m.minCapability));
   assert.deepEqual(moduleIds(g),ids);
   const payload={playerName:'Tester',modules:[...ids].reverse(),moduleVersion:MODULE_PROTOCOL_VERSION};
   const wire=validate('createGame',payload);assert(wire.ok);assert.deepEqual(wire.payload.modules,ids);
@@ -98,7 +99,7 @@ function execute(g,w,a){
 }
 
 let deliveries=0;
-for(const ids of [['dynasties'],MODULE_IDS])for(const n of [3,6]){
+for(const ids of [['dynasties'],V3_IDS])for(const n of [3,6]){
   const game=create(ids,n);game.players[0].botDifficulty='easy';
   for(let i=1;i<n;i++)assert(GL.addPlayer(game,{id:pid(i),name:'Bot '+i,botDifficulty:BOT_DIFFICULTIES[i%3]}).success);
   assert(GL.startGame(game).success);

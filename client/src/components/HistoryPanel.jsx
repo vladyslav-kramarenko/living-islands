@@ -23,6 +23,8 @@ const eventText=(e,players)=>{
     roadPlaced:()=>phrase(n+' built a road',n+' — дорога',n+' — дорога'),
     cityBuilt:()=>phrase(n+' built a city',n+' — город',n+' — місто'),
     siteSurveyed:()=>phrase(n+' surveyed an island',n+' — открытие острова',n+' — відкриття острова'),
+    facilityBuilt:()=>phrase(n+' built a workshop',n+' — построена мастерская',n+' — побудовано майстерню'),
+    facilityRun:()=>phrase(n+' processed supplies',n+' — переработка ресурсов',n+' — переробка ресурсів'),
     contractFulfilled:()=>phrase(n+' delivered a contract',n+' — поставка по контракту',n+' — поставка за контрактом'),
     cityDeveloped:()=>phrase(n+' developed a city',n+' — проект города',n+' — проєкт міста'),
     robberMoved:()=>phrase(n+' moved the robber',n+' — разбойник',n+' — розбійник'),
@@ -68,7 +70,7 @@ function ReplayMap({frame,game}){
     </div>
   </div>;
 }
-function Stats({stats,players,partial,archipelago=false,citadel=false,discovery=false,dynasties=false}){
+function Stats({stats,players,partial,archipelago=false,citadel=false,discovery=false,dynasties=false,industry=false}){
   if(!stats)return <p>{phrase('No recorded statistics for this game.','Для этой игры статистика не записана.','Для цієї гри статистика не записана.')}</p>;
   const rolls=stats.dice.reduce((sum,n)=>sum+n,0);
   const expected=n=>rolls*(6-Math.abs(n-7))/36;
@@ -84,7 +86,7 @@ function Stats({stats,players,partial,archipelago=false,citadel=false,discovery=
     </section>
     {players.map((p,i)=>{
       const s=stats.players[p.id];if(!s)return null;
-      const metrics=[...(dynasties?[[phrase('Contracts','Контракты','Контракти'),s.contracts??0]]:[]),...(discovery?[[phrase('Surveys','Открытия','Відкриття'),s.surveys??0]]:[]),[phrase('Settlements','Поселения','Поселення'),s.settlements],[phrase('Cities','Города','Міста'),s.cities],...(citadel?[[phrase('City projects','Проекты городов','Проєкти міст'),s.cityProjects??0]]:[]),[archipelago?phrase('Routes','Маршруты','Маршрути'):phrase('Roads','Дороги','Дороги'),s.roads],[phrase('Cards bought','Куплено карт','Придбано карт'),s.devCards],[phrase('Bank trades','Банк','Банк'),s.bankTrades],[phrase('Port trades','Порты','Порти'),s.portTrades],[phrase('Player trades','Обмены','Обміни'),s.playerTrades],[tr('VP'),p.victoryPoints??0]];
+      const metrics=[...(industry?[[phrase('Workshops','Мастерские','Майстерні'),s.facilities??0],[phrase('Processing','Переработки','Переробки'),s.factoryRuns??0]]:[]),...(dynasties?[[phrase('Contracts','Контракты','Контракти'),s.contracts??0]]:[]),...(discovery?[[phrase('Surveys','Открытия','Відкриття'),s.surveys??0]]:[]),[phrase('Settlements','Поселения','Поселення'),s.settlements],[phrase('Cities','Города','Міста'),s.cities],...(citadel?[[phrase('City projects','Проекты городов','Проєкти міст'),s.cityProjects??0]]:[]),[archipelago?phrase('Routes','Маршруты','Маршрути'):phrase('Roads','Дороги','Дороги'),s.roads],[phrase('Cards bought','Куплено карт','Придбано карт'),s.devCards],[phrase('Bank trades','Банк','Банк'),s.bankTrades],[phrase('Port trades','Порты','Порти'),s.portTrades],[phrase('Player trades','Обмены','Обміни'),s.playerTrades],[tr('VP'),p.victoryPoints??0]];
       return <section key={p.id} className="rounded-xl bg-surface-low p-3">
         <h3 className="flex items-center gap-2 font-bold"><span className="w-3 h-3 rounded-full" style={{background:color(players,i)}}/>{p.name}</h3>
         <p className="text-xs text-on-surface-variant mt-2">{phrase('Resources produced by dice','Ресурсы с кубиков','Ресурси з кубиків')}</p>
@@ -130,7 +132,7 @@ export function HistoryPanel({game,client,onClose,showStats=false}){
       <header className="sticky -top-4 bg-surface z-10 pt-2 pb-2 flex items-center justify-between"><h2 className="font-extrabold text-lg">{title}</h2><button type="button" aria-label={tr('Close')} onClick={onClose} className="p-2"><Icons.X/></button></header>
       {game?.phase==='finished'?<nav className="flex gap-2 mb-3"><Button variant={tab==='history'?'primary':'secondary'} onClick={()=>setTab('history')}>{phrase('Replay','Повтор','Повтор')}</Button><Button variant={tab==='stats'?'primary':'secondary'} onClick={()=>setTab('stats')}>{phrase('Statistics','Статистика','Статистика')}</Button></nav>:null}
       {error?<p className="text-xs text-secondary mb-2">{phrase('History is temporarily unavailable.','История временно недоступна.','Історія тимчасово недоступна.')} <button className="underline" onClick={()=>load(undefined)}>{phrase('Retry','Повторить','Повторити')}</button></p>:null}
-      {tab==='stats'?<Stats stats={page?.stats} players={players} partial={page?.partial} archipelago={isArchipelago(game)} citadel={isCitadel(game)} discovery={hasModule(game,'discovery')} dynasties={hasModule(game,'dynasties')}/>:<>
+      {tab==='stats'?<Stats stats={page?.stats} players={players} partial={page?.partial} archipelago={isArchipelago(game)} citadel={isCitadel(game)} discovery={hasModule(game,'discovery')} dynasties={hasModule(game,'dynasties')} industry={hasModule(game,'industry')}/>:<>
         <p className="text-xs text-on-surface-variant pb-2">{phrase('Saved on the server. Choose any recorded action to view the board.','Сохранено на сервере. Выберите действие, чтобы увидеть карту.','Збережено на сервері. Виберіть дію, щоб побачити карту.')}</p>
         {page?.partial?<p className="text-xs mb-2">{phrase('This game started before history was available.','Эта игра началась до появления истории.','Ця гра почалася до появи історії.')}</p>:null}
         {page?.first>1?<p className="text-xs mb-2">{phrase('Earliest moves expired from the replay window.','Самые ранние ходы вышли из окна повтора.','Найраніші ходи вийшли з вікна повтору.')}</p>:null}

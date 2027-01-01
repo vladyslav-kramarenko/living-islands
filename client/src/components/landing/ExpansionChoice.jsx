@@ -16,7 +16,7 @@ export function CitadelRules(){
   </div>;
 }
 
-export const moduleLabel=id=>id==='dynasties'?phrase('Trading Dynasties','Торговые династии','Торгові династії'):id==='discovery'?phrase('Age of Discovery','Эпоха открытий','Епоха відкриттів'):id==='nature'?phrase('Living Nature','Живая природа','Жива природа'):modeLabel(id);
+export const moduleLabel=id=>id==='industry'?phrase('Industrial Era','Промышленная эпоха','Промислова епоха'):id==='dynasties'?phrase('Trading Dynasties','Торговые династии','Торгові династії'):id==='discovery'?phrase('Age of Discovery','Эпоха открытий','Епоха відкриттів'):id==='nature'?phrase('Living Nature','Живая природа','Жива природа'):modeLabel(id);
 export function NatureRules(){
   useLanguage();
   return <div className="rounded-lg bg-surface-low px-3 py-2 text-xs text-on-surface-variant" data-mode-rules="nature">
@@ -35,8 +35,12 @@ export function DynastyRules(){
     {phrase('Three public contracts. Deliver the four pictured resources on your main turn to earn 1 point; each order is immediately replaced. One delivery per turn, up to two per player. Regular trade stays unchanged.','Три общих контракта. В свой ход сдайте четыре указанных ресурса и получите 1 очко. Выполненный заказ сразу заменяется. Одна поставка за ход, максимум две на игрока. Обычный обмен не меняется.','Три спільні контракти. У свій хід здайте чотири вказані ресурси й отримайте 1 очко. Виконане замовлення одразу замінюється. Одна поставка за хід, максимум дві на гравця. Звичайний обмін не змінюється.')}
   </div>;
 }
+export function IndustryRules(){
+  useLanguage();
+  return <div className="rounded-lg bg-surface-low px-3 py-2 text-xs text-on-surface-variant" data-mode-rules="industry">{phrase('Build one permanent workshop. Choose its specialization; from the next turn, exchange the two different pictured inputs for one output if the bank has it. Once per own main turn. No points for the workshop.','Постройте одну мастерскую и выберите специализацию. Со следующего хода обменивайте два разных указанных ресурса на один при наличии в банке. Один раз за свой ход. Мастерская не даёт очков.','Побудуйте одну майстерню й оберіть спеціалізацію. З наступного ходу обмінюйте два різні вказані ресурси на один за наявності в банку. Один раз за свій хід. Майстерня не дає очок.')}</div>;
+}
 export function ModuleRules({id}){
-  return id==='archipelago'?<ArchipelagoRules/>:id==='citadel'?<CitadelRules/>:id==='nature'?<NatureRules/>:id==='discovery'?<DiscoveryRules/>:id==='dynasties'?<DynastyRules/>:null;
+  return id==='archipelago'?<ArchipelagoRules/>:id==='citadel'?<CitadelRules/>:id==='nature'?<NatureRules/>:id==='discovery'?<DiscoveryRules/>:id==='dynasties'?<DynastyRules/>:id==='industry'?<IndustryRules/>:null;
 }
 export function ExpansionChoice({modules=[],onChange,disabled=false}){
   useLanguage();
@@ -44,6 +48,7 @@ export function ExpansionChoice({modules=[],onChange,disabled=false}){
     archipelago:phrase('Sea routes and island discovery','Морские маршруты и освоение островов','Морські маршрути й освоєння островів'),
     citadel:phrase('City projects and defense','Развитие и защита городов','Розвиток і захист міст'),
     discovery:phrase('Hidden islands and survey expeditions','Неизведанные острова и экспедиции','Невідомі острови й експедиції'),
+    industry:phrase('Specialized workshops and processing','Мастерские и переработка','Майстерні та переробка'),
     dynasties:phrase('Public cargo contracts','Торговые контракты','Торгові контракти'),
     nature:phrase('Changing weather and harvest bonuses','Меняющаяся погода и бонусы добычи','Мінлива погода й бонуси видобутку'),
   };

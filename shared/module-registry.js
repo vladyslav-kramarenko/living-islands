@@ -4,13 +4,14 @@
  * capability version; newer clients can still join older rooms. */
 import {normalizeMode,modeFromExpansions} from './expansion-rules.js';
 
-export const MODULE_PROTOCOL_VERSION=3;
+export const MODULE_PROTOCOL_VERSION=4;
 export const MODULE_REGISTRY=Object.freeze([
   Object.freeze({id:'archipelago',minCapability:0}),
   Object.freeze({id:'citadel',minCapability:0}),
   Object.freeze({id:'nature',minCapability:1}),
   Object.freeze({id:'discovery',minCapability:2}),
   Object.freeze({id:'dynasties',minCapability:3}),
+  Object.freeze({id:'industry',minCapability:4}),
 ]);
 export const MODULE_IDS=Object.freeze(MODULE_REGISTRY.map(m=>m.id));
 export function moduleIds(game){

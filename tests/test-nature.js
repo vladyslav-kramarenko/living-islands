@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import * as GL from '../shared/gameLogic.js';
-import {MODULE_IDS,MODULE_PROTOCOL_VERSION,moduleIds,normalizeGameModules,legacyModeFor,canReadModules} from '../shared/module-registry.js';
+import {MODULE_REGISTRY,MODULE_IDS,MODULE_PROTOCOL_VERSION,moduleIds,normalizeGameModules,legacyModeFor,canReadModules} from '../shared/module-registry.js';
 import {weatherForGame,WEATHER_CYCLE} from '../shared/nature-rules.js';
 import {isArchipelago,isCitadel} from '../shared/expansion-rules.js';
 import {validate} from '../party/validate.js';
@@ -9,7 +9,7 @@ const pid=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const create=(ids=[],n=2,extra={})=>GL.createGame('NATURE',{id:pid(0),name:'Host',secret:'private'},n>4,false,{dice:'balanced',...extra},undefined,1,ids,MODULE_PROTOCOL_VERSION);
 
 // v1 rooms remain compatible after introducing later modules.
-const V1_IDS=MODULE_IDS.filter(id=>!['discovery','dynasties'].includes(id));
+const V1_IDS=MODULE_REGISTRY.filter(m=>m.minCapability<=1).map(m=>m.id);
 for(let bits=0;bits<2**V1_IDS.length;bits++){
   const ids=V1_IDS.filter((_,i)=>bits&(1<<i));
   const reversed=[...ids].reverse();
