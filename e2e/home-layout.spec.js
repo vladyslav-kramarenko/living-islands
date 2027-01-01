@@ -8,9 +8,14 @@ async function assertFits(page){
   const home=page.locator('.home-screen');
   await expect(home).toHaveAttribute('data-home-mode','menu');
   await expect.poll(()=>home.evaluate(el=>{
-    const controls=[...el.querySelectorAll('.home-menu-button,.home-resume,.home-recent-controls button,.home-utilities select,.home-version-link')];
+    const controls=[...el.querySelectorAll('.home-menu-button,.home-resume,.home-recent-controls button,.home-version select,.home-version-link,.home-install-trigger')];
     const r=el.getBoundingClientRect();
-    return el.scrollHeight<=el.clientHeight+1&&el.scrollWidth<=el.clientWidth+1&&
+    const [create,join]=el.querySelectorAll('.home-menu-button');
+    const a=create.getBoundingClientRect(),b=join.getBoundingClientRect();
+    const language=el.querySelector('.home-version select').getBoundingClientRect();
+    const artwork=el.querySelector('.home-scene').getBoundingClientRect();
+    return Math.abs(a.top-b.top)<1&&Math.abs(a.width-b.width)<1&&b.left>a.right&&language.top>=artwork.bottom-1&&
+      el.scrollHeight<=el.clientHeight+1&&el.scrollWidth<=el.clientWidth+1&&
       document.documentElement.scrollHeight<=window.innerHeight+1&&
       document.documentElement.scrollWidth<=window.innerWidth+1&&
       controls.every(c=>{
@@ -25,7 +30,7 @@ test('decorative one-screen home with responsive menu and all saved seats',async
   await page.goto('/');
   const home=page.locator('.home-screen');
   const art=page.locator('[data-home-island]');
-  const language=page.locator('.home-utilities select');
+  const language=page.locator('.home-version select');
   await expect(art).toHaveAttribute('data-home-island','realistic');
   await expect(art.locator('[data-hex]')).toHaveCount(7);
   await expect(art.locator('[data-terrain-photo]')).toHaveCount(7);
@@ -91,6 +96,6 @@ test('decorative one-screen home with responsive menu and all saved seats',async
   await expect(home).toHaveAttribute('data-home-mode','create');
   await expect(home.locator('input[autocomplete=nickname]')).toBeVisible();
   await page.getByRole('button',{name:'Назад',exact:true}).tap();
-  await page.getByRole('button',{name:'Присоединиться',exact:true}).tap();
+  await page.getByRole('button',{name:'Войти по коду',exact:true}).tap();
   await expect(home.locator('input[placeholder=XXXXXX]')).toBeVisible();
 });

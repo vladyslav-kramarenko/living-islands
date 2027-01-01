@@ -25,7 +25,7 @@ test.describe('leaving a game', () => {
     await expect(confirm, 'leaving must ask for confirmation').toBeVisible({ timeout: 5000 });
     await confirm.tap();
 
-    await expect(page.getByRole('button', { name: /Plan an Expedition|Host a game/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Create game|Host a game/ })).toBeVisible();
     const removed = await waitFor(() => table.view?.players.length === before - 1, 8000);
     expect(removed, 'the host seat must be removed from the lobby (no ghost seat)').toBeTruthy();
     // Host handoff: the remaining bot can start... once there are 2 players.
