@@ -51,12 +51,14 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
     if(tradeReceipt?.status==='completed'&&tradeReceipt.role==='proposer')
       setActiveTab(tab=>tab==='trade'?'board':tab);
   },[tradeReceipt?.id]);
-  const [panelLayout,setPanelLayout]=useState(()=>localStorage.getItem('islands-panel-layout')==='side'?'side':'bottom');
-  const togglePanelLayout=()=>setPanelLayout(current=>{
-    const next=current==='side'?'bottom':'side';
-    localStorage.setItem('islands-panel-layout',next);
-    return next;
+  const [panelLayout,setPanelLayout]=useState(()=>{
+    try{
+      const saved=localStorage.getItem('islands-panel-layout');
+      // Existing right-hand panel preference migrates to the new right rail.
+      return saved==='side'?'right':['bottom','top','left','right'].includes(saved)?saved:'bottom';
+    }catch{return 'bottom';}
   });
+  useEffect(()=>{try{localStorage.setItem('islands-panel-layout',panelLayout);}catch{}},[panelLayout]);
 
   // Confirm Move (#7) — placements are PROVISIONAL on the client until Confirm.
   //
@@ -419,7 +421,7 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
           </div>
           <div className="islands-header-actions">
             <FullscreenToggle notify={pushNotification}/>
-            <SettingsMenu onLeave={onLeave} roomCode={roomCode} panelLayout={panelLayout} togglePanelLayout={togglePanelLayout}/>
+            <SettingsMenu onLeave={onLeave} roomCode={roomCode} panelLayout={panelLayout} setPanelLayout={setPanelLayout}/>
           </div>
         </div>
 
@@ -494,7 +496,7 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
       {tradeReceipt&&!spectator ? <TradeReceipt receipt={tradeReceipt} onClose={dismissTradeReceipt}/> : null}
 
       {activeTab === 'trade' ? (
-        <div inert={!online || undefined}>
+        <div className="islands-portal-host" inert={!online || undefined}>
         <TradePanel
           me={me}
           game={game}
@@ -527,7 +529,7 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
         />
       ) : null}
       {activeTab === 'cards' ? (
-        <div inert={!online || undefined}>
+        <div className="islands-portal-host" inert={!online || undefined}>
         <DevCardPanel
           me={me}
           game={game}
@@ -947,7 +949,7 @@ function FullscreenToggle({notify}) {
 
 // ---------- Settings dropdown ------------------------------------------
 
-function SettingsMenu({ onLeave, roomCode, panelLayout, togglePanelLayout }) {
+function SettingsMenu({ onLeave, roomCode, panelLayout, setPanelLayout }) {
   useLanguage();
   const [open,setOpen]=useState(false);
   const trigger=useRef(null);
@@ -963,14 +965,8 @@ function SettingsMenu({ onLeave, roomCode, panelLayout, togglePanelLayout }) {
     <button ref={trigger} type="button" aria-label={tr('Settings')} aria-expanded={open} onClick={()=>setOpen(v=>!v)} className="settings-trigger"><Icons.Settings size={20}/></button>
     {open&&<section data-settings-dropdown className="settings-desk" aria-label={tr('Settings')}>
       <header className="settings-header"><div className="settings-title"><h2>{tr('Settings')}</h2><small>{tr('ROOM')} {roomCode}</small></div><button type="button" className="settings-close" aria-label={tr('Close')} onClick={()=>{setOpen(false);trigger.current?.focus();}}><Icons.X size={19}/></button></header>
-      <div className="settings-quick">
-        <LanguageSwitch/>
-        <button type="button" className="settings-panel-toggle" onClick={()=>{togglePanelLayout();setOpen(false);}}
-          aria-label={panelLayout==='bottom'?phrase('Move panels to side','Панель сбоку','Панель збоку'):phrase('Move panels to bottom','Панель снизу','Панель знизу')}>
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/>{panelLayout==='bottom'?<path d="M15 4v16M17 8h2m-2 4h2"/>:<path d="M3 14h18M7 17h3m4 0h3"/>}</svg>
-          {panelLayout==='bottom'?phrase('Panels on side','Панель сбоку','Панель збоку'):phrase('Panels at bottom','Панель снизу','Панель знизу')}
-        </button>
-      </div>
+      <div className="settings-quick"><LanguageSwitch/></div>
+      <ControlLayoutPicker selected={panelLayout} onSelect={next=>{setPanelLayout(next);setOpen(false);trigger.current?.focus();}}/>
       <ArtPreference/>
       <div className="settings-controls">
         <MotionPreference/>
@@ -979,6 +975,33 @@ function SettingsMenu({ onLeave, roomCode, panelLayout, togglePanelLayout }) {
       <button type="button" className="settings-leave" onClick={()=>{setOpen(false);onLeave();}}><Icons.ArrowLeft size={18}/>{tr('Leave expedition')}</button>
     </section>}
   </div>;
+}
+
+// Four positions use the same navigation, not duplicate control instances.
+function ControlLayoutPicker({selected,onSelect}){
+  const heading=phrase('Control layout','Расположение управления','Розташування керування');
+  const layouts=[
+    ['bottom',phrase('Bottom','Снизу','Знизу'),phrase('Controls at bottom','Управление снизу','Керування знизу')],
+    ['top',phrase('Top','Сверху','Зверху'),phrase('Controls at top','Управление сверху','Керування зверху')],
+    ['left',phrase('Left','Слева','Зліва'),phrase('Controls on left','Управление слева','Керування зліва')],
+    ['right',phrase('Right','Справа','Справа'),phrase('Controls on right','Управление справа','Керування справа')],
+  ];
+  const bars={bottom:[5,19,30,4],top:[5,7,30,4],left:[5,7,4,16],right:[31,7,4,16]};
+  return <fieldset className="settings-layout-picker">
+    <legend>{heading}</legend>
+    <div className="settings-layout-options">
+      {layouts.map(([id,label,accessible])=>{
+        const [x,y,w,h]=bars[id];
+        return <button type="button" key={id} data-control-layout={id} className="settings-layout-choice" aria-label={accessible} aria-pressed={selected===id} onClick={()=>onSelect(id)}>
+          <svg viewBox="0 0 40 28" width="40" height="28" fill="none" aria-hidden="true">
+            <rect x="2" y="2" width="36" height="24" rx="3" stroke="currentColor" strokeWidth="1.3" opacity=".7"/>
+            <path d="M5 5h30" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" opacity=".42"/>
+            <rect x={x} y={y} width={w} height={h} rx="1.6" fill="currentColor"/>
+          </svg><span>{label}</span>
+        </button>;
+      })}
+    </div>
+  </fieldset>;
 }
 
 // Read-only visual reference. The same engine constants validate purchases.

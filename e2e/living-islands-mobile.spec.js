@@ -142,13 +142,13 @@ test('map zoom, living tiles and language switching work on a phone', async ({pa
   await expect.poll(async()=> (await page.locator('.island-map').boundingBox()).width).toBeGreaterThan(1400);
   await page.screenshot({path:test.info().outputPath('living-islands-desktop.png')});
   await settings.click();
-  await page.getByRole('button',{name:'Move panels to side'}).click();
-  await expect(page.locator('.islands-shell')).toHaveAttribute('data-panel-layout','side');
+  await page.getByRole('button',{name:'Controls on right'}).click();
+  await expect(page.locator('.islands-shell')).toHaveAttribute('data-panel-layout','right');
   const sideMap=await page.locator('.island-map').boundingBox();
-  const sidePanel=await page.locator('.game-resource-hud').boundingBox();
-  expect(sideMap.x+sideMap.width).toBeLessThanOrEqual(sidePanel.x);
+  const sidePanel=await page.locator('.game-bottom-nav').boundingBox();
+  expect(sideMap.x+sideMap.width).toBeLessThanOrEqual(sidePanel.x+1);
   await settings.click();
-  await page.getByRole('button',{name:'Move panels to bottom'}).click();
+  await page.getByRole('button',{name:'Controls at bottom'}).click();
   await expect.poll(async()=> (await page.locator('.island-map').boundingBox()).width).toBeGreaterThan(1400);
   // No clipped header/controls on a narrow phone, including setup actions.
   await page.setViewportSize({width:320,height:580});
@@ -303,4 +303,56 @@ test('large map selection is sent to the server and renders 30 tiles', async ({p
   await expect(page.locator(`[data-resource-flight="${h.resource}"]`)).toHaveCount(1);
   await expect(page.locator('[data-resource-flight]').first()).toHaveAttribute('data-resource-amount','1');
   await expect(page.locator('[data-roll-cinematic]')).toHaveCount(0,{timeout:4000});
+});
+
+test('four control positions fit, remain functional and survive reload',async({page,app,tableFor})=>{
+  await page.addInitScript(()=>{if(!localStorage.getItem('islands-panel-layout'))localStorage.setItem('islands-panel-layout','side');});
+  const session=await app.createGame(),table=tableFor(session.roomCode);
+  table.uiPlayerId=session.playerId;
+  await table.addBots(2);await app.tapStart();
+  expect(await waitFor(()=>table.view?.phase==='setup',10000)).toBeTruthy();
+  const shell=page.locator('.islands-shell'),nav=page.locator('.game-bottom-nav'),settings=page.getByRole('button',{name:'Settings',exact:true});
+  await expect(shell).toHaveAttribute('data-panel-layout','right');
+  const choose=async position=>{
+    await settings.click();
+    const picker=page.locator('.settings-layout-picker');
+    await expect(picker.locator('button')).toHaveCount(4);
+    await expect(picker.locator('button[aria-pressed=true]')).toHaveCount(1);
+    await picker.locator('[data-control-layout='+position+']').click();
+    await expect(shell).toHaveAttribute('data-panel-layout',position);
+    await expect(settings).toHaveAttribute('aria-expanded','false');
+  };
+  const check=position=>shell.evaluate((el,position)=>{
+    const board=el.querySelector('.islands-board-pane').getBoundingClientRect(),header=el.querySelector('.islands-header').getBoundingClientRect();
+    const nav=el.querySelector('.game-bottom-nav'),n=nav.getBoundingClientRect(),res=el.querySelector('.game-resource-hud').getBoundingClientRect();
+    const buttons=[...nav.querySelectorAll('button')].map(b=>b.getBoundingClientRect());
+    const within=r=>r.left>=-1&&r.right<=innerWidth+1&&r.top>=-1&&r.bottom<=innerHeight+1;
+    const order=position==='top'?header.bottom<=n.top+1&&n.bottom<=board.top+1:
+      position==='bottom'?board.bottom<=n.top+1:
+      position==='left'?n.right<=board.left+1:n.left>=board.right-1;
+    const oneLine=buttons.every(r=>position==='left'||position==='right'?Math.abs(r.x-buttons[0].x)<2:Math.abs(r.y-buttons[0].y)<2);
+    return {order,oneLine,allInView:[board,n,res,...buttons].every(within),mapPositive:board.width>100&&board.height>70,buttons:buttons.length===6,resourceBelow:res.top>=board.bottom-1,navFits:nav.scrollHeight<=nav.clientHeight+1&&nav.scrollWidth<=nav.clientWidth+1};
+  },position);
+  for(const size of [{width:320,height:580},{width:393,height:740},{width:740,height:360},{width:1440,height:900}]){
+    await page.setViewportSize(size);
+    for(const position of ['bottom','top','left','right']){
+      await choose(position);
+      await expect.poll(()=>check(position)).toEqual({order:true,oneLine:true,allInView:true,mapPositive:true,buttons:true,resourceBelow:true,navFits:true});
+    }
+  }
+  await page.setViewportSize({width:393,height:740});
+  await choose('left');
+  await nav.getByRole('button',{name:'Trade',exact:true}).click();
+  await expect(page.getByRole('dialog',{name:'Marketplace'})).toBeVisible();
+  await page.getByRole('dialog',{name:'Marketplace'}).getByRole('button',{name:'Close'}).click();
+  await expect(nav.getByRole('button',{name:'Board',exact:true})).toHaveAttribute('aria-current','page');
+  await page.reload();
+  await expect(shell).toHaveAttribute('data-panel-layout','left',{timeout:15000});
+  await expect.poll(()=>check('left')).toEqual({order:true,oneLine:true,allInView:true,mapPositive:true,buttons:true,resourceBelow:true,navFits:true});
+  await settings.click();
+  await expect(page.locator('[data-control-layout=left]')).toHaveAttribute('aria-pressed','true');
+  await page.getByRole('combobox',{name:'Language'}).selectOption('ru');
+  await expect(page.getByRole('button',{name:'Управление справа'})).toBeVisible();
+  await page.getByRole('combobox',{name:'Язык'}).selectOption('uk');
+  await expect(page.getByRole('button',{name:'Керування зліва'})).toBeVisible();
 });
