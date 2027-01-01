@@ -31,7 +31,7 @@ test('compact mobile offer, visual cost reference and fullscreen',async({page,ap
   await page.getByRole('button',{name:'Trade',exact:true}).tap();
   const market=page.getByRole('dialog',{name:'Marketplace'});
   await market.getByRole('tab',{name:'With Players'}).tap();
-  await expect(market.locator('.trade-resource-grid')).toHaveCount(2);
+  await expect(market.locator('.trade-matrix-row')).toHaveCount(5);
   await expect(market.getByRole('button',{name:'Offer to everyone'})).toBeDisabled();
   await market.getByRole('button',{name:'Close'}).tap();
 
@@ -63,9 +63,9 @@ test('compact mobile offer, visual cost reference and fullscreen',async({page,ap
   await expect(offer).toHaveCount(0);
   await page.locator('.trade-minimized').tap();
   await offer.getByRole('button',{name:'Встречное',exact:true}).tap();
-  await expect(offer.locator('.trade-resource-grid')).toHaveCount(2);
+  await expect(offer.locator('.trade-matrix-row')).toHaveCount(5);
   await offer.getByRole('button',{name:'Вы отдаёте: Добавить Кирпич'}).tap();
-  await expect(offer.locator('.trade-give .trade-builder-tile').first().locator('.trade-qty')).toHaveText('2');
+  await expect(offer.locator('.trade-give.trade-stepper[data-resource=brick] .trade-stepper-count')).toHaveText('2');
   await offer.getByRole('button',{name:'Отмена',exact:true}).tap();
   show('inadequate-offer',{brick:4});
   await expect(offer.getByRole('button',{name:'Принять',exact:true})).toBeDisabled();
@@ -176,4 +176,72 @@ test('bank market fits one screen before and after selecting resources',async({p
   await get('brick').tap();
   await expect(submit).toBeDisabled();
   await expect.poll(fits).toBe(true);
+});
+
+test('player market composition fits mobile without scrolling and preserves draft in preferences',async({page,app,tableFor})=>{
+  const session=await app.createGame();
+  const table=tableFor(session.roomCode);
+  table.uiPlayerId=session.playerId;
+  await table.addBots(2);
+  await app.tapStart();
+  expect(await waitFor(()=>table.view?.phase==='setup',10000)).toBeTruthy();
+  await expect(page.locator('.island-map')).toBeVisible();
+  const state=structuredClone(table.view),myIndex=table.uiIndex;
+  state.myIndex=myIndex;state.currentPlayerIndex=myIndex;state.phase='playing';state.turnPhase='main';state.hasRolledThisTurn=true;state.tradeOffer=null;
+  state.players[myIndex].resources={brick:3,lumber:0,wool:1,grain:1,ore:2};
+  app.sockets[0].send(JSON.stringify({type:'gameState',state}));
+  await page.setViewportSize({width:320,height:568});
+  await page.getByRole('button',{name:'Trade',exact:true}).tap();
+  const market=page.getByRole('dialog',{name:'Marketplace'});
+  await market.getByRole('tab',{name:'With Players'}).tap();
+  const give=r=>market.locator('.trade-give.trade-stepper[data-resource='+r+']');
+  const want=r=>market.locator('.trade-get.trade-stepper[data-resource='+r+']');
+  const add=s=>s.locator('.trade-stepper-add'),remove=s=>s.locator('.trade-stepper-remove');
+  const submit=market.getByRole('button',{name:'Offer to everyone'});
+  const fits=()=>market.evaluate(el=>{
+    const body=el.querySelector('.trade-player-content'),footer=el.querySelector('.trade-player-footer');
+    const b=body.getBoundingClientRect(),f=footer.getBoundingClientRect(),panel=el.getBoundingClientRect();
+    return body.scrollHeight<=body.clientHeight+1&&body.scrollTop===0&&
+      [...el.querySelectorAll('.trade-stepper button')].every(btn=>{
+        const r=btn.getBoundingClientRect();
+        return r.top>=b.top-1&&r.bottom<=b.bottom+1&&r.width>=40&&r.height>=44;
+      })&&f.top>=b.bottom-1&&f.bottom<=panel.bottom+1&&panel.bottom<=window.innerHeight+1&&panel.top>=-1&&panel.x>=0&&panel.right<=window.innerWidth+1;
+  });
+  await expect(submit).toBeDisabled();
+  await expect.poll(fits).toBe(true);
+  await expect(add(give('lumber'))).toBeDisabled();
+  await add(give('brick')).tap();
+  await add(give('brick')).tap();
+  await expect(give('brick').locator('output')).toHaveText('2');
+  await expect(add(want('brick'))).toBeDisabled();
+  await add(want('ore')).tap();
+  await expect(submit).toBeEnabled();
+  await remove(give('brick')).tap();
+  await expect(give('brick').locator('output')).toHaveText('1');
+  await market.locator('.trade-timeout select').selectOption('30');
+  await market.getByRole('button',{name:'Incoming trade preferences'}).tap();
+  await expect(market.getByRole('heading',{name:'Incoming trade preferences'})).toBeVisible();
+  await market.getByRole('button',{name:'Back to trade'}).tap();
+  await expect(give('brick').locator('output')).toHaveText('1');
+  await expect(want('ore').locator('output')).toHaveText('1');
+  await expect(market.locator('.trade-timeout select')).toHaveValue('30');
+  for(const size of [{width:320,height:568},{width:360,height:620},{width:393,height:740},{width:740,height:360}]){
+    await page.setViewportSize(size);
+    await expect.poll(fits).toBe(true);
+    await expect(submit).toBeEnabled();
+  }
+  await remove(want('ore')).tap();
+  await expect(submit).toBeDisabled();
+  await expect.poll(fits).toBe(true);
+  await market.getByRole('button',{name:'Close'}).tap();
+  await page.getByRole('button',{name:'Settings',exact:true}).tap();
+  await page.getByRole('combobox',{name:'Language'}).selectOption('ru');
+  await page.locator('[data-settings-menu] > button').tap();
+  await page.setViewportSize({width:320,height:568});
+  await page.locator('.game-bottom-nav').getByRole('button',{name:'Обмен',exact:true}).tap();
+  await page.locator('.trade-market').getByRole('tab',{name:/игроками/i}).tap();
+  await expect.poll(()=>page.locator('.trade-market').evaluate(el=>{
+    const body=el.querySelector('.trade-player-content');
+    return body.scrollHeight<=body.clientHeight+1&&body.scrollTop===0;
+  })).toBe(true);
 });
