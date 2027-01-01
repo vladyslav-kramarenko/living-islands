@@ -41,6 +41,8 @@ import { isArchipelago, isCitadel, isSea, isMainLand, isRemoteLand, archipelagoP
 import { normalizeGameModules, hasModule } from './module-registry.js';
 import { createDiscoveryAtlas, publicDiscovery, canSurvey, surveyCount, SURVEY_COST, ISLAND_TYPES } from './discovery-rules.js';
 export {canSurvey} from './discovery-rules.js';
+import {createDynasties, publicDynasties, canFulfillContract, recordContract, contractCount} from './dynasty-rules.js';
+export {canFulfillContract} from './dynasty-rules.js';
 import { applyNatureBonus } from './nature-rules.js';
 export { routeKindForEdge } from './expansion-rules.js';
 import { CITY_PROJECTS, newCityState, newCitadelState, cityYield, projectBlocked, advanceCitadelRaid } from './citadel-rules.js';
@@ -1024,6 +1026,7 @@ export function createGame(gameId, hostPlayer, isExtended = false, enableSpecial
     ...modeInfo,
     ...(isCitadel(modeInfo)?{citadel:newCitadelState()}:{}),
     ...(hasModule(modeInfo,'discovery')?{discovery:createDiscoveryAtlas(isExtended,secureRandom)}:{}),
+    ...(hasModule(modeInfo,'dynasties')?{dynasties:createDynasties()}:{}),
     hostId: hostPlayer.id, // stable across the seat shuffle in startGame
     phase: 'waiting', // waiting, setup, playing, finished
     setupPhase: 0, // 0: first settlements, 1: second settlements (reverse)
@@ -1940,6 +1943,19 @@ export function surveySite(game,playerId,siteId) {
   player.victoryPoints+=point;
   checkWinner(game);
   return {success:true,siteId,type:site.type,resource:site.samplePaid?resource:null,point,count};
+}
+
+/** A contract permanently returns four specified cards to the bank for
+ * one public point. Do not accept a claimed price or offer type from clients. */
+export function fulfillContract(game,playerId,contractId){
+  const checked=canFulfillContract(game,playerId,contractId);
+  if(!checked.valid)return {success:false,error:checked.error};
+  const player=game.players.find(p=>p.id===playerId);
+  deductResources(player,checked.cost);
+  recordContract(game.dynasties,checked.offer,playerId,game.turnNumber);
+  player.victoryPoints++;
+  checkWinner(game);
+  return {success:true,contractId,kind:checked.offer.kind,point:1,count:contractCount(game.dynasties,playerId)};
 }
 
 // ============================================================================
@@ -2881,11 +2897,12 @@ export function getPlayerView(game, playerId) {
   
   // The balanced-dice deck stays on the server: knowing it would tell you
   // the coming rolls.
-  const { diceDeck: _diceDeck, discovery: _secretAtlas, ...shared } = game;
+  const { diceDeck: _diceDeck, discovery: _secretAtlas, dynasties: _contracts, ...shared } = game;
   
   const view = {
     ...shared,
     ...(_secretAtlas?{discovery:publicDiscovery(_secretAtlas)}:{}),
+    ...(_contracts?{dynasties:publicDynasties(_contracts)}:{}),
     players: game.players.map((p, idx) => publicPlayer(p, isGameOver || idx === playerIndex)),
     devCardDeck: game.devCardDeck.length,
     myIndex: playerIndex,

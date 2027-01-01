@@ -161,6 +161,18 @@ function chooseSurvey(view,id,difficulty,seed){
   const pick=candidates[seed%candidates.length];
   return action('surveySite',{siteId:pick.id});
 }
+// Contracts compete with construction rather than blindly consuming the hand.
+// Near a win, prefer an immediately affordable point. Otherwise preserve
+// resources for legal construction when the bot has few spare cards.
+function chooseContract(view,id,difficulty,seed){
+  const me=view.players[view.myIndex];
+  if(!view.dynasties||!me||typeof me.resources!=='object')return null;
+  const nearWin=(me.victoryPoints??0)>=(view.settings?.victoryPoints??10)-1;
+  if(!nearWin&&(Object.values(me.resources).reduce((s,n)=>s+n,0)<6||(difficulty==='easy'&&seed%3!==0)))return null;
+  const valid=view.dynasties.offers.map(o=>GL.canFulfillContract(view,id,o.id)).filter(c=>c.valid);
+  valid.sort((a,b)=>Object.entries(b.cost).reduce((s,[r,n])=>s+me.resources[r]-n,0)-Object.entries(a.cost).reduce((s,[r,n])=>s+me.resources[r]-n,0));
+  return valid.length?action('fulfillContract',{contractId:valid[0].offer.id}):null;
+}
 /** No private state except the bot's own turn memory is needed by a decision. */
 export function planBotAction(view,work,difficulty,{seed=Date.now(),proposedTrade=false}={}){
   const brain=createBrain(difficulty,seed);
@@ -185,7 +197,7 @@ export function planBotAction(view,work,difficulty,{seed=Date.now(),proposedTrad
       const stealFromPlayerId=difficulty==='hard'?withCards[0]?.id:brain.chooseSteal(candidates);
       return action('moveRobber',{hexKey,...(stealFromPlayerId?{stealFromPlayerId}:{})});
     }
-    case 'main':return chooseSurvey(view,id,difficulty,seed)??chooseCityProject(view,id,difficulty,seed)??brain.mainAction(view,id)??action('endTurn');
+    case 'main':return chooseContract(view,id,difficulty,seed)??chooseSurvey(view,id,difficulty,seed)??chooseCityProject(view,id,difficulty,seed)??brain.mainAction(view,id)??action('endTurn');
     case 'special':return chooseCityProject(view,id,difficulty,seed)??brain.specialBuildAction(view,id)??action('endSpecialBuild');
     case 'respond':return action('respondToTrade',{accept:brain.respondToTrade(view)});
     case 'counter':{

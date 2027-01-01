@@ -334,6 +334,11 @@ html[data-islands-motion=off] .li-dice-overlay{display:grid!important}
    actual build map stays unobstructed and keeps its camera and gestures. */
 .island-module-tools{position:absolute;left:8px;top:8px;z-index:5;display:flex;align-items:center;gap:4px;pointer-events:none}
 .island-module-tools .nature-weather-chip{position:static;pointer-events:auto}
+.dynasty-chip[data-ready=true]{border-color:#efcf80;background:#284f4b}
+.dynasty-contract{display:flex;align-items:center;gap:8px;min-height:66px;border:2px solid #d2c9af;border-radius:12px;background:#f4efdf;color:#244b40;padding:7px 9px;touch-action:manipulation}
+.dynasty-contract[aria-pressed=true]{border-color:#2d6955;background:#dfebd8;box-shadow:inset 0 0 0 1px #2d6955}
+.dynasty-contract:disabled{opacity:.52;cursor:default}
+.dynasty-contract:focus-visible,.dynasty-chip:focus-visible{outline:2px solid #c29944;outline-offset:2px}
 .discovery-chart-chip{display:flex;align-items:center;gap:5px;padding:4px 8px;min-height:44px;border:1px solid #fff0c980;border-radius:12px;background:#193d42d9;color:#fff1ce;font-size:12px;pointer-events:auto;touch-action:manipulation;box-shadow:0 3px 12px #102d3f50}
 .discovery-chart-chip:focus-visible,.discovery-island:focus-visible{outline:2px solid #ffe8a2;outline-offset:2px}
 .discovery-atlas{display:grid;gap:4px;padding:6px;border-radius:12px;background:radial-gradient(ellipse at 20% 30%,#377e88,#16465d);border:1px solid #bca678}

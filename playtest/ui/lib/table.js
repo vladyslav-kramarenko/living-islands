@@ -7,6 +7,7 @@
 
 import { BotClient, sleep } from '../../lib/client.js';
 import { Brain } from '../../lib/brain.js';
+import {MODULE_PROTOCOL_VERSION} from '../../../shared/module-registry.js';
 
 const BOT_NAMES = ['Bram', 'Cora', 'Dax', 'Esme', 'Finn'];
 const STRATS = ['builder', 'trader', 'aggro', 'builder', 'trader'];
@@ -34,7 +35,7 @@ export class Table {
       const isHost = host && k === 0;
       const res = isHost
         ? await bot.client.call('createGame', { playerName: bot.name, ...hostOptions })
-        : await bot.client.call('joinGame', { playerName: bot.name, modeVersion:1, moduleVersion:2 });
+        : await bot.client.call('joinGame', { playerName: bot.name, modeVersion:1, moduleVersion:MODULE_PROTOCOL_VERSION });
       if (!res.ok) throw new Error(`${bot.name} ${isHost ? 'createGame' : 'joinGame'}: ${res.error}`);
       bot.playerId = res.result.playerId;
       this.bots.push(bot);

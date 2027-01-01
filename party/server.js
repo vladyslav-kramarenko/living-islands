@@ -750,6 +750,18 @@ const HANDLERS = {
     this.ack(conn,ackId,result.success,result.success?result:result.error);
   },
 
+  async fulfillContract(conn, {contractId}, ackId) {
+    const playerId=this.requirePlayer(conn,ackId);
+    const game=this.requireGame(conn,ackId);
+    if(!playerId||!game)return;
+    const result=GameLogic.fulfillContract(game,playerId,contractId);
+    if(result.success){
+      await this.persist({type:'contractFulfilled',playerId,contractId:result.contractId});
+      this.broadcastGameState();
+    }
+    this.ack(conn,ackId,result.success,result.success?result:result.error);
+  },
+
   async developCity(conn, {vertexKey,project}, ackId) {
     const playerId=this.requirePlayer(conn,ackId);
     const game=this.requireGame(conn,ackId);

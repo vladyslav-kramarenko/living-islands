@@ -19,6 +19,7 @@ import { HistoryPanel } from '../components/HistoryPanel';
 import { CitadelHUD } from '../components/CitadelHUD';
 import { NatureHUD } from '../components/NatureHUD';
 import { DiscoveryHUD } from '../components/DiscoveryHUD';
+import { DynastyHUD } from '../components/DynastyHUD';
 import { TerrainHexBadge } from '../components/board/TerrainSymbol';
 import { canPlaceSettlement, canPlaceRoad, BUILDING_COSTS } from '../../../shared/gameLogic.js';
 import { isArchipelago, isCitadel, isSea, routeKindForEdge } from '../../../shared/expansion-rules.js';
@@ -449,7 +450,7 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
               toolbarHost={mapToolsHost}
               rollControl={needsRoll ? <MapRollButton onRoll={rollDice} disabled={locked} busy={inFlight}/> : null}
             />
-            <div className="island-module-tools"><NatureHUD game={game}/><DiscoveryHUD game={game} playerId={playerId} client={client} locked={locked||spectator}/></div>
+            <div className="island-module-tools"><NatureHUD game={game}/><DiscoveryHUD game={game} playerId={playerId} client={client} locked={locked||spectator}/><DynastyHUD game={game} playerId={playerId} client={client} locked={locked||spectator}/></div>
             {showEndTurn?<ArmedEndTurn key={game?.turnNumber??currentIndex} onEndTurn={endTurn} disabled={locked} busy={inFlight}/>:null}
           </div>
         ) : (

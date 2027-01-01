@@ -8,8 +8,9 @@ import {nextBotWork,planBotAction,fallbackBotAction,BOT_DIFFICULTIES} from '../p
 
 const pid=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const create=(ids=['discovery'],n=2,extra={})=>GL.createGame('ATLAS',{id:pid(0),name:'Host',secret:'private'},n>4,false,{dice:'balanced',...extra},undefined,1,ids,MODULE_PROTOCOL_VERSION);
-for(let bits=0;bits<2**MODULE_IDS.length;bits++){
-  const ids=MODULE_IDS.filter((_,i)=>bits&(1<<i));
+const V2_IDS=MODULE_IDS.filter(id=>id!=='dynasties');
+for(let bits=0;bits<2**V2_IDS.length;bits++){
+  const ids=V2_IDS.filter((_,i)=>bits&(1<<i));
   const payload={playerName:'Tester',modules:[...ids].reverse(),moduleVersion:2,settings:{clockMode:5415}};
   const wire=validate('createGame',payload);assert(wire.ok);assert.deepEqual(wire.payload.modules,ids);
   assert.equal(validate('createGame',{...payload,moduleVersion:1}).ok,!ids.includes('discovery'));
@@ -21,7 +22,7 @@ for(let bits=0;bits<2**MODULE_IDS.length;bits++){
 for(const value of [null,-1,20,'0',0.5,{},undefined])assert(!validate('surveySite',{siteId:value}).ok);
 for(let id=0;id<20;id++)assert(validate('surveySite',{siteId:id}).ok);
 assert(!validate('createGame',{playerName:'Tester',modules:['discovery'],moduleVersion:1}).ok);
-assert(!validate('createGame',{playerName:'Tester',modules:['discovery'],moduleVersion:3}).ok);
+assert(!validate('createGame',{playerName:'Tester',modules:['discovery'],moduleVersion:MODULE_PROTOCOL_VERSION+1}).ok);
 for(const extended of [false,true]){
   const a=createDiscoveryAtlas(extended,()=>0.41),b=createDiscoveryAtlas(extended,()=>0.71);
   assert.equal(a.sites.length,extended?20:12);

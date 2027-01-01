@@ -9,7 +9,7 @@ const pid=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const create=(ids=[],n=2,extra={})=>GL.createGame('NATURE',{id:pid(0),name:'Host',secret:'private'},n>4,false,{dice:'balanced',...extra},undefined,1,ids,MODULE_PROTOCOL_VERSION);
 
 // v1 rooms remain compatible after introducing later modules.
-const V1_IDS=MODULE_IDS.filter(id=>id!=='discovery');
+const V1_IDS=MODULE_IDS.filter(id=>!['discovery','dynasties'].includes(id));
 for(let bits=0;bits<2**V1_IDS.length;bits++){
   const ids=V1_IDS.filter((_,i)=>bits&(1<<i));
   const reversed=[...ids].reverse();
@@ -35,7 +35,7 @@ for(const payload of [
   {modules:['unknown'],moduleVersion:1},
   {modules:['__proto__'],moduleVersion:1},
   {modules:[{id:'nature'}],moduleVersion:1},
-  {modules:['nature'],moduleVersion:3},
+  {modules:['nature'],moduleVersion:MODULE_PROTOCOL_VERSION+1},
   {modules:['nature']},
   {moduleVersion:1},
   {mode:'combined',modules:['nature'],moduleVersion:1},
@@ -43,7 +43,7 @@ for(const payload of [
 for(const name of ['joinGame','joinAsSpectator','reconnect']){
   const payload=name==='reconnect'?{playerId:pid(0)}:{playerName:'Tester'};
   assert(validate(name,{...payload,moduleVersion:1}).ok);
-  for(const v of [null,0,3,'1',1.1])assert(!validate(name,{...payload,moduleVersion:v}).ok);
+  for(const v of [null,0,MODULE_PROTOCOL_VERSION+1,'1',1.1])assert(!validate(name,{...payload,moduleVersion:v}).ok);
 }
 for(const mode of ['base','archipelago','citadel','combined']){
   const g=GL.createGame('LEGACY',{id:pid(0),name:'Host'},false,false,{},mode,1);
