@@ -38,7 +38,9 @@ import { isClockSetting } from "./turn-clock.js";
 /** Available resource types in the game */
 import { isArchipelago, isCitadel, isSea, isMainLand, isRemoteLand, archipelagoPositions, addChannel, shiftPortVertex, routeKindForEdge } from './expansion-rules.js';
 
-import { normalizeGameModules } from './module-registry.js';
+import { normalizeGameModules, hasModule } from './module-registry.js';
+import { createDiscoveryAtlas, publicDiscovery, canSurvey, surveyCount, SURVEY_COST, ISLAND_TYPES } from './discovery-rules.js';
+export {canSurvey} from './discovery-rules.js';
 import { applyNatureBonus } from './nature-rules.js';
 export { routeKindForEdge } from './expansion-rules.js';
 import { CITY_PROJECTS, newCityState, newCitadelState, cityYield, projectBlocked, advanceCitadelRaid } from './citadel-rules.js';
@@ -1021,6 +1023,7 @@ export function createGame(gameId, hostPlayer, isExtended = false, enableSpecial
     id: gameId,
     ...modeInfo,
     ...(isCitadel(modeInfo)?{citadel:newCitadelState()}:{}),
+    ...(hasModule(modeInfo,'discovery')?{discovery:createDiscoveryAtlas(isExtended,secureRandom)}:{}),
     hostId: hostPlayer.id, // stable across the seat shuffle in startGame
     phase: 'waiting', // waiting, setup, playing, finished
     setupPhase: 0, // 0: first settlements, 1: second settlements (reverse)
@@ -1915,6 +1918,28 @@ export function developCity(game,playerId,vKey,project) {
   else if(project==='repair')c.damaged=false;
   checkWinner(game);
   return {success:true,vertexKey:checked.vertexKey,project};
+}
+
+/** Survey a frontier site once per normal turn. The stored, secret type is
+ * authoritative; costs and sample conservation are settled atomically.
+ * Each pair of successful surveys gives a public VP (maximum two). */
+export function surveySite(game,playerId,siteId) {
+  const checked=canSurvey(game,playerId,siteId);
+  if(!checked.valid)return {success:false,error:checked.error};
+  const site=game.discovery.sites[siteId],type=ISLAND_TYPES[site.type];
+  if(!type)return {success:false,error:'Unknown island'};
+  const player=game.players.find(p=>p.id===playerId);
+  deductResources(player,SURVEY_COST);
+  site.owner=playerId;
+  const resource=type.resource;
+  site.samplePaid=bankCounts(game)[resource]>0;
+  if(site.samplePaid)player.resources[resource]++;
+  game.discovery.lastSurveyTurn=game.turnNumber;
+  const count=surveyCount(game.discovery,playerId);
+  const point=count%2===0?1:0;
+  player.victoryPoints+=point;
+  checkWinner(game);
+  return {success:true,siteId,type:site.type,resource:site.samplePaid?resource:null,point,count};
 }
 
 // ============================================================================
@@ -2856,10 +2881,11 @@ export function getPlayerView(game, playerId) {
   
   // The balanced-dice deck stays on the server: knowing it would tell you
   // the coming rolls.
-  const { diceDeck: _diceDeck, ...shared } = game;
+  const { diceDeck: _diceDeck, discovery: _secretAtlas, ...shared } = game;
   
   const view = {
     ...shared,
+    ...(_secretAtlas?{discovery:publicDiscovery(_secretAtlas)}:{}),
     players: game.players.map((p, idx) => publicPlayer(p, isGameOver || idx === playerIndex)),
     devCardDeck: game.devCardDeck.length,
     myIndex: playerIndex,

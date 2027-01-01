@@ -16,21 +16,28 @@ export function CitadelRules(){
   </div>;
 }
 
-export const moduleLabel=id=>id==='nature'?phrase('Living Nature','Живая природа','Жива природа'):modeLabel(id);
+export const moduleLabel=id=>id==='discovery'?phrase('Age of Discovery','Эпоха открытий','Епоха відкриттів'):id==='nature'?phrase('Living Nature','Живая природа','Жива природа'):modeLabel(id);
 export function NatureRules(){
   useLanguage();
   return <div className="rounded-lg bg-surface-low px-3 py-2 text-xs text-on-surface-variant" data-mode-rules="nature">
     {phrase('Weather changes each full round. The favored resource grants one extra card to each player who harvested it, only if the bank can pay everyone. Normal harvest is never reduced.','Погода меняется каждый полный круг. Игроки, добывшие благоприятный ресурс, получают ещё по одной карте, если банк может выдать бонус всем. Обычная добыча не уменьшается.','Погода змінюється щокола. Гравці, які отримали сприятливий ресурс, отримують ще по одній картці, якщо банк може видати бонус усім. Звичайний видобуток не зменшується.')}
   </div>;
 }
+export function DiscoveryRules(){
+  useLanguage();
+  return <div className="rounded-lg bg-surface-low px-3 py-2 text-xs text-on-surface-variant" data-mode-rules="discovery">
+    {phrase('Explore a separate fog-covered island chart. On your main turn, survey one frontier island for 1 wool and 1 grain. It yields a sample if available; every two surveys earn 1 point, up to four surveys per player.','Исследуйте отдельную карту островов в тумане. В свой ход откройте один доступный остров за 1 овцу и 1 зерно. Получите образец ресурса при наличии в банке; каждые два открытия дают 1 очко, максимум четыре открытия на игрока.','Досліджуйте окрему карту островів у тумані. У свій хід відкрийте один доступний острів за 1 вовну й 1 зерно. Отримайте зразок ресурсу за наявності в банку; кожні два відкриття дають 1 очко, максимум чотири відкриття на гравця.')}
+  </div>;
+}
 export function ModuleRules({id}){
-  return id==='archipelago'?<ArchipelagoRules/>:id==='citadel'?<CitadelRules/>:id==='nature'?<NatureRules/>:null;
+  return id==='archipelago'?<ArchipelagoRules/>:id==='citadel'?<CitadelRules/>:id==='nature'?<NatureRules/>:id==='discovery'?<DiscoveryRules/>:null;
 }
 export function ExpansionChoice({modules=[],onChange,disabled=false}){
   useLanguage();
   const descriptions={
     archipelago:phrase('Sea routes and island discovery','Морские маршруты и освоение островов','Морські маршрути й освоєння островів'),
     citadel:phrase('City projects and defense','Развитие и защита городов','Розвиток і захист міст'),
+    discovery:phrase('Hidden islands and survey expeditions','Неизведанные острова и экспедиции','Невідомі острови й експедиції'),
     nature:phrase('Changing weather and harvest bonuses','Меняющаяся погода и бонусы добычи','Мінлива погода й бонуси видобутку'),
   };
   const toggle=(id,active)=>onChange(MODULE_IDS.filter(m=>m===id?active:modules.includes(m)));

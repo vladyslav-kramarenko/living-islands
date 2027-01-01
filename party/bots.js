@@ -148,6 +148,19 @@ function chooseCityProject(view,id,difficulty,seed){
   const pick=ranked[0];
   return pick?action('developCity',{vertexKey:pick.key,project:pick.project}):null;
 }
+/** Bots use only the public chart and their own hand. Prefer surveying
+ * when one chart point would win or when a surplus supports the expense. */
+function chooseSurvey(view,id,difficulty,seed){
+  const me=view.players[view.myIndex],atlas=view.discovery;
+  if(!atlas||!me||typeof me.resources!=='object')return null;
+  const count=atlas.sites.filter(s=>s.owner===id).length;
+  const nearWin=count%2===1&&(me.victoryPoints??0)>=(view.settings?.victoryPoints??10)-1;
+  if(!nearWin&&((difficulty==='easy'&&seed%3!==0)||me.resources.wool+me.resources.grain<3))return null;
+  const candidates=atlas.sites.filter(s=>GL.canSurvey(view,id,s.id).valid);
+  if(!candidates.length)return null;
+  const pick=candidates[seed%candidates.length];
+  return action('surveySite',{siteId:pick.id});
+}
 /** No private state except the bot's own turn memory is needed by a decision. */
 export function planBotAction(view,work,difficulty,{seed=Date.now(),proposedTrade=false}={}){
   const brain=createBrain(difficulty,seed);
@@ -172,7 +185,7 @@ export function planBotAction(view,work,difficulty,{seed=Date.now(),proposedTrad
       const stealFromPlayerId=difficulty==='hard'?withCards[0]?.id:brain.chooseSteal(candidates);
       return action('moveRobber',{hexKey,...(stealFromPlayerId?{stealFromPlayerId}:{})});
     }
-    case 'main':return chooseCityProject(view,id,difficulty,seed)??brain.mainAction(view,id)??action('endTurn');
+    case 'main':return chooseSurvey(view,id,difficulty,seed)??chooseCityProject(view,id,difficulty,seed)??brain.mainAction(view,id)??action('endTurn');
     case 'special':return chooseCityProject(view,id,difficulty,seed)??brain.specialBuildAction(view,id)??action('endSpecialBuild');
     case 'respond':return action('respondToTrade',{accept:brain.respondToTrade(view)});
     case 'counter':{

@@ -216,6 +216,7 @@ export const useGameStore = create((set, get) => ({
         case 'roadPlaced':
         case 'cityBuilt':
         case 'cityDeveloped':
+        case 'siteSurveyed':
         case 'tradeProposed':
         case 'tradeAccepted':
         case 'tradeDeclined':
