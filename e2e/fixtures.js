@@ -141,7 +141,7 @@ export class App {
   /** Landing → create a game through the UI. Resolves with the session. */
   async createGame({ name = UI_NAME, extended = false } = {}) {
     await this.page.goto('/');
-    await this.page.getByRole('button', { name: /Plan an Expedition/ }).first().tap();
+    await this.page.getByRole('button', { name: /Create game/ }).first().tap();
     await this.dismissInstallHint();
     await this.page.getByPlaceholder('Name or nickname').fill(name);
     if (extended) await this.page.getByText('Large map',{exact:true}).tap();

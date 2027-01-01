@@ -39,10 +39,9 @@ export function Landing({
       <OceanDeskBackground />
       <div className="home-inner">
         <header className="home-header">
-          <div className="home-utilities"><PWAInstallHint /><LanguageSwitch /></div>
           <div className="home-brand">
             <h1>Living Islands</h1>
-            <p>{phrase('Build islands together.','Стройте острова вместе.','Будуйте острови разом.')}</p>
+            <p>{phrase('Online strategy for 2–6 players','Онлайн-стратегия для 2–6 игроков','Онлайн-стратегія для 2–6 гравців')}</p>
           </div>
         </header>
         <div className="home-scene">
@@ -82,10 +81,10 @@ export function Landing({
             {recentGames.length>0?<RecentGameChooser games={recentGames} onRejoin={onRejoin} busy={busy}/>:null}
             <div className="home-main-buttons">
               <button type="button" className="home-menu-button home-create" onClick={() => setMode('create')}>
-                <Icons.Home size={23}/><span>{tr("Plan an Expedition")}</span><Chevron/>
+                <Icons.Home size={21}/><span>{phrase("Create game","Создать игру","Створити гру")}</span>
               </button>
               <button type="button" className="home-menu-button home-join" onClick={() => setMode('join')}>
-                <Icons.UserPlus size={23}/><span>{tr("Join One")}</span><Chevron/>
+                <Icons.UserPlus size={21}/><span>{phrase("Join by code","Войти по коду","Увійти за кодом")}</span>
               </button>
             </div>
           </>
@@ -124,7 +123,7 @@ export function Landing({
           </Card>
         )}
         </div>
-        <AppVersion />
+        <HomeFooter />
       </div>
     </main>
   );
@@ -158,12 +157,13 @@ function RecentGameChooser({games,onRejoin,busy}){
 }
 
 /** Which release this phone is running, linked to its notes on GitHub. */
-function AppVersion() {
+function HomeFooter() {
   useLanguage();
   const version = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '0.0.0';
   const commit = typeof __APP_COMMIT__ === 'string' ? __APP_COMMIT__ : 'dev';
   return (
     <footer className="home-version">
+      <div className="home-footer-language"><LanguageSwitch /></div>
       <a
         href="https://github.com/vladyslav-kramarenko/living-islands"
         target="_blank"
@@ -173,6 +173,7 @@ function AppVersion() {
       >
         v{version} · {commit}
       </a>
+      <div className="home-footer-install"><PWAInstallHint /></div>
     </footer>
   );
 }

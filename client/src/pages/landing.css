@@ -15,14 +15,16 @@
   gap:clamp(6px,1.2dvh,12px);
 }
 .home-header{grid-area:header;min-width:0;position:relative;z-index:5;text-align:center}
-.home-utilities{position:relative;display:flex;align-items:center;justify-content:flex-end;gap:6px;min-height:44px}
-.home-utilities .islands-language,.home-install-trigger{
-  color:#fff4da;background:#153f4c99;border:1px solid #c9dfd050;border-radius:12px;
-  min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:0 9px;box-shadow:none
+.home-footer-language{justify-self:start;min-width:0}
+.home-footer-install{justify-self:end;min-width:0}
+.home-version .islands-language,.home-install-trigger{
+  color:#fff4da;background:transparent;border:1px solid transparent;border-radius:10px;
+  min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:0 4px;box-shadow:none
 }
-.home-utilities .islands-language select{font-size:13px;min-height:42px}
-.home-utilities .islands-language:has(select:focus-visible),.home-install-trigger:focus-visible{outline:2px solid #ffeabd;outline-offset:2px;background:#24555b}
-.home-brand{margin-top:-1px}
+.home-version .islands-language svg{width:16px;height:16px}
+.home-version .islands-language select{font-size:12px;min-height:44px;padding:0 2px;min-width:40px}
+.home-version .islands-language:has(select:focus-visible),.home-install-trigger:focus-visible{outline:2px solid #ffeabd;outline-offset:2px;background:#24555b}
+.home-brand{padding-top:clamp(4px,1.1dvh,14px)}
 .home-brand h1{
   font-family:Georgia,'Times New Roman',serif;font-weight:700;letter-spacing:-.045em;
   font-size:clamp(33px,10vw,54px);line-height:1.04;text-wrap:balance;color:#fff4d4;
@@ -48,15 +50,15 @@
 .home-seat-info small{font-size:12px;color:#4c6155;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:650;line-height:1.25}
 .home-resume-label{display:flex;gap:3px;align-items:center;color:#2c5b46;font-size:clamp(11px,3.3vw,14px);font-weight:900;line-height:1.15;flex:none}
 .home-resume-label svg{flex:none;width:16px}
-.home-main-buttons{display:grid;gap:8px}
+.home-main-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .home-menu-button{
-  display:grid;grid-template-columns:25px minmax(0,1fr) 18px;align-items:center;gap:9px;
-  text-align:left;min-height:52px;min-width:0;padding:9px 15px;border-radius:15px;
-  font-size:clamp(15px,4.1vw,18px);font-weight:850;line-height:1.15;letter-spacing:0;
+  display:flex;align-items:center;justify-content:center;gap:7px;
+  text-align:center;min-height:60px;min-width:0;padding:8px 9px;border-radius:15px;
+  font-size:clamp(13px,3.6vw,17px);font-weight:850;line-height:1.18;letter-spacing:0;
   border:1px solid #f2e7c3aa;box-shadow:0 4px 12px #102d3c66;
   transition:background .15s,transform .15s;touch-action:manipulation
 }
-.home-menu-button span{overflow-wrap:normal}
+.home-menu-button span{min-width:0;overflow-wrap:normal}
 .home-menu-button svg{flex:none}
 .home-create{background:linear-gradient(155deg,#f9e9be,#eac681);color:#23483a;border-color:#fff2cf}
 .home-join{color:#fff2d7;background:#153a49b8;border-color:#a9d0c479}
@@ -65,7 +67,7 @@
 .home-menu-button:active,.home-resume:active,.home-recent-controls button:active{transform:scale(.98)}
 .home-menu-button:focus-visible,.home-resume:focus-visible,.home-recent-controls button:focus-visible,.home-form-back:focus-visible,.home-version-link:focus-visible{outline:3px solid #fff0bc;outline-offset:3px}
 .home-resume:disabled{opacity:.6}
-.home-version{grid-area:version;display:flex;align-items:center;justify-content:center;min-width:0}
+.home-version{grid-area:version;position:relative;z-index:5;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;min-width:0;min-height:44px}
 .home-version-link{display:inline-block;color:#d5e9dc;font-size:10px;font-weight:650;line-height:1.4;text-decoration:none;white-space:nowrap;padding:3px 8px}
 .home-form{width:100%;min-width:0;color:#253a31;background:#f8f1e1!important;border-radius:18px!important;padding:14px!important;box-shadow:0 10px 28px #102d4270!important;border:1px solid #ffefd1}
 .home-form-back{min-height:44px;min-width:44px;display:grid;place-items:center}
@@ -73,7 +75,7 @@
 .home-install{position:static;flex:none}
 .home-install-trigger{width:44px;padding:0}
 .home-install-popover{
-  position:absolute;top:calc(100% + 8px);right:0;width:min(290px,calc(100vw - 36px));z-index:10;
+  position:absolute;bottom:calc(100% + 8px);right:0;width:min(290px,calc(100vw - 36px));z-index:10;
   padding:12px;border-radius:15px;background:#f9f1dc;color:#24483d;box-shadow:0 6px 25px #102e43ab;
   border:1px solid #f7e8ca;text-align:left;line-height:1.35
 }
@@ -98,11 +100,11 @@
   .home-screen{padding-top:max(6px,env(safe-area-inset-top));padding-bottom:max(4px,env(safe-area-inset-bottom))}
   .home-inner{gap:6px;grid-template-rows:auto minmax(74px,1fr) auto auto}
   .home-brand h1{font-size:clamp(32px,9vw,43px)}
-  .home-menu-button{min-height:48px;padding-block:7px}
+  .home-menu-button{min-height:54px;padding-block:7px}
   .home-resume{min-height:58px;padding-block:6px}
   .home-main-buttons,.home-actions{gap:6px}
 }
-@media(max-width:360px){.home-seat-icon{display:none}.home-resume-label{gap:0}.home-menu-button{padding-inline:12px;gap:6px}}
+@media(max-width:360px){.home-seat-icon{display:none}.home-resume-label{gap:0}.home-menu-button{padding-inline:7px;gap:5px}}
 @media(min-width:500px) and (orientation:landscape){
   .home-screen{padding-inline:max(20px,env(safe-area-inset-left),env(safe-area-inset-right))}
   .home-inner{
@@ -110,10 +112,9 @@
     grid-template-rows:auto minmax(130px,1fr) auto;grid-template-areas:"header header" "scene actions" "version version";
     gap:clamp(8px,2vw,28px)
   }
-  .home-header{text-align:left;display:flex;justify-content:space-between;align-items:start;gap:10px;flex-direction:row-reverse}
+  .home-header{text-align:left}
   .home-brand h1{font-size:clamp(38px,5vw,65px)}
   .home-brand p{font-size:15px}
-  .home-utilities{align-self:start}
   .home-actions{max-width:420px;gap:14px}
   .home-menu-button{min-height:60px;font-size:17px}
   .home-resume{min-height:74px}
