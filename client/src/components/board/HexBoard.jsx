@@ -81,16 +81,29 @@ function rippleTexture(seed,width,height,count,scale) {
 const OCEAN_CRESTS=rippleTexture(736,193,157,128,.87);
 const OCEAN_FLECKS=rippleTexture(1848,127,111,112,.36);
 
-// The game desk and map share a single ocean base. The map's own animated
-// reflections and coastal foam are transparent above this fine water texture.
+// One continuous ocean behind the entire desk, including the title, HUD,
+// menu and map. Never paint another rectangular water texture in the board's
+// SVG viewport: a second layer creates a visible seam at its edges.
 export function OceanDeskBackground(){
-  return <svg className="islands-water-background" aria-hidden="true" focusable="false">
-    <defs><pattern id="li-desk-water" width="193" height="157" patternUnits="userSpaceOnUse" patternTransform="rotate(-13)">
-      <path d={OCEAN_CRESTS[0]} fill="#9ad5cf" opacity=".18"/>
-      <path d={OCEAN_CRESTS[1]} fill="#123a53" opacity=".19"/>
-      <path d={OCEAN_CRESTS[2]} fill="#b7ded8" opacity=".08"/>
-    </pattern></defs>
-    <rect width="100%" height="100%" fill="url(#li-desk-water)"/>
+  return <svg className="islands-water-background" data-ocean-desk="shared" aria-hidden="true" focusable="false">
+    <defs>
+      <radialGradient id="li-desk-sun" cx="30%" cy="26%" r="65%">
+        <stop stopColor="#fff0c8" stopOpacity=".10"/><stop offset=".46" stopColor="#bdece1" stopOpacity=".045"/><stop offset="1" stopColor="#c8ece1" stopOpacity="0"/>
+      </radialGradient>
+      <pattern id="li-desk-water" width="193" height="157" patternUnits="userSpaceOnUse" patternTransform="rotate(-13)">
+        <path d={OCEAN_CRESTS[0]} fill="#9ad5cf" opacity=".22"/>
+        <path d={OCEAN_CRESTS[1]} fill="#123a53" opacity=".24"/>
+        <path d={OCEAN_CRESTS[2]} fill="#b7ded8" opacity=".10"/>
+      </pattern>
+      <pattern id="li-desk-flecks" width="127" height="111" patternUnits="userSpaceOnUse" patternTransform="rotate(-21)">
+        <path d={OCEAN_FLECKS[0]} fill="#c8f1db" opacity=".11"/>
+        <path d={OCEAN_FLECKS[1]} fill="#75b7bb" opacity=".09"/>
+        <path d={OCEAN_FLECKS[2]} fill="#183f5b" opacity=".10"/>
+      </pattern>
+    </defs>
+    <rect width="100%" height="100%" fill="url(#li-desk-sun)" data-water-lighting="northwest"/>
+    <rect width="100%" height="100%" fill="url(#li-desk-water)" data-water-ripples="wind"/>
+    <rect width="100%" height="100%" fill="url(#li-desk-flecks)" data-water-ripples="glints"/>
   </svg>;
 }
 
@@ -150,38 +163,15 @@ const Ocean= memo(function Ocean({hexes,bounds}){
   },[coastline]);
   return <g data-ocean="layered" pointerEvents="none">
     <defs>
-      <radialGradient id="li-ocean-sun" gradientUnits="userSpaceOnUse" cx={bounds.x+bounds.width*.30} cy={bounds.y+bounds.height*.28} r={Math.max(bounds.width,bounds.height)*.56}>
-        <stop stopColor="#fff0c8" stopOpacity=".15"/><stop offset=".46" stopColor="#bdece1" stopOpacity=".075"/><stop offset="1" stopColor="#c8ece1" stopOpacity="0"/>
-      </radialGradient>
       <radialGradient id="li-specular-glints" gradientUnits="userSpaceOnUse" cx={bounds.x+bounds.width*.30} cy={bounds.y+bounds.height*.28} r={Math.max(bounds.width,bounds.height)*.46}>
         <stop stopColor="#fff6d5" stopOpacity=".74"/><stop offset=".5" stopColor="#d3f6e5" stopOpacity=".42"/><stop offset="1" stopColor="#cef2df" stopOpacity="0"/>
       </radialGradient>
-      <linearGradient id="li-ocean-wind" x1="0" x2="0" y1="0" y2="1">
-        <stop stopColor="#8cdacb" stopOpacity="0"/><stop offset=".42" stopColor="#86d7ca" stopOpacity=".10"/><stop offset=".72" stopColor="#0d334a" stopOpacity=".12"/><stop offset="1" stopColor="#0d334a" stopOpacity="0"/>
-      </linearGradient>
-      <pattern id="li-surface-swell" width="247" height="181" patternUnits="userSpaceOnUse" patternTransform="rotate(-15)">
-        <path d="M-18 27Q19 11 62 23T138 21T265 27L265 43Q210 37 164 43T73 40T-18 44Z M-18 112Q25 96 77 108T157 109T265 115L265 132Q206 123 152 128T65 126T-18 132Z" fill="url(#li-ocean-wind)"/>
-      </pattern>
-      <pattern id="li-ocean-ripples" width="193" height="157" patternUnits="userSpaceOnUse" patternTransform="rotate(-13)">
-        <g className="li-ocean-current"><path d={OCEAN_CRESTS[0]} fill="#9ad5cf" opacity=".30"/>
-        <path d={OCEAN_CRESTS[1]} fill="#123a53" opacity=".34"/>
-        <path d={OCEAN_CRESTS[2]} fill="#b7ded8" opacity=".14"/></g>
-      </pattern>
-      <pattern id="li-ocean-flecks" width="127" height="111" patternUnits="userSpaceOnUse" patternTransform="rotate(-21)">
-        <g className="li-ocean-glints"><path d={OCEAN_FLECKS[0]} fill="#c8f1db" opacity=".40"/>
-        <path d={OCEAN_FLECKS[1]} fill="#75b7bb" opacity=".35"/>
-        <path d={OCEAN_FLECKS[2]} fill="#183f5b" opacity=".38"/></g>
-      </pattern>
     </defs>
-    <rect x="-3000" y="-3000" width="6000" height="6000" fill="url(#li-surface-swell)"/>
-    <rect x="-3000" y="-3000" width="6000" height="6000" fill="url(#li-ocean-sun)" data-water-lighting="northwest"/>
     {/* Many translucent contour strokes create a soft turquoise bathymetry
         gradient instead of hard parallel stripes around every hex. */}
     <g data-coastline="shallows" fill="none" strokeLinecap="round" strokeLinejoin="round">
       {Array.from({length:12},(_,i)=><path key={i} d={rim} stroke={i<5?'#46b9b3':i<9?'#64dbbe':'#b4e8cb'} strokeWidth={54-i*4.2} opacity={.063+i*.007}/>)}
     </g>
-    <rect x="-3000" y="-3000" width="6000" height="6000" fill="url(#li-ocean-ripples)" opacity=".6" data-water-ripples="wind"/>
-    <rect x="-3000" y="-3000" width="6000" height="6000" fill="url(#li-ocean-flecks)" opacity=".65" data-water-ripples="glints"/>
     <path d={glints} fill="url(#li-specular-glints)" data-water-reflection="sun" className="li-ocean-glints"/>
     {/* Contact shadow and exposed sand are confined to the actual coastline;
         no decoration is present on the internal buildable tile boundaries. */}
@@ -233,7 +223,7 @@ function ShowcaseDie({x,y,angle,gold=false,points}){
 export function IslandShowcase(){
   const artStyle=useArtStyle();
   return <svg className="home-island-art" viewBox={`${SHOWCASE_BOUNDS.x} ${SHOWCASE_BOUNDS.y} ${SHOWCASE_BOUNDS.width} ${SHOWCASE_BOUNDS.height}`}
-    preserveAspectRatio="xMidYMid meet" data-home-island={artStyle} aria-hidden="true" focusable="false">
+    preserveAspectRatio="xMidYMid meet" style={{overflow:'visible'}} data-home-island={artStyle} aria-hidden="true" focusable="false">
     <TerrainTileDefs/><BoardArtDefs/>
     <Ocean hexes={SHOWCASE_HEXES} bounds={SHOWCASE_BOUNDS}/>
     <g className="home-island-tiles">

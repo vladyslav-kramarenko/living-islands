@@ -33,7 +33,8 @@ test('map zoom, living tiles and language switching work on a phone', async ({pa
   await expect(svg.locator('[data-hex]')).toHaveCount(19);
   await expect(svg.locator('[data-ocean=layered]')).toHaveCount(1);
   await expect(svg.locator('[data-coastline=shallows]')).toHaveCount(1);
-  await expect(svg.locator('[data-water-ripples]')).toHaveCount(2);
+  await expect(page.locator('.islands-water-background [data-water-ripples]')).toHaveCount(2);
+  await expect(svg.locator('[data-water-ripples]')).toHaveCount(0);
   await expect(svg.locator('[data-water-foam=coastal] path').first()).toHaveAttribute('d', /M.+Q/);
   const waterMotion=svg.locator('.li-ocean-foam');
   await expect(svg.locator('[data-field-bale]').first()).toBeAttached();

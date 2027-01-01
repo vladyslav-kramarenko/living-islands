@@ -1,4 +1,6 @@
 import {phrase,useLanguage} from '../../lib/i18n.jsx';
+import {useState} from 'react';
+import './expansion-choice.css';
 import {MODULE_IDS,legacyModeFor} from '../../../../shared/module-registry.js';
 
 export const modeLabel = id=>id==='combined'?phrase('Archipelago + Citadel','Архипелаг + Цитадель','Архіпелаг + Цитадель'):id==='archipelago'?phrase('Archipelago','Архипелаг','Архіпелаг'):id==='citadel'?phrase('Citadel','Цитадель','Цитадель'):phrase('Classic','Классика','Класика');
@@ -44,6 +46,7 @@ export function ModuleRules({id}){
 }
 export function ExpansionChoice({modules=[],onChange,disabled=false}){
   useLanguage();
+  const [openId,setOpenId]=useState(null);
   const descriptions={
     archipelago:phrase('Sea routes and island discovery','Морские маршруты и освоение островов','Морські маршрути й освоєння островів'),
     citadel:phrase('City projects and defense','Развитие и защита городов','Розвиток і захист міст'),
@@ -57,18 +60,28 @@ export function ExpansionChoice({modules=[],onChange,disabled=false}){
     <legend className="mb-1 w-full text-sm font-bold text-on-surface">{phrase('Expansions','Дополнения','Доповнення')}</legend>
     {MODULE_IDS.map(id=>{
       const active=modules.includes(id);
-      return <label key={id} className={`flex min-h-[52px] cursor-pointer items-center gap-3 rounded-xl border-2 px-3 py-2 transition-colors ${active?'border-primary bg-surface-highest':'border-outline-variant bg-surface'} ${disabled?'opacity-50':''}`}>
-        <div className="min-w-0 flex-1">
-          <strong className="text-sm text-on-surface">{moduleLabel(id)}</strong>
-          <p className="text-xs leading-snug text-on-surface-variant">{descriptions[id]}</p>
+      const open=openId===id;
+      const label=moduleLabel(id);
+      const infoLabel=phrase(`About ${label}`,`Описание: ${label}`,`Опис: ${label}`);
+      return <div key={id} data-expansion-id={id} className={`expansion-card ${active?'is-selected':''} ${disabled?'is-disabled':''}`}>
+        <div className="expansion-card-row">
+          <label className="expansion-select">
+            <div className="min-w-0 flex-1">
+              <strong className="text-sm text-on-surface">{label}</strong>
+              <p className="text-xs leading-snug text-on-surface-variant">{descriptions[id]}</p>
+            </div>
+            <input type="checkbox" aria-label={label} checked={active} disabled={disabled} onChange={e=>toggle(id,e.currentTarget.checked)} className="h-5 w-5 shrink-0 accent-primary"/>
+          </label>
+          <button type="button" className="expansion-info" aria-label={infoLabel} aria-expanded={open} aria-controls={`expansion-info-${id}`} onClick={()=>setOpenId(open?null:id)}>
+            <svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg>
+          </button>
         </div>
-        <input type="checkbox" aria-label={moduleLabel(id)} checked={active} disabled={disabled} onChange={e=>toggle(id,e.currentTarget.checked)} className="h-5 w-5 shrink-0 accent-primary"/>
-      </label>;
+        <div id={`expansion-info-${id}`} className="expansion-info-panel" hidden={!open}>
+          {open?<ModuleRules id={id}/>:null}
+        </div>
+      </div>;
     })}
     {!modules.length&&<p className="px-1 text-xs text-on-surface-variant">{phrase('Classic game with no expansions','Классическая игра без дополнений','Класична гра без доповнень')}</p>}
-    {!!modules.length&&<details className="px-1 text-xs text-on-surface-variant">
-      <summary className="min-h-[36px] cursor-pointer py-2 font-semibold">{phrase('Expansion rules','Правила дополнений','Правила доповнень')}</summary>
-      <div className="flex flex-col gap-1">{modules.map(id=><ModuleRules key={id} id={id}/>)}</div>
-    </details>}
+
   </fieldset>;
 }
