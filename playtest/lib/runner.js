@@ -152,6 +152,7 @@ export async function runGame(cfg) {
       stats.actions++;
       const seqBefore = bots.map((b) => b.client.stateSeq);
       const pre = host.client.state;
+      const actorView = bot.client.state;
       const res = await bot.client.call(type, payload);
       transcript.push({
         n: stats.actions,
@@ -203,7 +204,7 @@ export async function runGame(cfg) {
         stats.rejections++;
         if (String(res.error).startsWith('__timeout__')) {
           addFinding('critical', 'ack-timeout', `${type} never acked — server hung or crashed`);
-        } else if (meta.expectLegal) {
+        } else if (meta.expectLegal && !bot.brain.observeRejection(actorView,type,payload,res.error)) {
           addFinding(
             'high',
             'desync-legal-rejected',
