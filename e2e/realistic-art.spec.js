@@ -46,7 +46,15 @@ test('realistic art is default, uses local terrain/resource photos, preserves zo
   // the visible coloured foundation and the photo roof's faction variant.
   if(table.uiObligation()!=='setup')await table.runBotsUntilUi({timeoutMs:15000});
   expect(table.uiObligation()).toBe('setup');
-  expect(await app.placeSetupViaUi(table)).toBeTruthy();
+  expect(await app.placeSetupViaUi(table,async eKey=>{
+    const ghost=board.locator('[data-road=ghost]');
+    await expect(ghost).toHaveAttribute('data-road-style','pavers');
+    await expect(ghost).toHaveAttribute('data-selected-key',eKey);
+    await expect(ghost.locator('[data-road-paver]')).not.toHaveCount(0);
+    await expect(ghost.locator('[data-selection-badge=road]')).toBeAttached();
+  })).toBeTruthy();
+  await expect(board.locator('[data-road=built][data-road-style=pavers]').first()).toBeAttached();
+  await expect(board.locator('[data-road=built] [data-road-paver]').first()).toBeAttached();
   await expect(board.locator('[data-building-photo=settlement]').first()).toBeAttached();
   const seat=table.view.players.find(p=>p.id===session.playerId).colorIndex;
   await expect(board.locator('[data-building-photo=settlement][data-owner-color="'+seat+'"]').first()).toBeAttached();
@@ -56,6 +64,11 @@ test('realistic art is default, uses local terrain/resource photos, preserves zo
   await page.reload();
   await expect(board).toHaveAttribute('data-art-style','realistic');
   await expect(board.locator('[data-terrain-photo]')).toHaveCount(n);
+  const roadIdentity=()=>board.locator('[data-road=built]').evaluateAll(roads=>roads.map(r=>[
+    r.dataset.roadEdge,r.dataset.ownerColor,r.getAttribute('transform'),
+  ]));
+  const realisticRoads=await roadIdentity();
+  expect(realisticRoads.length).toBeGreaterThan(0);
   await page.screenshot({path:test.info().outputPath('realistic-mobile.png'),animations:'disabled'});
   await page.getByRole('button',{name:'Settings'}).tap();
   await expect(page.getByRole('button',{name:'Realistic',exact:true})).toHaveAttribute('aria-pressed','true');
@@ -65,12 +78,19 @@ test('realistic art is default, uses local terrain/resource photos, preserves zo
   await expect(board.locator('[data-terrain-photo]')).toHaveCount(0);
   await expect(board.locator('.li-photo-window')).toHaveCount(0);
   await expect(board.locator('[data-terrain-lighting]')).toHaveCount(n);
+  await expect(board.locator('[data-road=built][data-road-style=pavers]')).toHaveCount(0);
+  await expect(board.locator('[data-road=built][data-road-style=bevel] [data-road-slab]').first()).toBeAttached();
+  await expect(board.locator('[data-road-paver]')).toHaveCount(0);
+  for(const piece of realisticRoads)expect(await roadIdentity()).toContainEqual(piece);
   await page.screenshot({path:test.info().outputPath('illustrated-mobile.png'),animations:'disabled'});
   await page.reload();
   await expect(board).toHaveAttribute('data-art-style','illustrated');
   await expect(board.locator('[data-terrain-lighting]')).toHaveCount(n);
+  await expect(board.locator('[data-road=built][data-road-style=bevel]').first()).toBeAttached();
   await page.getByRole('button',{name:'Settings'}).tap();
   await page.getByRole('button',{name:'Realistic',exact:true}).tap();
   await page.getByRole('button',{name:'Settings'}).tap();
   await expect(board.locator('[data-terrain-photo]')).toHaveCount(n);
+  await expect(board.locator('[data-road=built][data-road-style=pavers]').first()).toBeAttached();
+  for(const piece of realisticRoads)expect(await roadIdentity()).toContainEqual(piece);
 });

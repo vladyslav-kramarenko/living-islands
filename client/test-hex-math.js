@@ -1,3 +1,4 @@
+import { ROAD_WIDTH,roadStyle,roadPalette,roadPavers,roadNetworks,roadEdgeGeometry } from './src/lib/road-style.js';
 import {
   hexToPixel,
   vertexOffset,
@@ -114,6 +115,31 @@ async function runTests() {
   assert(isVertexOnEdge('v_0_0_0', 'e_0_0_0', SIZE), 'Vertex 0 should be on edge 0');
   assert(isVertexOnEdge('v_0_0_0', 'e_0_0_5', SIZE), 'Vertex 0 should be on edge 5');
   assert(!isVertexOnEdge('v_0_0_0', 'e_0_0_1', SIZE), 'Vertex 0 should NOT be on edge 1');
+
+  logSection('10. Road art geometry, colored pavers and bevel slabs');
+  assert(roadStyle('realistic')==='pavers'&&roadStyle('illustrated')==='bevel','Stored graphics preference maps to selected road styles');
+  assert(ROAD_WIDTH<19.5&&ROAD_WIDTH>12,'Road silhouette is narrower than the old 19.5-unit bed');
+  const colors=['#9c4323','#3b5f7a','#a48a2e','#154212','#6b3b7a','#2f7a73'];
+  const palettes=colors.map(roadPalette);
+  assert(new Set(palettes.map(p=>p.face)).size===6,'All six faction-colored slab faces remain distinct');
+  assert(new Set(palettes.map(p=>p.stones[0])).size===6,'All six paver colors remain distinct');
+  assert(palettes.every(p=>p.stones.length===6&&p.stones.every(c=>/^#[0-9a-f]{6}$/.test(c))&&p.face!==p.side),'Bounded pigment palettes and directional bevel shading');
+  for (let dir=0;dir<6;dir++){
+    const key=`e_-1_2_${dir}`,road=roadEdgeGeometry(key);
+    assertNear(road.len,SIZE,`Road direction ${dir} preserves edge length`);
+    const tiles=roadPavers(road.len,key);
+    assert(tiles.length>0&&tiles.length<=14&&tiles.every(t=>t.x>=0&&t.x+t.w<=road.len&&t.w>0&&t.h>0&&t.color>=0&&t.color<6),`Road direction ${dir} uses bounded colored pavers`);
+    assert(JSON.stringify(tiles)===JSON.stringify(roadPavers(road.len,key)),`Road direction ${dir} has deterministic detail`);
+    const rows=[tiles.filter(t=>t.y<0),tiles.filter(t=>t.y>0)];
+    assert(rows.every(row=>row.every((t,i)=>i===0||t.x>=row[i-1].x+row[i-1].w))&&rows[0][0].w!==rows[1][0].w,`Road direction ${dir} has staggered nonoverlapping rows`);
+  }
+  assert(roadEdgeGeometry('e_0_0_9')===null&&roadEdgeGeometry('invalid')===null,'Invalid road keys never generate art');
+  const networks=roadNetworks([['e_0_0_0',{owner:1}],['e_0_0_5',{owner:1}],['e_0_0_1',{owner:0}]],x=>x);
+  const blue=networks.find(v=>v.seat===1),red=networks.find(v=>v.seat===0);
+  assert(blue.junctions.length===1&&blue.junctions[0][1].count===2&&blue.d.match(/M/g).length===2,'Shared same-color junction connects two exact physical edges');
+  assert(red.junctions.length===0&&red.d.match(/M/g).length===1,'Different factions never share a colored network');
+  const aliased=roadNetworks([['e_0_0_0',{owner:1}],['e_1_-1_3',{owner:1}]],x=>x)[0];
+  assert(aliased.junctions.length===2,'Opposite hex edge aliases resolve to the same two physical vertices');
 
   logSection('TEST SUMMARY');
   console.log(`\nTests Passed: ${passed}`);
