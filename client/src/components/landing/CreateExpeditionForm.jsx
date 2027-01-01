@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../components/ui';
 import { LandingField } from './LandingField';
 import { ExpansionChoice } from './ExpansionChoice';
+import { MODULE_PROTOCOL_VERSION, legacyModeFor } from '../../../../shared/module-registry.js';
 import { LandingToggle } from './LandingToggle';
 import { TableRules } from '../settings/TableRules';
 import { DEFAULT_TABLE_SETTINGS, houseRuleCount } from '../../lib/game-ui';
@@ -18,8 +19,7 @@ export function CreateExpeditionForm({ defaultName = '', onCreate, busy, offline
   useLanguage();
   const [name, setName] = useState(defaultName);
   const [extended, setExtended] = useState(false);
-  const [mode,setMode]=useState('base');
-  const [modeVersion,setModeVersion]=useState(1);
+  const [modules,setModules]=useState([]);
   const [specialBuild, setSpecialBuild] = useState(false);
   // Table rules start official; the section opens on request so the form
   // stays short on a phone.
@@ -45,8 +45,10 @@ export function CreateExpeditionForm({ defaultName = '', onCreate, busy, offline
       isExtended: extended,
       enableSpecialBuild: SPECIAL_BUILD_AVAILABLE && extended ? specialBuild : false,
       settings,
-      mode,
-      modeVersion,
+      mode:legacyModeFor(modules),
+      modeVersion:1,
+      modules,
+      moduleVersion:MODULE_PROTOCOL_VERSION,
     });
   };
 
@@ -64,13 +66,13 @@ export function CreateExpeditionForm({ defaultName = '', onCreate, busy, offline
         />
       </LandingField>
 
-      <ExpansionChoice mode={mode} onChange={(id,version)=>{setMode(id);setModeVersion(version);}} disabled={busy}/>
+      <ExpansionChoice modules={modules} onChange={setModules} disabled={busy}/>
       <div className="flex flex-col gap-3">
         <fieldset className="map-size-field">
           <legend>{tr("Map size")}</legend>
           <div className="map-size-options">
-            <MapChoice archipelago={['archipelago','combined'].includes(mode)} extended={false} selected={!extended} onSelect={()=>setExtended(false)} disabled={busy}/>
-            <MapChoice archipelago={['archipelago','combined'].includes(mode)} extended selected={extended} onSelect={()=>setExtended(true)} disabled={busy}/>
+            <MapChoice archipelago={modules.includes('archipelago')} extended={false} selected={!extended} onSelect={()=>setExtended(false)} disabled={busy}/>
+            <MapChoice archipelago={modules.includes('archipelago')} extended selected={extended} onSelect={()=>setExtended(true)} disabled={busy}/>
           </div>
         </fieldset>
         {SPECIAL_BUILD_AVAILABLE ? (

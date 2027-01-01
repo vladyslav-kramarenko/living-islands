@@ -30,6 +30,7 @@ import { Server, routePartykitRequest } from 'partyserver';
 import * as GameLogic from '../shared/gameLogic.js';
 import { validate } from './validate.js';
 import { needsModeVersion } from '../shared/expansion-rules.js';
+import { canReadModules } from '../shared/module-registry.js';
 import { refreshTurnClock, isAsyncClock } from '../shared/turn-clock.js';
 import { identifyTrade, tradeExpired, checkTrade, counterTrade, resolveCounter, tradeReceipts } from '../shared/tradeOptions.js';
 import { nextBotWork, planBotAction, fallbackBotAction } from './bots.js';
@@ -366,7 +367,7 @@ const HANDLERS = {
   // LOBBY
   // --------------------------------------------------------------------------
 
-  async createGame(conn, { playerName, isExtended = false, enableSpecialBuild = false, settings = {}, mode = 'base', modeVersion = 1 }, ackId) {
+  async createGame(conn, { playerName, isExtended = false, enableSpecialBuild = false, settings = {}, mode, modeVersion = 1, modules, moduleVersion }, ackId) {
     if (this.game) return this.ack(conn, ackId, false, 'A game already exists in this room');
     const playerId = crypto.randomUUID();
     const secret = crypto.randomUUID();
@@ -377,7 +378,9 @@ const HANDLERS = {
       enableSpecialBuild,
       settings,
       mode,
-      modeVersion
+      modeVersion,
+      modules,
+      moduleVersion
     );
     this.game.createdAt = Date.now();
     this.historyMeta = null;
@@ -391,10 +394,10 @@ const HANDLERS = {
     });
   },
 
-  async joinGame(conn, { playerName, joinToken, modeVersion }, ackId) {
+  async joinGame(conn, { playerName, joinToken, modeVersion, moduleVersion }, ackId) {
     const game = this.requireGame(conn, ackId);
     if (!game) return;
-    if (needsModeVersion(game)&&modeVersion!==game.modeVersion) return this.ack(conn,ackId,false,'Refresh to play this expansion');
+    if ((needsModeVersion(game)&&modeVersion!==game.modeVersion)||!canReadModules(game,moduleVersion)) return this.ack(conn,ackId,false,'Refresh to play this expansion');
 
     // Idempotent join (U53): the phone sends a per-room token it keeps in
     // localStorage. If that token already holds a seat (an earlier join whose
@@ -518,10 +521,10 @@ const HANDLERS = {
     this.broadcastGameState();
   },
 
-  async joinAsSpectator(conn, { playerName, modeVersion }, ackId) {
+  async joinAsSpectator(conn, { playerName, modeVersion, moduleVersion }, ackId) {
     const game = this.requireGame(conn, ackId);
     if (!game) return;
-    if (needsModeVersion(game)&&modeVersion!==game.modeVersion) return this.ack(conn,ackId,false,'Refresh to play this expansion');
+    if ((needsModeVersion(game)&&modeVersion!==game.modeVersion)||!canReadModules(game,moduleVersion)) return this.ack(conn,ackId,false,'Refresh to play this expansion');
     if (game.phase === 'waiting') {
       return this.ack(conn, ackId, false, 'Game has not started yet — join as a player instead');
     }
@@ -541,10 +544,10 @@ const HANDLERS = {
     await this.armRoomAlarm();
   },
 
-  async reconnect(conn, { playerId, secret, modeVersion }, ackId) {
+  async reconnect(conn, { playerId, secret, modeVersion, moduleVersion }, ackId) {
     const game = this.requireGame(conn, ackId);
     if (!game) return;
-    if (needsModeVersion(game)&&modeVersion!==game.modeVersion) return this.ack(conn,ackId,false,'Refresh to play this expansion');
+    if ((needsModeVersion(game)&&modeVersion!==game.modeVersion)||!canReadModules(game,moduleVersion)) return this.ack(conn,ackId,false,'Refresh to play this expansion');
     const player = game.players.find((p) => p.id === playerId);
     if (!player || player.botDifficulty) return this.ack(conn, ackId, false, 'Player not found in game');
     // Player IDs are public (every view carries them), so the seat is guarded

@@ -12,7 +12,7 @@
  * reaching here (see onMessage), and types with no payload accept anything.
  */
 
-import { normalizeMode } from '../shared/expansion-rules.js';
+import { normalizeGameModules, MODULE_PROTOCOL_VERSION } from '../shared/module-registry.js';
 import { CITY_PROJECTS } from '../shared/citadel-rules.js';
 import { TRADE_TIMEOUTS } from '../shared/tradeOptions.js';
 import { DEV_CARDS, RESOURCE_KEYS, settingsError } from '../shared/gameLogic.js';
@@ -142,16 +142,16 @@ const DEV_CARD_VALUES = Object.values(DEV_CARDS);
 const NO_PAYLOAD = (_p) => ({});
 
 function modeCapability(p) {
-  if(p.modeVersion===undefined)return {};
-  if(p.modeVersion!==1)fail('Unsupported game mode version');
-  return {modeVersion:p.modeVersion};
+  if(p.modeVersion!==undefined&&p.modeVersion!==1)fail('Unsupported game mode version');
+  if(p.moduleVersion!==undefined&&(!Number.isInteger(p.moduleVersion)||p.moduleVersion<1||p.moduleVersion>MODULE_PROTOCOL_VERSION))fail('Unsupported module version');
+  return {...(p.modeVersion===undefined?{}:{modeVersion:p.modeVersion}),...(p.moduleVersion===undefined?{}:{moduleVersion:p.moduleVersion})};
 }
 
 function gameMode(p) {
   if(p.expansions!==undefined) fail('Unsupported expansion combination');
-  if(p.mode===undefined&&p.modeVersion===undefined)return {};
+  if(p.mode===undefined&&p.modeVersion===undefined&&p.modules===undefined&&p.moduleVersion===undefined)return {};
   if(p.mode===null||p.modeVersion===null)fail('Unsupported game mode or version');
-  try{return normalizeMode(p.mode,p.modeVersion);}catch(err){fail(err.message);}
+  try{return normalizeGameModules(p.mode,p.modeVersion,p.modules,p.moduleVersion);}catch(err){fail(err.message);}
 }
 
 export const VALIDATORS = {
