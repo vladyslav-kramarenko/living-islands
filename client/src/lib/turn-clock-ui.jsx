@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { phrase, useLanguage } from './i18n.jsx';
-import { clockSeconds, clockLabel, decisionState } from '../../../shared/turn-clock.js';
+import { clockSeconds, clockLabel, decisionState, isAsyncClock } from '../../../shared/turn-clock.js';
 
 const ALERT_KEY = 'islands-local-turn-alerts-v1';
 
@@ -44,7 +44,7 @@ export function TurnClockBadge({ game, playerId }) {
     <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
       <circle cx="10" cy="10" r="7.5"/><path d="M10 5.5v5l3.5 2"/>
     </svg>
-    <span>{overdue ? phrase('Overtime','Сверх времени','Понад час') : clock.mode === 'async' ? phrase('Async','Асинхронно','Асинхронно') : phrase('Clock','Таймер','Таймер')}</span>
+    <span>{overdue ? phrase('Overtime','Сверх времени','Понад час') : isAsyncClock(clock.mode) ? phrase('Async','Асинхронно','Асинхронно') : phrase('Clock','Таймер','Таймер')}</span>
     <span role="timer" aria-label={title} style={{fontVariantNumeric:'tabular-nums'}}>{clockLabel(seconds)}</span>
   </div>;
 }
