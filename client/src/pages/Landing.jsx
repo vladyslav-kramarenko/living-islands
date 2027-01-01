@@ -35,12 +35,13 @@ export function Landing({
   // while a create/join is in flight, so a failure keeps the form as filled.
   const [mode, setMode] = useState(invitedCode ? 'join' : null);
   const errorRef = useRef(null);
-  useEffect(() => { if (error) errorRef.current?.scrollIntoView({ block: 'nearest' }); }, [error]);
+  useEffect(() => { if (error) errorRef.current?.scrollIntoView({ block: 'nearest' }); }, [error,mode]);
+  const entryNotice=error?<EntryNotice noticeRef={errorRef} error={error} online={online} busy={busy} onRetry={onRetry} onDismiss={onDismissError}/>:null;
 
   return (
     <main className="home-screen" data-home-mode={mode??'menu'}>
       <OceanDeskBackground />
-      <div className="home-inner">
+      <div className="home-inner" data-menu-notice={mode===null&&error?'true':undefined}>
         <header className="home-header">
           <div className="home-brand">
             <h1>Living Islands</h1>
@@ -50,33 +51,9 @@ export function Landing({
         <div className="home-scene">
           <IslandShowcase />
         </div>
+        {mode===null?entryNotice:null}
         <div className="home-actions">
-        {error ? (
-          <div ref={errorRef} role="alert" className="home-entry-notice flex flex-wrap items-center gap-2 rounded-xl border-l-4 border-secondary bg-surface-container px-3 py-2 text-on-surface">
-            <p className="flex-1 text-sm font-semibold">{tr(error.text)}</p>
-            {error.action ? (
-              <button type="button" onClick={reloadClient} disabled={busy} className="min-h-[44px] rounded-full bg-secondary px-4 text-sm font-extrabold text-on-secondary disabled:opacity-40">{tr(error.action === 'signIn' ? 'Sign in again' : 'Update and reload')}</button>
-            ) : null}
-            {error.retry && online ? (
-              <button
-                type="button"
-                onClick={onRetry}
-                disabled={busy}
-                className="min-h-[44px] shrink-0 rounded-full bg-secondary px-4 text-sm font-extrabold text-on-secondary disabled:opacity-40"
-              >{tr("Retry")}</button>
-            ) : null}
-            <button
-              type="button"
-              onClick={onDismissError}
-              aria-label={tr("Dismiss")}
-              className="-m-1 shrink-0 rounded-full p-3 text-on-surface-variant"
-            >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
-                <path d="M6 6l12 12M18 6l-12 12" />
-              </svg>
-            </button>
-          </div>
-        ) : null}
+        {mode!==null?entryNotice:null}
 
         {!online ? (
           <p role="status" className="home-entry-notice rounded-xl bg-surface-container px-3 py-2 text-sm font-semibold text-on-surface-variant">{tr("You’re offline. Creating or joining a game needs a connection.")} </p>
@@ -133,6 +110,32 @@ export function Landing({
       </div>
     </main>
   );
+}
+
+/** A notice is a card, never a flex row that can squeeze the copy to a
+ * few characters. Update remains explicit and preserves saved seats. */
+function EntryNotice({noticeRef,error,online,busy,onRetry,onDismiss}){
+  const updating=error.action==='update',signingIn=error.action==='signIn';
+  const kind=updating?'update':signingIn?'sign-in':'error';
+  const title=updating?phrase('A newer game version is available.','Доступна новая версия игры.','Доступна нова версія гри.'):
+    signingIn?phrase('Your private preview access has expired.','Срок доступа к приватной бете истёк.','Термін доступу до приватної бети минув.'):null;
+  const detail=updating?phrase('Your saved games will stay.','Сохранённые игры останутся.','Збережені ігри залишаться.'):
+    signingIn?phrase('Sign in again to connect.','Войдите снова для подключения.','Увійдіть знову для підключення.'):tr(error.text);
+  const action=error.action?{label:tr(signingIn?'Sign in again':'Update and reload'),run:reloadClient}:
+    error.retry&&online?{label:tr('Retry'),run:onRetry}:null;
+  return <section ref={noticeRef} role="alert" className="home-entry-notice home-entry-card" data-notice-kind={kind} data-has-action={!!action}>
+    <span className="home-notice-icon" aria-hidden="true">
+      {updating?<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.1 8a7 7 0 0 1 11.5-2L20 9M4 15l2.4 3a7 7 0 0 0 11.5-2"/></svg>:
+       signingIn?<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4M12 15v2"/></svg>:
+       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 4h.01"/></svg>}
+    </span>
+    <div className="home-notice-copy">
+      {title?<p className="home-notice-title">{title}</p>:null}
+      <p className="home-notice-message">{detail}</p>
+    </div>
+    <button type="button" className="home-notice-dismiss" aria-label={tr('Dismiss')} onClick={onDismiss}><Icons.X size={19}/></button>
+    {action?<button type="button" className="home-notice-action" onClick={action.run} disabled={busy}>{action.label}</button>:null}
+  </section>;
 }
 
 function Chevron({reverse=false}){
