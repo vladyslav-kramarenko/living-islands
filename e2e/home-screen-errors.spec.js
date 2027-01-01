@@ -44,7 +44,7 @@ test('a late arrival at a full, started game is offered watching', async ({ page
 test('offline: Create is disabled, says why, and no room code is made up', async ({ page, app }) => {
   await page.goto('/');
   await app.dismissInstallHint();
-  await page.getByRole('button', { name: /Plan an Expedition/ }).first().tap();
+  await page.getByRole('button', { name: /Create game/ }).first().tap();
   await page.getByPlaceholder('Name or nickname').fill(UI_NAME);
 
   await page.context().setOffline(true);
@@ -62,7 +62,7 @@ test('offline: Create is disabled, says why, and no room code is made up', async
 test('a socket that never opens: the form stays, then a banner with Retry that works', async ({ page, app }) => {
   await page.goto('/');
   await app.dismissInstallHint();
-  await page.getByRole('button', { name: /Plan an Expedition/ }).first().tap();
+  await page.getByRole('button', { name: /Create game/ }).first().tap();
   await page.getByPlaceholder('Name or nickname').fill(UI_NAME);
 
   app.blockReconnect = true; // the network "works" but the game server is unreachable

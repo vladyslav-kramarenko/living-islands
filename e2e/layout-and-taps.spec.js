@@ -74,15 +74,25 @@ test('number tokens and the robber pass taps through to the hex', async ({ page,
 
 test('the install hint shows on the home screen but never inside a game', async ({ page, app, browserName }) => {
   await page.goto('/');
-  const hint = page.locator('[aria-labelledby="pwa-install-title"]');
-  // WebKit runs as iPhone Safari, where the hint is a plain card. Chromium
-  // only shows it after beforeinstallprompt, which headless never fires.
-  if (browserName === 'webkit') await expect(hint).toBeVisible();
+  const trigger = page.getByRole('button', {name:'Install Living Islands'});
+  const hint = page.getByRole('dialog', {name:'Install Living Islands'});
+  // The redesigned home shows compact opt-in help on iPhone Safari.
+  // Chromium only shows the affordance after beforeinstallprompt.
+  if (browserName === 'webkit') {
+    await expect(trigger).toBeVisible();
+    await expect(hint).toHaveCount(0);
+    await trigger.tap();
+    await expect(hint).toBeVisible();
+    await expect(hint).toContainText('Add to Home Screen');
+    await trigger.tap();
+    await expect(hint).toHaveCount(0);
+  }
 
-  await app.createGame(); // dismisses the hint on the way
+  await app.createGame();
   await page.evaluate(() => localStorage.removeItem('pwa:installHintDismissed'));
   await page.reload();
   await expect(page.getByText('Share to Invite')).toBeVisible({ timeout: 15_000 });
   await page.waitForTimeout(500);
-  await expect(hint, 'no install hint while seated in a game').toHaveCount(0);
+  await expect(hint, 'no install dialog while seated in a game').toHaveCount(0);
+  await expect(trigger, 'no install affordance while seated in a game').toHaveCount(0);
 });

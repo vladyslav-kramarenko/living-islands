@@ -12,7 +12,7 @@ const row = (page, label) => page.locator(`[data-setting="${label}"]`);
 test('house rules chosen on the Create screen reach the lobby and the server', async ({ page, app, tableFor }) => {
   await page.goto('/');
   await app.dismissInstallHint();
-  await page.getByRole('button', { name: /Plan an Expedition/ }).first().tap();
+  await page.getByRole('button', { name: /Create game/ }).first().tap();
   await page.getByPlaceholder('Name or nickname').fill(UI_NAME);
   const toggle = page.getByRole('button', { name: /Table rules/ });
   await expect(toggle).toContainText('Official rules');
