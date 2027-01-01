@@ -1,5 +1,6 @@
 import {tr, phrase, useLanguage, LanguageSwitch} from '../../lib/i18n.jsx';
-import { memo, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useBoardCamera, MAX_ZOOM } from './useBoardCamera';
 import {
   HEX,
@@ -195,7 +196,7 @@ const Ocean= memo(function Ocean({hexes,bounds}){
   </g>;
 });
 
-export function HexBoard({ game, playerId, highlights, pending, onVertexClick, onEdgeClick, onHexClick, status, rollControl }) {
+export function HexBoard({ game, playerId, highlights, pending, onVertexClick, onEdgeClick, onHexClick, status, rollControl, toolbarHost }) {
   useLanguage();
   const artStyle=useArtStyle();
   useArtAsset(PROP_PHOTOS.ship); // Ready before the first real maritime exchange.
@@ -220,6 +221,16 @@ export function HexBoard({ game, playerId, highlights, pending, onVertexClick, o
   const buildEffects=useGameStore(s=>s.buildEffects);
   const harvestEffect=useGameStore(s=>s.harvestEffect);
   const [motion, setMotion] = useState(() => !window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
+  const [zoomOpen,setZoomOpen]=useState(false);
+  const zoomRoot=useRef(null),zoomTrigger=useRef(null);
+  useEffect(()=>{
+    if(!zoomOpen)return;
+    const outside=e=>{if(!zoomRoot.current?.contains(e.target))setZoomOpen(false);};
+    const key=e=>{if(e.key==='Escape'){setZoomOpen(false);zoomTrigger.current?.focus();}};
+    document.addEventListener('pointerdown',outside);
+    document.addEventListener('keydown',key);
+    return ()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',key);};
+  },[zoomOpen]);
 
   // Vertices that have buildings and edges that have roads — iterate engine
   // state rather than recomputing neighbors.
@@ -241,17 +252,27 @@ export function HexBoard({ game, playerId, highlights, pending, onVertexClick, o
   // Pieces are drawn in their owner's lobby colour, not by seat (U10).
   const colorOf = (seat) => colorSeat(game.players?.[seat], seat ?? 0);
 
-  return (
-    <div className="island-map" data-map-mode={game.mode??"classic"}>
-      <div className="map-toolbar">
-        {status ? <div className="map-caption"><span title={status} data-turn-caption="true">{status}</span></div> : null}
-        <div className="map-tools" aria-label={tr("Map controls")}>
-          <button type="button" aria-label={tr("Toggle terrain animation")} aria-pressed={motion} onClick={()=>setMotion(m=>!m)} title={motion?tr("Pause animation"):tr("Resume animation")}>{motion?'Ⅱ':'▶'}</button>
-          <button type="button" aria-label={tr("Zoom out")} disabled={camera.zoom<=1.001} onClick={()=>camera.change(1/1.4)}>−</button>
-          <button type="button" aria-label={tr("Fit board")} onClick={camera.reset} title={tr("Reset zoom")}>{Math.round(camera.zoom*100)}%</button>
-          <button type="button" aria-label={tr("Zoom in")} disabled={camera.zoom>=MAX_ZOOM-.001} onClick={()=>camera.change(1.4)}>+</button>
-        </div>
+  const zoomText=Math.round(camera.zoom*100)+'%';
+  const mapTools=<div className="map-tools" aria-label={tr("Map controls")}>
+    <button type="button" className="map-motion-button" aria-label={tr("Toggle terrain animation")} aria-pressed={motion} onClick={()=>setMotion(m=>!m)} title={motion?tr("Pause animation"):tr("Resume animation")}>{motion?'Ⅱ':'▶'}</button>
+    <div className="map-zoom-group" data-open={zoomOpen} ref={zoomRoot}>
+      <button type="button" className="map-zoom-trigger" aria-label={phrase('Zoom controls','Масштаб','Масштаб')} aria-expanded={zoomOpen} ref={zoomTrigger} onClick={()=>setZoomOpen(v=>!v)}>
+        <svg width="15" height="15" viewBox="0 0 20 20" stroke="currentColor" strokeWidth="1.8" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="5"/><path d="M12 12l5 5"/></svg>
+        <span>{zoomText}</span>
+      </button>
+      <div className="map-zoom-controls" role="group" aria-label={phrase('Manual zoom','Ручной масштаб','Ручний масштаб')}>
+        <button type="button" aria-label={tr("Zoom out")} disabled={camera.zoom<=1.001} onClick={()=>camera.change(1/1.4)}>−</button>
+        <button type="button" className="map-fit-button" aria-label={tr("Fit board")} onClick={()=>{camera.reset();setZoomOpen(false);}} title={tr("Reset zoom")}>{zoomText}</button>
+        <button type="button" aria-label={tr("Zoom in")} disabled={camera.zoom>=MAX_ZOOM-.001} onClick={()=>camera.change(1.4)}>+</button>
       </div>
+    </div>
+  </div>;
+  return (
+    <div className="island-map" data-map-mode={game.mode??"classic"} data-external-toolbar={toolbarHost!==undefined?true:undefined}>
+      {toolbarHost===undefined?<div className="map-toolbar">
+        {status?<div className="map-caption"><span title={status} data-turn-caption="true">{status}</span></div>:null}
+        {mapTools}
+      </div>:toolbarHost?createPortal(mapTools,toolbarHost):null}
     <svg
       ref={camera.svg}
       {...camera.handlers}

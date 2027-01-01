@@ -33,6 +33,7 @@ test('material-painted large board keeps tile landmarks and input layers readabl
   const count=await board.evaluate(el=>el.querySelectorAll('*').length);
   expect(count).toBeLessThan(9000);
   // The materials must stay present at the actual user's zoom level.
+  if(await page.getByRole('button',{name:'Zoom controls'}).isVisible())await page.getByRole('button',{name:'Zoom controls'}).tap();
   await page.getByRole('button',{name:'Zoom in'}).tap();
   await expect(board.locator('[data-terrain-lighting]')).toHaveCount(tileCount);
   await test.info().attach('art-pass-board',{body:await board.screenshot({animations:'disabled'}),contentType:'image/png'});
