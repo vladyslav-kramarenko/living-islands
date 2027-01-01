@@ -62,6 +62,7 @@ test('map zoom, living tiles and language switching work on a phone', async ({pa
   await settings.tap();
   await expect(dropdown).toHaveCount(0);
   const original=await svg.getAttribute('viewBox');
+  if(await page.getByRole('button',{name:'Zoom controls'}).isVisible())await page.getByRole('button',{name:'Zoom controls'}).tap();
   await page.getByRole('button',{name:'Zoom in',exact:true}).tap();
   await expect(page.getByRole('button',{name:'Fit board'})).toHaveText('140%');
   expect(await svg.getAttribute('viewBox')).not.toBe(original);
@@ -78,11 +79,14 @@ test('map zoom, living tiles and language switching work on a phone', async ({pa
     await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:x-35,y,id:0},{x:x+35,y,id:1}]});
     await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x-65,y,id:0},{x:x+65,y,id:1}]});
     await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
-    expect(await page.getByRole('button',{name:'Fit board'}).textContent()).not.toBe('140%');
+    expect(await page.getByRole('button',{name:'Zoom controls'}).textContent()).not.toBe('140%');
     await cdp.detach();
   }
+  const zoom=page.getByRole('button',{name:'Zoom controls'});
+  if(await zoom.isVisible()&&!(await page.getByRole('button',{name:'Fit board'}).isVisible()))await zoom.tap();
   await page.getByRole('button',{name:'Fit board'}).tap();
-  await expect(page.getByRole('button',{name:'Fit board'})).toHaveText('100%');
+  await expect(zoom).toHaveText('100%');
+  await expect(page.getByRole('button',{name:'Zoom in'})).toBeHidden();
   await settings.tap();
   await page.getByRole('combobox',{name:'Language'}).selectOption('ru');
   expect(await page.getByRole('combobox',{name:'Язык'}).evaluate(el=>getComputedStyle(el).outlineStyle)).toBe('none');
@@ -131,6 +135,62 @@ test('map zoom, living tiles and language switching work on a phone', async ({pa
   expect(hud.y+hud.height).toBeLessThanOrEqual(nav.y+1);
   expect(nav.y+nav.height).toBeLessThanOrEqual(580);
   await page.screenshot({path:test.info().outputPath('living-islands-320-ocean-hud.png')});
+});
+
+
+// Real six-seat room supplies the board/players. Snapshot variants then
+// exercise every supported roster size, worst-case names and two awards
+// without mutating the server or spending five complete setup sequences.
+test('every seat stays visible from 2 to 6 players on a narrow phone',async({page,app,tableFor})=>{
+  const session=await app.createGame({extended:true});
+  const table=tableFor(session.roomCode);
+  table.uiPlayerId=session.playerId;
+  await table.addBots(5);
+  await app.tapStart();
+  expect(await waitFor(()=>table.view?.phase==='setup'&&table.view?.players.length===6,15000)).toBeTruthy();
+  const roster=page.locator('.islands-players');
+  await expect(roster.locator('.islands-player-card')).toHaveCount(6);
+  const source=structuredClone(table.view);
+  const local=source.players.find(p=>p.id===session.playerId);
+  const seats=[local,...source.players.filter(p=>p.id!==session.playerId)].map((p,i)=>({
+    ...p,name:i===0?'Very long local name':'Very long player name '+i,victoryPoints:10+i,
+    hasLongestRoad:i===0,hasLargestArmy:i===0,connected:i%2===0,
+  }));
+  for(const width of [320,360,390]){
+    await page.setViewportSize({width,height:650});
+    for(const count of [2,3,4,5,6]){
+      app.sockets[0].send(JSON.stringify({type:'gameState',state:{
+        ...source,myIndex:0,players:seats.slice(0,count),currentPlayerIndex:count-1,
+      }}));
+      await expect(roster.locator('.islands-player-card')).toHaveCount(count);
+      await expect(roster.locator('[data-active-turn=true]')).toHaveAttribute('data-player',seats[count-1].name);
+      const fit=await roster.evaluate(el=>{
+        const outer=el.getBoundingClientRect(), slack=1;
+        const inside=(r,b)=>r.left>=b.left-slack&&r.right<=b.right+slack&&r.top>=b.top-slack&&r.bottom<=b.bottom+slack;
+        const cards=[...el.querySelectorAll('.islands-player-card')];
+        return {
+          noScroll:el.scrollWidth<=el.clientWidth+slack&&el.scrollLeft===0,
+          allInside:cards.every(c=>{
+            const rect=c.getBoundingClientRect();
+            const avatar=c.querySelector('.islands-player-avatar>span').getBoundingClientRect();
+            const score=c.querySelector('.islands-player-score').getBoundingClientRect();
+            const name=c.querySelector('.islands-player-name').getBoundingClientRect();
+            return inside(rect,outer)&&inside(avatar,rect)&&inside(score,rect)&&inside(name,rect)&&avatar.right<=score.left+slack&&name.width>0;
+          }),
+          sameRow:cards.every(c=>Math.abs(c.getBoundingClientRect().top-cards[0].getBoundingClientRect().top)<slack),
+        };
+      });
+      expect(fit,`width ${width}, ${count} players`).toEqual({noScroll:true,allInside:true,sameRow:true});
+      expect(await page.locator('.islands-header-controls').evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+    }
+  }
+  await page.screenshot({path:test.info().outputPath('six-seat-roster-390.png')});
+  await page.getByRole('button',{name:'Settings',exact:true}).tap();
+  await expect(page.locator('[data-settings-dropdown]')).toBeVisible();
+  await page.getByRole('button',{name:'Settings',exact:true}).tap();
+  if(await page.getByRole('button',{name:'Zoom controls'}).isVisible())await page.getByRole('button',{name:'Zoom controls'}).tap();
+  await page.getByRole('button',{name:'Zoom in',exact:true}).tap();
+  await expect(page.getByRole('button',{name:'Fit board'})).toHaveText('140%');
 });
 
 test('large map selection is sent to the server and renders 30 tiles', async ({page,app,tableFor})=>{

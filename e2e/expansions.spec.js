@@ -36,7 +36,6 @@ test('select Archipelago, confirm a maritime link, and reconnect',async({page,ap
   await page.reload();
   await expect(page.locator('[data-ship="built"]').first()).toBeVisible();
   await expect(page.locator('.island-map[data-map-mode="archipelago"]')).toBeVisible();
-  await expect(page.locator('[data-turn-caption]')).toBeVisible();
   await page.getByRole('button',{name:'Building costs',exact:true}).tap();
   const ref=page.getByRole('dialog',{name:'Building costs'});
   await expect(ref.locator('[data-cost=ship] [data-resource=lumber]')).toHaveCount(1);

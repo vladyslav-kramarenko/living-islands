@@ -94,16 +94,9 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
   const archipelago=isArchipelago(game);
   const turnPhase = game?.turnPhase ?? 'roll';
   const myIndex = spectator ? -1 : players.findIndex((p) => p.id === playerId);
-  const playersViewport=useRef(null);
-  useLayoutEffect(()=>{
-    const strip=playersViewport.current;
-    const active=strip?.querySelector('[data-active-turn="true"]');
-    if(!strip||!active)return;
-    const a=active.getBoundingClientRect(),v=strip.getBoundingClientRect();
-    if(a.left<v.left)strip.scrollLeft+=a.left-v.left;
-    else if(a.right>v.right)strip.scrollLeft+=a.right-v.right;
-  },[currentIndex,players.length]);
-
+  // The map owns its camera, but the toolbar is hosted in the fixed-width
+  // header. This leaves a full, non-scrolling row for all player seats.
+  const [mapToolsHost,setMapToolsHost]=useState(null);
 
   // When a 7 is rolled, the server sets `discardingPlayers` for anyone with
   // >7 cards. If I'm in that list, open the discard dialog.
@@ -411,15 +404,22 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
           <button type="button" aria-label={tr("Leave")} title={tr("Leave")} onClick={onLeave} className="islands-icon-button">
             <Icons.ArrowLeft size={20} />
           </button>
-          <div className="islands-players no-scrollbar" ref={playersViewport}>
-            {players.map((p, i) => (
-              <PlayerPip key={p.id} player={p} seat={colorSeat(p, i)} isTurn={i === currentIndex} isYou={p.id === playerId} />
-            ))}
+          <div className="islands-header-middle">
+            {turnCaption?<span className="islands-current-turn" aria-live="polite" data-turn-caption="true" title={turnCaption}>{turnCaption}</span>:null}
+            <div className="islands-map-tools-host" ref={setMapToolsHost}/>
           </div>
           <div className="islands-header-actions">
             <FullscreenToggle notify={pushNotification}/>
             <SettingsMenu onLeave={onLeave} roomCode={roomCode} panelLayout={panelLayout} togglePanelLayout={togglePanelLayout}/>
           </div>
+        </div>
+
+        <div className="islands-players" data-player-count={players.length}
+          style={{'--player-count':Math.max(1,players.length)}} role="group" aria-label={tr("Players")}>
+          {players.map((p, i) => (
+            <PlayerPip key={p.id} player={p} seat={colorSeat(p, i)} dense={players.length>=4}
+              isTurn={i === currentIndex && phase!=='finished'} isYou={p.id === playerId} />
+          ))}
         </div>
 
         {spectator ? (
@@ -438,7 +438,7 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
               onEdgeClick={canPlaceNow && placementMode !== 'settlement' ? onEdgeClick : undefined}
               onHexClick={isRobberTurn ? onHexClick : undefined}
               highlights={boardHighlights}
-              status={turnCaption}
+              toolbarHost={mapToolsHost}
               rollControl={needsRoll ? <MapRollButton onRoll={rollDice} disabled={locked} busy={inFlight}/> : null}
             />
             {canPlaceNow ? <div className="islands-mode" role="group" aria-label={tr("Placement tool")}>
@@ -883,54 +883,45 @@ function HudResourceChip({ resource, count }) {
 // The active player's card uses its own faction tint, not an overlapping ring.
 const FACTION_HEX = ['#9c4323', '#3b5f7a', '#a48a2e', '#154212', '#6b3b7a', '#2f7a73'];
 
-function PlayerPip({ player, seat, isTurn, isYou }) {
+function PlayerPip({ player, seat, isTurn, isYou, dense }) {
   useLanguage();
   const factionColor = FACTION_HEX[seat] ?? FACTION_HEX[0];
   const vp = player.victoryPoints ?? 0;
   const connected = player.connected !== false;
+  const name=isYou?tr("You"):player.name;
+  const details=[
+    name, isYou?player.name:null, `${vp} ${tr("VP")}`,
+    isTurn?tr("Active turn"):null,
+    player.botDifficulty?phrase('AI player','Бот','Бот'):null,
+    player.hasLongestRoad?tr("Longest Road"):null,
+    player.hasLargestArmy?tr("Largest Army"):null,
+    connected?phrase('Online','В сети','У мережі'):phrase('Offline','Не в сети','Не в мережі'),
+  ].filter(Boolean).join(' · ');
 
   return (
     <div
       data-player={player.name}
       data-bot={player.botDifficulty??undefined}
-      title={player.botDifficulty?phrase('AI player','Бот','Бот'):undefined}
       data-faction={factionForSeat(seat)}
       className="islands-player-card"
+      data-dense={dense||undefined}
       data-active-turn={isTurn}
       aria-current={isTurn ? "true" : undefined}
+      role="group"
+      aria-label={details}
+      title={details}
       style={{'--player-color':factionColor}}
     >
-      <PlayerAvatar seat={seat} name={player.name} size={28} connected={connected} />
-
-      <span className="flex flex-col leading-tight min-w-0">
-        <span className="text-[10px] font-bold uppercase tracking-widest text-on-surface/55 truncate max-w-[64px]">
-          {isYou ? tr("You") : player.name}
-        </span>
-        <span className="flex items-baseline gap-1">
-          <span className="text-sm font-extrabold text-on-surface">{vp}</span>
-          <span className="islands-player-vp-label text-[9px] font-bold uppercase tracking-wider text-on-surface/50">{tr("VP")}</span>
-        </span>
+      {isTurn?<span className="islands-player-turn" aria-hidden="true"/>:null}
+      <span className="islands-player-avatar">
+        <PlayerAvatar seat={seat} name={player.name} size={dense?22:27} connected={connected}/>
       </span>
-
-      {isTurn && <span className="islands-player-turn" title={tr("Active turn")} aria-label={tr("Active turn")}>
-        <svg width="10" height="12" viewBox="0 0 10 12" aria-hidden="true"><path d="M1 1l8 5-8 5z" fill="currentColor"/></svg>
-      </span>}
-      {player.hasLongestRoad || player.hasLargestArmy ? (
-        <span className="flex flex-col items-center gap-0.5">
-          {player.hasLongestRoad ? (
-            <span
-              title={tr("Longest Road")}
-              className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-primary text-on-primary text-[9px] font-extrabold"
-            >LR</span>
-          ) : null}
-          {player.hasLargestArmy ? (
-            <span
-              title={tr("Largest Army")}
-              className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-secondary text-on-secondary text-[9px] font-extrabold"
-            >LA</span>
-          ) : null}
-        </span>
-      ) : null}
+      <span className="islands-player-name">{name}</span>
+      <span className="islands-player-score" aria-label={`${vp} ${tr("VP")}`}>{vp}</span>
+      {player.hasLongestRoad||player.hasLargestArmy?<span className="islands-player-awards" aria-hidden="true">
+        {player.hasLongestRoad?<span title={tr("Longest Road")}><Icons.Road size={11}/></span>:null}
+        {player.hasLargestArmy?<span title={tr("Largest Army")}><svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M3 2l5 2 5-2v6q0 4-5 6-5-2-5-6z"/><path d="M8 5v5m-2-3h4"/></svg></span>:null}
+      </span>:null}
     </div>
   );
 }
