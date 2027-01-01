@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import * as GL from '../shared/gameLogic.js';
-import {normalizeMode,isArchipelago,isSea,isMainLand,isRemoteLand,routeKindForEdge} from '../shared/expansion-rules.js';
+import {normalizeMode,modeFromExpansions,isArchipelago,isSea,isMainLand,isRemoteLand,routeKindForEdge} from '../shared/expansion-rules.js';
 import {validate} from '../party/validate.js';
 import {nextBotWork,planBotAction,fallbackBotAction,BOT_DIFFICULTIES} from '../party/bots.js';
 
@@ -10,6 +10,16 @@ const canonical=(g,key)=>Object.keys(g.vertices).find(k=>GL.areVerticesEqual(k,k
 const ends=(g,key)=>{const [,q,r,d]=/^e_(-?\d+)_(-?\d+)_([0-5])$/.exec(key);return [canonical(g,GL.vertexKey(+q,+r,+d)),canonical(g,GL.vertexKey(+q,+r,(+d+1)%6))]};
 
 assert.deepEqual(normalizeMode(),{mode:'base',modeVersion:1});
+assert.equal(modeFromExpansions(false,false),'base');
+assert.equal(modeFromExpansions(true,false),'archipelago');
+assert.equal(modeFromExpansions(false,true),'citadel');
+assert.equal(modeFromExpansions(true,true),'combined');
+const customClockRoom=GL.createGame('BOTH-CLOCK',{id:pid(0),name:'Host',secret:'private'},true,false,{clockMode:5415},'combined',1);
+assert.equal(customClockRoom.mode,'combined');
+assert.equal(customClockRoom.settings.clockMode,5415);
+assert.equal(validate('createGame',{playerName:'Host',mode:'combined',modeVersion:1,settings:{clockMode:5415}}).ok,true);
+assert.equal(validate('createGame',{playerName:'Host',mode:'combined',modeVersion:1,settings:{clockMode:86401}}).ok,false);
+
 assert.throws(()=>normalizeMode('unsupported',1));
 assert.deepEqual(normalizeMode('combined',1),{mode:'combined',modeVersion:1});
 assert.throws(()=>normalizeMode('archipelago',2));

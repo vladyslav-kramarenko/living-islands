@@ -1,6 +1,6 @@
 # Citadel v1 private playtest
 
-An independent civic-defense scenario in Living Islands, not an official expansion compatibility claim. Select Citadel at creation; Classic and Archipelago remain independent options. Combined mode is documented separately. Uses the same small / large maps, 2–6 seats, resource economy and setup as Classic.
+An independent civic-defense scenario in Living Islands, not an official expansion compatibility claim. Enable Citadel at creation; Archipelago may independently be enabled for the combined variant. Neither enabled is Classic. Uses the same small / large maps, 2–6 seats, resource economy and setup as Classic.
 
 ## Original rule additions
 - Matching dice advance a visible raid meter; the third mark causes a raid before the current production, then resets the meter. Every city without a permanent garrison becomes damaged. A damaged city yields one card instead of two until restored. Raids never inspect or transfer a private hand, and no city pieces are removed.
@@ -12,4 +12,4 @@ An independent civic-defense scenario in Living Islands, not an official expansi
 Localized creation and lobby rules, compact raid meter with city-project sheet, actual costs, damaged/guarded/workshop markers over either art style, public replay frames and statistics, exact production animations using damaged-city yields. City upgrade is still done on the map. No official progress cards, movable knight tokens, or commodity system is represented as complete.
 
 ## Verification
-`npm test` includes deterministic raid, damage, repair, garrison, one-time workshop scoring, invalid actions, old-mode isolation and 3/6-seat autonomous gameplay. `npm run test:e2e` includes Citadel mode creation, disabled combination, visible meter and reload. Maintain preview gate and upstream notices; no public release authorized.
+`npm test` includes deterministic raid, damage, repair, garrison, one-time workshop scoring, invalid actions, old-mode isolation and 3/6-seat autonomous gameplay. `npm run test:e2e` includes Citadel mode creation, independent expansion toggles, visible meter and reload. Maintain preview gate and upstream notices; no public release authorized.

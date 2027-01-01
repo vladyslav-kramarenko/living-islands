@@ -9,6 +9,10 @@ export function normalizeMode(mode='base',modeVersion=MODE_VERSION) {
   if(!MODES.includes(mode) || modeVersion!==MODE_VERSION) throw new Error('Unsupported game mode or version');
   return {mode,modeVersion};
 }
+/** Compose independent UI toggles into one registered immutable server mode. */
+export function modeFromExpansions(archipelago,citadel) {
+  return archipelago ? (citadel ? 'combined' : 'archipelago') : (citadel ? 'citadel' : 'base');
+}
 export function isArchipelago(game) { return ['archipelago','combined'].includes(game?.mode)&&game?.modeVersion===MODE_VERSION; }
 export function isCitadel(game) { return ['citadel','combined'].includes(game?.mode)&&game?.modeVersion===MODE_VERSION; }
 export function needsModeVersion(game) { return isArchipelago(game)||isCitadel(game); }

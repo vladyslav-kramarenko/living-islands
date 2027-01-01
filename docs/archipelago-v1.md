@@ -1,6 +1,6 @@
 # Archipelago v1 private playtest
 
-This is an original Living Islands scenario, not a claim of compatibility with an official expansion. Classic is unchanged. At game creation choose Classic (default) or Archipelago; The later Citadel and combined scenario are documented separately.
+This is an original Living Islands scenario, not a claim of compatibility with an official expansion. Classic is unchanged. At game creation enable the Archipelago expansion; no expansions is Classic (default). Citadel can independently be enabled for the combined variant.
 
 - Archipelago uses the base 19/30 productive/desert land hexes, split into a larger home island and a smaller new island with a navigable channel between. The original resource inventory, number distribution, trade, robber, cards and victory target still apply. The home island always has all five productive resource types.
 - Both initial settlements must be on the home island. You cannot build settlements in water. The robber stays on land.
@@ -11,6 +11,6 @@ This is an original Living Islands scenario, not a claim of compatibility with a
 
 ## Verification
 
-Run `npm test` (includes `tests/test-expansions.js`), `npm run test:bots`, `npm run test:e2e` (includes create mode, disabled unsupported Citadel, six-seat lobby, actual maritime route placement/reconnect), and Worker build checks. Existing classic tests must remain green. Before merging, review visual branch integration and test on actual target phones.
+Run `npm test` (includes `tests/test-expansions.js`), `npm run test:bots`, `npm run test:e2e` (includes create mode, independent expansion toggles, six-seat lobby, actual maritime route placement/reconnect), and Worker build checks. Existing classic tests must remain green. Before merging, review visual branch integration and test on actual target phones.
 
 References and longer-term engine design are in the separate expansion architecture roadmap. Media and rule content are independent; retain all upstream MIT notices and existing private preview controls.

@@ -1,5 +1,5 @@
 import {phrase,useLanguage} from '../../lib/i18n.jsx';
-import {MODE_VERSION,MODES} from '../../../../shared/expansion-rules.js';
+import {MODE_VERSION,modeFromExpansions} from '../../../../shared/expansion-rules.js';
 
 export const modeLabel = id=>id==='combined'?phrase('Archipelago + Citadel','Архипелаг + Цитадель','Архіпелаг + Цитадель'):id==='archipelago'?phrase('Archipelago','Архипелаг','Архіпелаг'):id==='citadel'?phrase('Citadel','Цитадель','Цитадель'):phrase('Classic','Классика','Класика');
 export function ArchipelagoRules(){
@@ -18,24 +18,25 @@ export function CitadelRules(){
 
 export function ExpansionChoice({mode,onChange,disabled=false}){
   useLanguage();
+  const archipelago=mode==='archipelago'||mode==='combined';
+  const citadel=mode==='citadel'||mode==='combined';
   const options=[
-    {id:'base',title:modeLabel('base'),text:phrase('One island, classic routes.','Один остров, обычные дороги.','Один острів, звичайні дороги.'),enabled:true},
-    {id:'archipelago',title:modeLabel('archipelago'),text:phrase('Two islands, sea routes, discovery bonus.','Два острова, морские маршруты, бонус за освоение.','Два острови, морські маршрути, бонус за освоєння.'),enabled:true},
-    {id:'citadel',title:modeLabel('citadel'),text:phrase('City projects, garrisons, recurring raids.','Развитие городов, гарнизоны и набеги.','Розвиток міст, гарнізони та набіги.'),enabled:true},
-    {id:'combined',title:modeLabel('combined'),text:phrase('Both: voyage routes and city defenses.','Оба: морские маршруты и защита городов.','Обидва: морські маршрути та захист міст.'),enabled:true},
+    {id:'archipelago',active:archipelago,description:phrase('Sea routes and island discovery','Морские маршруты и освоение островов','Морські маршрути й освоєння островів'),toggle:active=>onChange(modeFromExpansions(active,citadel),MODE_VERSION)},
+    {id:'citadel',active:citadel,description:phrase('City projects and defense','Развитие и защита городов','Розвиток і захист міст'),toggle:active=>onChange(modeFromExpansions(archipelago,active),MODE_VERSION)},
   ];
-  return <fieldset className="flex flex-col gap-2 rounded-xl bg-surface-low p-2" data-testid="expansion-choices">
-    <legend className="px-1 text-sm font-bold text-on-surface">{phrase('Game mode & expansions','Режим и дополнения','Режим і доповнення')}</legend>
-    {options.map(({id,title,text,enabled})=><label key={id} className={`flex min-h-[62px] items-center gap-3 rounded-lg border-2 px-3 py-2 ${mode===id?'border-primary bg-surface-highest':'border-transparent bg-surface'} ${enabled?'cursor-pointer':'opacity-60'}`}>
-      <input type="radio" name="game-mode" aria-label={title} checked={mode===id} disabled={disabled||!enabled||!MODES.includes(id)} onChange={()=>onChange(id,MODE_VERSION)} className="shrink-0 accent-primary"/>
+  return <fieldset className="flex min-w-0 flex-col gap-2" data-testid="expansion-choices" data-expansion-mode={mode}>
+    <legend className="mb-1 w-full text-sm font-bold text-on-surface">{phrase('Expansions','Дополнения','Доповнення')}</legend>
+    {options.map(({id,active,description,toggle})=><label key={id} className={`flex min-h-[52px] cursor-pointer items-center gap-3 rounded-xl border-2 px-3 py-2 transition-colors ${active?'border-primary bg-surface-highest':'border-outline-variant bg-surface'} ${disabled?'opacity-50':''}`}>
       <div className="min-w-0 flex-1">
-        <strong className="text-sm text-on-surface">{title}</strong>
-        <p className="text-xs leading-snug text-on-surface-variant">{text}</p>
+        <strong className="text-sm text-on-surface">{modeLabel(id)}</strong>
+        <p className="text-xs leading-snug text-on-surface-variant">{description}</p>
       </div>
-      {enabled&&mode===id&&<span aria-hidden="true" className="text-primary font-extrabold">✓</span>}
+      <input type="checkbox" aria-label={modeLabel(id)} checked={active} disabled={disabled} onChange={e=>toggle(e.currentTarget.checked)} className="h-5 w-5 shrink-0 accent-primary"/>
     </label>)}
-    {['archipelago','combined'].includes(mode)&&<ArchipelagoRules/>}
-    {['citadel','combined'].includes(mode)&&<CitadelRules/>}
-    <p className="px-1 text-xs text-on-surface-variant">{phrase('Select Classic, either expansion, or both.','Выберите классику, одно дополнение или оба.','Оберіть класику, одне доповнення або обидва.')}</p>
+    {!archipelago&&!citadel&&<p className="px-1 text-xs text-on-surface-variant">{phrase('Classic game with no expansions','Классическая игра без дополнений','Класична гра без доповнень')}</p>}
+    {(archipelago||citadel)&&<details className="px-1 text-xs text-on-surface-variant">
+      <summary className="min-h-[36px] cursor-pointer py-2 font-semibold">{phrase('Expansion rules','Правила дополнений','Правила доповнень')}</summary>
+      <div className="flex flex-col gap-1">{archipelago&&<ArchipelagoRules/>}{citadel&&<CitadelRules/>}</div>
+    </details>}
   </fieldset>;
 }

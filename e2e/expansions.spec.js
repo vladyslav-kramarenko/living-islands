@@ -4,8 +4,27 @@ import {routeKindForEdge} from '../shared/expansion-rules.js';
 import {isVertexOnEdge} from '../client/src/lib/hex-math.js';
 import {tapVertex,tapEdge} from '../playtest/ui/lib/board.js';
 
+test('expansions are independent, optional toggles',async({page,app})=>{
+  await page.goto('/');
+  await app.dismissInstallHint();
+  await page.getByRole('button',{name:'Create game',exact:true}).tap();
+  const selection=page.getByTestId('expansion-choices');
+  const a=selection.getByRole('checkbox',{name:'Archipelago',exact:true});
+  const c=selection.getByRole('checkbox',{name:'Citadel',exact:true});
+  await expect(selection).toHaveAttribute('data-expansion-mode','base');
+  await expect(a).not.toBeChecked();
+  await expect(c).not.toBeChecked();
+  await a.check();
+  await expect(selection).toHaveAttribute('data-expansion-mode','archipelago');
+  await c.check();
+  await expect(selection).toHaveAttribute('data-expansion-mode','combined');
+  await a.uncheck();
+  await expect(selection).toHaveAttribute('data-expansion-mode','citadel');
+  await c.uncheck();
+  await expect(selection).toHaveAttribute('data-expansion-mode','base');
+});
 for(const mode of ['archipelago','combined'])test('select '+mode+', confirm a maritime link, and reconnect',async({page,app,tableFor})=>{
-  const session=await app.createGame({mode,extended:true});
+  const session=await app.createGame({mode,extended:true,clockSeconds:mode==='combined'?5415:undefined});
   const table=tableFor(session.roomCode);
   table.uiPlayerId=session.playerId;
   await expect(page.locator('[data-mode-rules="archipelago"]')).toBeVisible();
@@ -14,8 +33,10 @@ for(const mode of ['archipelago','combined'])test('select '+mode+', confirm a ma
   await table.addBots(2);
   await expect.poll(()=>table.view?.mode).toBe(mode);
   expect(table.view.maxPlayers).toBe(6);
+  if(mode==='combined')expect(table.view.settings.clockMode).toBe(5415);
   await app.tapStart();
   await waitFor(()=>table.view?.phase==='setup');
+  if(mode==='combined')await expect(page.getByTestId('turn-clock')).toHaveAttribute('data-mode','5415');
   if(table.uiObligation()!=='setup')await table.runBotsUntilUi({timeoutMs:15000,whilePhase:'setup'});
   expect(table.uiObligation()).toBe('setup');
   const g=table.view;
