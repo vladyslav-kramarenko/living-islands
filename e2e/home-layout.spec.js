@@ -1,0 +1,96 @@
+import {test,expect} from './fixtures.js';
+
+const viewports=[
+  {width:320,height:568},{width:360,height:640},{width:393,height:700},
+  {width:568,height:320},{width:740,height:360},{width:1024,height:768},{width:1440,height:900}
+];
+async function assertFits(page){
+  const home=page.locator('.home-screen');
+  await expect(home).toHaveAttribute('data-home-mode','menu');
+  await expect.poll(()=>home.evaluate(el=>{
+    const controls=[...el.querySelectorAll('.home-menu-button,.home-resume,.home-recent-controls button,.home-utilities select,.home-version-link')];
+    const r=el.getBoundingClientRect();
+    return el.scrollHeight<=el.clientHeight+1&&el.scrollWidth<=el.clientWidth+1&&
+      document.documentElement.scrollHeight<=window.innerHeight+1&&
+      document.documentElement.scrollWidth<=window.innerWidth+1&&
+      controls.every(c=>{
+        const b=c.getBoundingClientRect(),hit=document.elementFromPoint(b.left+b.width/2,b.top+b.height/2);
+        return b.top>=r.top-1&&b.bottom<=r.bottom+1&&b.left>=r.left-1&&b.right<=r.right+1&&c.contains(hit);
+      });
+  })).toBe(true);
+}
+
+test('decorative one-screen home with responsive menu and all saved seats',async({page})=>{
+  await page.addInitScript(()=>{if(!localStorage.getItem('islands-art-style-v1'))localStorage.setItem('islands-art-style-v1','realistic');});
+  await page.goto('/');
+  const home=page.locator('.home-screen');
+  const art=page.locator('[data-home-island]');
+  const language=page.locator('.home-utilities select');
+  await expect(art).toHaveAttribute('data-home-island','realistic');
+  await expect(art.locator('[data-hex]')).toHaveCount(7);
+  await expect(art.locator('[data-terrain-photo]')).toHaveCount(7);
+  await expect(art.locator('[data-home-dice]')).toHaveCount(1);
+  await expect(art.locator('[data-port]')).toHaveCount(1);
+  await expect(page.getByRole('dialog',{name:'Install Living Islands'})).toHaveCount(0);
+  await expect(home.locator('.home-resume')).toHaveCount(0);
+  for(const size of viewports){
+    await page.setViewportSize(size);
+    await assertFits(page);
+  }
+
+  // Populate local recent-room cache with synthetic seats (no attempt to
+  // contact a server). Real rejoin is covered by leave-is-confirmed-and-rejoinable.
+  await page.evaluate(()=>new Promise((resolve,reject)=>{
+    const req=indexedDB.open('clubcatan',1);
+    req.onupgradeneeded=()=>{
+      const db=req.result;
+      if(!db.objectStoreNames.contains('profile'))db.createObjectStore('profile',{keyPath:'id'});
+      if(!db.objectStoreNames.contains('recentRooms')){
+        const store=db.createObjectStore('recentRooms',{keyPath:'code'});
+        store.createIndex('joinedAt','joinedAt');
+      }
+      if(!db.objectStoreNames.contains('activeGame'))db.createObjectStore('activeGame',{keyPath:'roomCode'});
+      if(!db.objectStoreNames.contains('settings'))db.createObjectStore('settings',{keyPath:'id'});
+    };
+    req.onerror=()=>reject(req.error);
+    req.onsuccess=()=>{
+      const db=req.result,tx=db.transaction('recentRooms','readwrite'),store=tx.objectStore('recentRooms');
+      for(let i=1;i<=4;i++)store.put({code:'TEST0'+i,playerId:'test-seat-'+i,secret:'synthetic-test',name:i===4?'Длинное имя игрока для теста':'Player '+i,joinedAt:i});
+      tx.oncomplete=()=>{db.close();resolve(null);};tx.onerror=()=>{db.close();reject(tx.error);};
+    };
+  }));
+  await page.reload();
+  const resume=home.locator('.home-resume');
+  await expect(resume).toHaveAttribute('data-recent-code','TEST04');
+  await expect(home.locator('.home-recent-controls')).toContainText('1/4');
+  await page.setViewportSize({width:320,height:568});
+  await page.getByRole('button',{name:'Next game'}).tap();
+  await expect(resume).toHaveAttribute('data-recent-code','TEST03');
+  await page.getByRole('button',{name:'Previous game'}).tap();
+  await expect(resume).toHaveAttribute('data-recent-code','TEST04');
+  for(const locale of ['en','ru','uk']){
+    await language.selectOption(locale);
+    await expect(page.locator('html')).toHaveAttribute('lang',locale);
+    for(const size of viewports){
+      await page.setViewportSize(size);
+      await assertFits(page);
+    }
+  }
+  await language.selectOption('ru');
+  await page.setViewportSize({width:393,height:700});
+  await page.screenshot({path:test.info().outputPath('home-realistic-ru.png')});
+  // A different stored art preference uses the original illustrated assets.
+  await page.evaluate(()=>localStorage.setItem('islands-art-style-v1','illustrated'));
+  await page.reload();
+  await expect(art).toHaveAttribute('data-home-island','illustrated');
+  await expect(art.locator('[data-terrain-photo]')).toHaveCount(0);
+  await assertFits(page);
+  await page.screenshot({path:test.info().outputPath('home-illustrated-ru.png')});
+  // Original form and invitation flow are still reachable.
+  await page.getByRole('button',{name:'Создать игру',exact:true}).tap();
+  await expect(home).toHaveAttribute('data-home-mode','create');
+  await expect(home.locator('input[autocomplete=nickname]')).toBeVisible();
+  await page.getByRole('button',{name:'Назад',exact:true}).tap();
+  await page.getByRole('button',{name:'Присоединиться',exact:true}).tap();
+  await expect(home.locator('input[placeholder=XXXXXX]')).toBeVisible();
+});

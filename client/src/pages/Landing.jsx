@@ -1,7 +1,10 @@
 import {tr, phrase, useLanguage, LanguageSwitch} from '../lib/i18n.jsx';
 import { useState } from 'react';
-import { Button, Card } from '../components/ui';
+import { Card } from '../components/ui';
 import { Icons } from '../components/ui/icons';
+import { IslandShowcase, OceanDeskBackground } from '../components/board/HexBoard';
+import PWAInstallHint from '../components/PWAInstallHint';
+import './landing.css';
 import { CreateExpeditionForm } from '../components/landing/CreateExpeditionForm';
 import { JoinExpeditionForm } from '../components/landing/JoinExpeditionForm';
 
@@ -32,16 +35,22 @@ export function Landing({
   const [mode, setMode] = useState(invitedCode ? 'join' : null);
 
   return (
-    <main className="min-h-dvh bg-surface px-6 pt-[max(24px,env(safe-area-inset-top))] pb-[env(safe-area-inset-bottom)]">
-      <div className="mx-auto flex max-w-md flex-col gap-8 pt-8">
-        <header className="text-center relative"><div className="flex justify-end"><LanguageSwitch /></div>
-          <p className="text-xs font-bold tracking-[0.3em] text-on-surface/50">{tr("THE TACTILE NATURALIST EDITION")}</p>
-          <h1 className="mt-2 text-5xl font-extrabold tracking-display text-primary">Living Islands</h1>
-          <p className="mt-2 text-sm text-on-surface-variant">{tr("Build your islands together, on any device.")}</p>
+    <main className="home-screen" data-home-mode={mode??'menu'}>
+      <OceanDeskBackground />
+      <div className="home-inner">
+        <header className="home-header">
+          <div className="home-utilities"><PWAInstallHint /><LanguageSwitch /></div>
+          <div className="home-brand">
+            <h1>Living Islands</h1>
+            <p>{phrase('Build islands together.','Стройте острова вместе.','Будуйте острови разом.')}</p>
+          </div>
         </header>
-
+        <div className="home-scene">
+          <IslandShowcase />
+        </div>
+        <div className="home-actions">
         {error ? (
-          <div role="alert" className="flex items-start gap-3 rounded-xl border-l-4 border-secondary bg-surface-container px-4 py-3 text-on-surface">
+          <div role="alert" className="home-entry-notice flex items-center gap-2 rounded-xl border-l-4 border-secondary bg-surface-container px-3 py-2 text-on-surface">
             <p className="flex-1 text-sm font-semibold">{error.text}</p>
             {error.retry && online ? (
               <button
@@ -65,37 +74,29 @@ export function Landing({
         ) : null}
 
         {!online ? (
-          <p role="status" className="rounded-xl bg-surface-container px-4 py-3 text-sm font-semibold text-on-surface-variant">{tr("You’re offline. Creating or joining a game needs a connection.")} </p>
-        ) : null}
-
-        {mode === null && recentGames.length > 0 ? (
-          <section aria-labelledby="your-games" className="flex flex-col gap-2">
-            <h2 id="your-games" className="text-xs font-bold uppercase tracking-[0.25em] text-on-surface-variant">{tr("Your games")}</h2>
-            {recentGames.map((g) => (
-              <div key={g.code} className="flex items-center justify-between gap-3 rounded-xl bg-surface-low px-4 py-3">
-                <div className="min-w-0">
-                  <p className="text-base font-extrabold tracking-widest text-primary">{g.code}</p>
-                  <p className="truncate text-sm text-on-surface-variant">{tr("as")} {g.name ?? tr("you")}</p>
-                </div>
-                <Button onClick={() => onRejoin?.(g)} aria-label={`Rejoin ${g.code} as ${g.name ?? tr("you")}`}>{tr("Rejoin")} </Button>
-              </div>
-            ))}
-          </section>
+          <p role="status" className="home-entry-notice rounded-xl bg-surface-container px-3 py-2 text-sm font-semibold text-on-surface-variant">{tr("You’re offline. Creating or joining a game needs a connection.")} </p>
         ) : null}
 
         {mode === null ? (
-          <div className="flex flex-col gap-3">
-            <Button size="lg" icon={<Icons.Home size={18} />} onClick={() => setMode('create')}>{tr("Plan an Expedition")} </Button>
-            <Button size="lg" variant="secondary" icon={<Icons.UserPlus size={18} />} onClick={() => setMode('join')}>{tr("Join One")} </Button>
-          </div>
+          <>
+            {recentGames.length>0?<RecentGameChooser games={recentGames} onRejoin={onRejoin} busy={busy}/>:null}
+            <div className="home-main-buttons">
+              <button type="button" className="home-menu-button home-create" onClick={() => setMode('create')}>
+                <Icons.Home size={23}/><span>{tr("Plan an Expedition")}</span><Chevron/>
+              </button>
+              <button type="button" className="home-menu-button home-join" onClick={() => setMode('join')}>
+                <Icons.UserPlus size={23}/><span>{tr("Join One")}</span><Chevron/>
+              </button>
+            </div>
+          </>
         ) : (
-          <Card tone="low" className="flex flex-col gap-5">
+          <Card tone="low" className="home-form flex flex-col gap-3">
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => setMode(null)}
                 aria-label={tr("Back")}
-                className="rounded-full p-2 text-on-surface-variant hover:bg-surface-container"
+                className="home-form-back rounded-full p-2 text-on-surface-variant hover:bg-surface-container"
               >
                 <Icons.ArrowLeft size={18} />
               </button>
@@ -122,10 +123,38 @@ export function Landing({
             )}
           </Card>
         )}
+        </div>
+        <AppVersion />
       </div>
-      <AppVersion />
     </main>
   );
+}
+
+function Chevron({reverse=false}){
+  return <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round"><path d={reverse?'M15 6l-6 6 6 6':'M9 6l6 6-6 6'}/></svg>;
+}
+
+function RecentGameChooser({games,onRejoin,busy}){
+  const [selected,setSelected]=useState(0);
+  const index=Math.min(selected,games.length-1);
+  const g=games[index];
+  const name=g.name??tr('you');
+  return <section className="home-recent" aria-labelledby="your-games">
+    <div className="home-recent-heading">
+      <h2 id="your-games">{tr('Your games')}</h2>
+      {games.length>1?<div className="home-recent-controls">
+        <button type="button" onClick={()=>setSelected((index+games.length-1)%games.length)} aria-label={phrase('Previous game','Предыдущая игра','Попередня гра')}><Chevron reverse/></button>
+        <span aria-live="polite">{index+1}/{games.length}</span>
+        <button type="button" onClick={()=>setSelected((index+1)%games.length)} aria-label={phrase('Next game','Следующая игра','Наступна гра')}><Chevron/></button>
+      </div>:null}
+    </div>
+    <button type="button" className="home-resume" disabled={busy} data-recent-code={g.code}
+      onClick={()=>onRejoin?.(g)} aria-label={phrase(`Rejoin ${g.code} as ${name}`,`Вернуться в ${g.code} как ${name}`,`Повернутися до ${g.code} як ${name}`)}>
+      <span className="home-seat-icon" aria-hidden="true"><Icons.Home size={22}/></span>
+      <span className="home-seat-info"><strong>{g.code}</strong><small>{tr('as')} {name}</small></span>
+      <span className="home-resume-label">{tr('Rejoin')}<Chevron/></span>
+    </button>
+  </section>;
 }
 
 /** Which release this phone is running, linked to its notes on GitHub. */
@@ -134,13 +163,13 @@ function AppVersion() {
   const version = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '0.0.0';
   const commit = typeof __APP_COMMIT__ === 'string' ? __APP_COMMIT__ : 'dev';
   return (
-    <footer className="mx-auto max-w-md py-6 text-center">
+    <footer className="home-version">
       <a
         href="https://github.com/vladyslav-kramarenko/living-islands"
         target="_blank"
         rel="noopener noreferrer"
         data-testid="app-version"
-        className="text-xs font-semibold text-on-surface-variant underline decoration-on-surface-variant/40 underline-offset-4"
+        className="home-version-link"
       >
         v{version} · {commit}
       </a>
