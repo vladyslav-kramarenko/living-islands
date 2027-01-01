@@ -1,3 +1,4 @@
+import {MODULE_PROTOCOL_VERSION} from '../../../shared/module-registry.js';
 import PartySocket from 'partysocket';
 
 /**
@@ -136,8 +137,8 @@ function createClient(roomCode, host, { getIdentity = () => null, onBound, onBin
     if (!identity) return Promise.resolve(null);
     if (bindPromise) return bindPromise;
     const call = identity.spectator
-      ? rawCall('joinAsSpectator', { playerName: identity.name, modeVersion:1 })
-      : rawCall('reconnect', { playerId: identity.playerId, secret: identity.secret, modeVersion:1 });
+      ? rawCall('joinAsSpectator', { playerName: identity.name, modeVersion:1, moduleVersion:MODULE_PROTOCOL_VERSION })
+      : rawCall('reconnect', { playerId: identity.playerId, secret: identity.secret, modeVersion:1, moduleVersion:MODULE_PROTOCOL_VERSION });
     bindPromise = call.then(
       (result) => {
         bindPromise = null;

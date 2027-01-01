@@ -1,5 +1,5 @@
 import {phrase,useLanguage} from '../../lib/i18n.jsx';
-import {MODE_VERSION,modeFromExpansions} from '../../../../shared/expansion-rules.js';
+import {MODULE_IDS,legacyModeFor} from '../../../../shared/module-registry.js';
 
 export const modeLabel = id=>id==='combined'?phrase('Archipelago + Citadel','Архипелаг + Цитадель','Архіпелаг + Цитадель'):id==='archipelago'?phrase('Archipelago','Архипелаг','Архіпелаг'):id==='citadel'?phrase('Citadel','Цитадель','Цитадель'):phrase('Classic','Классика','Класика');
 export function ArchipelagoRules(){
@@ -16,27 +16,40 @@ export function CitadelRules(){
   </div>;
 }
 
-export function ExpansionChoice({mode,onChange,disabled=false}){
+export const moduleLabel=id=>id==='nature'?phrase('Living Nature','Живая природа','Жива природа'):modeLabel(id);
+export function NatureRules(){
   useLanguage();
-  const archipelago=mode==='archipelago'||mode==='combined';
-  const citadel=mode==='citadel'||mode==='combined';
-  const options=[
-    {id:'archipelago',active:archipelago,description:phrase('Sea routes and island discovery','Морские маршруты и освоение островов','Морські маршрути й освоєння островів'),toggle:active=>onChange(modeFromExpansions(active,citadel),MODE_VERSION)},
-    {id:'citadel',active:citadel,description:phrase('City projects and defense','Развитие и защита городов','Розвиток і захист міст'),toggle:active=>onChange(modeFromExpansions(archipelago,active),MODE_VERSION)},
-  ];
-  return <fieldset className="flex min-w-0 flex-col gap-2" data-testid="expansion-choices" data-expansion-mode={mode}>
+  return <div className="rounded-lg bg-surface-low px-3 py-2 text-xs text-on-surface-variant" data-mode-rules="nature">
+    {phrase('Weather changes each full round. The favored resource grants one extra card to each player who harvested it, only if the bank can pay everyone. Normal harvest is never reduced.','Погода меняется каждый полный круг. Игроки, добывшие благоприятный ресурс, получают ещё по одной карте, если банк может выдать бонус всем. Обычная добыча не уменьшается.','Погода змінюється щокола. Гравці, які отримали сприятливий ресурс, отримують ще по одній картці, якщо банк може видати бонус усім. Звичайний видобуток не зменшується.')}
+  </div>;
+}
+export function ModuleRules({id}){
+  return id==='archipelago'?<ArchipelagoRules/>:id==='citadel'?<CitadelRules/>:id==='nature'?<NatureRules/>:null;
+}
+export function ExpansionChoice({modules=[],onChange,disabled=false}){
+  useLanguage();
+  const descriptions={
+    archipelago:phrase('Sea routes and island discovery','Морские маршруты и освоение островов','Морські маршрути й освоєння островів'),
+    citadel:phrase('City projects and defense','Развитие и защита городов','Розвиток і захист міст'),
+    nature:phrase('Changing weather and harvest bonuses','Меняющаяся погода и бонусы добычи','Мінлива погода й бонуси видобутку'),
+  };
+  const toggle=(id,active)=>onChange(MODULE_IDS.filter(m=>m===id?active:modules.includes(m)));
+  return <fieldset className="flex min-w-0 flex-col gap-2" data-testid="expansion-choices" data-expansion-mode={legacyModeFor(modules)} data-modules={modules.join(',')}>
     <legend className="mb-1 w-full text-sm font-bold text-on-surface">{phrase('Expansions','Дополнения','Доповнення')}</legend>
-    {options.map(({id,active,description,toggle})=><label key={id} className={`flex min-h-[52px] cursor-pointer items-center gap-3 rounded-xl border-2 px-3 py-2 transition-colors ${active?'border-primary bg-surface-highest':'border-outline-variant bg-surface'} ${disabled?'opacity-50':''}`}>
-      <div className="min-w-0 flex-1">
-        <strong className="text-sm text-on-surface">{modeLabel(id)}</strong>
-        <p className="text-xs leading-snug text-on-surface-variant">{description}</p>
-      </div>
-      <input type="checkbox" aria-label={modeLabel(id)} checked={active} disabled={disabled} onChange={e=>toggle(e.currentTarget.checked)} className="h-5 w-5 shrink-0 accent-primary"/>
-    </label>)}
-    {!archipelago&&!citadel&&<p className="px-1 text-xs text-on-surface-variant">{phrase('Classic game with no expansions','Классическая игра без дополнений','Класична гра без доповнень')}</p>}
-    {(archipelago||citadel)&&<details className="px-1 text-xs text-on-surface-variant">
+    {MODULE_IDS.map(id=>{
+      const active=modules.includes(id);
+      return <label key={id} className={`flex min-h-[52px] cursor-pointer items-center gap-3 rounded-xl border-2 px-3 py-2 transition-colors ${active?'border-primary bg-surface-highest':'border-outline-variant bg-surface'} ${disabled?'opacity-50':''}`}>
+        <div className="min-w-0 flex-1">
+          <strong className="text-sm text-on-surface">{moduleLabel(id)}</strong>
+          <p className="text-xs leading-snug text-on-surface-variant">{descriptions[id]}</p>
+        </div>
+        <input type="checkbox" aria-label={moduleLabel(id)} checked={active} disabled={disabled} onChange={e=>toggle(id,e.currentTarget.checked)} className="h-5 w-5 shrink-0 accent-primary"/>
+      </label>;
+    })}
+    {!modules.length&&<p className="px-1 text-xs text-on-surface-variant">{phrase('Classic game with no expansions','Классическая игра без дополнений','Класична гра без доповнень')}</p>}
+    {!!modules.length&&<details className="px-1 text-xs text-on-surface-variant">
       <summary className="min-h-[36px] cursor-pointer py-2 font-semibold">{phrase('Expansion rules','Правила дополнений','Правила доповнень')}</summary>
-      <div className="flex flex-col gap-1">{archipelago&&<ArchipelagoRules/>}{citadel&&<CitadelRules/>}</div>
+      <div className="flex flex-col gap-1">{modules.map(id=><ModuleRules key={id} id={id}/>)}</div>
     </details>}
   </fieldset>;
 }

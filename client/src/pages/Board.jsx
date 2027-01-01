@@ -17,6 +17,7 @@ import { tradeShortfall, wantedTrade } from '../lib/trade-preferences.js';
 import { HexBoard, OceanDeskBackground } from '../components/board/HexBoard';
 import { HistoryPanel } from '../components/HistoryPanel';
 import { CitadelHUD } from '../components/CitadelHUD';
+import { NatureHUD } from '../components/NatureHUD';
 import { TerrainHexBadge } from '../components/board/TerrainSymbol';
 import { canPlaceSettlement, canPlaceRoad, BUILDING_COSTS } from '../../../shared/gameLogic.js';
 import { isArchipelago, isCitadel, isSea, routeKindForEdge } from '../../../shared/expansion-rules.js';
@@ -447,6 +448,7 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
               toolbarHost={mapToolsHost}
               rollControl={needsRoll ? <MapRollButton onRoll={rollDice} disabled={locked} busy={inFlight}/> : null}
             />
+            <NatureHUD game={game}/>
             {showEndTurn?<ArmedEndTurn key={game?.turnNumber??currentIndex} onEndTurn={endTurn} disabled={locked} busy={inFlight}/>:null}
           </div>
         ) : (

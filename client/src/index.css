@@ -320,3 +320,12 @@ html[data-islands-motion=off] .li-dice-overlay{display:grid!important}
 .map-end-turn button:focus-visible{outline:2px solid #ffe8a2;outline-offset:2px}
 .map-end-turn button:active:not(:disabled){transform:scale(.96)}
 @media(max-width:370px){.map-end-turn{right:6px;bottom:6px}.map-end-turn button{padding-inline:9px;font-size:11px}}
+
+/* Living Nature: one overlay chip, no extra map or action row. */
+.nature-weather-chip{position:absolute;left:8px;top:8px;z-index:5;min-height:44px;display:flex;align-items:center;gap:5px;padding:4px 8px;border:1px solid #fff0c980;border-radius:12px;background:#193d42d9;color:#fff1ce;box-shadow:0 3px 12px #102d3f50;touch-action:manipulation}
+.nature-weather-chip:focus-visible{outline:2px solid #ffe8a2;outline-offset:2px}
+.nature-weather-glyph{font-size:22px;line-height:1}
+.nature-bonus{display:flex;align-items:center;gap:2px;font-size:12px;font-weight:850;white-space:nowrap}
+.nature-weather-preview{display:flex;align-items:center;gap:6px}
+.nature-cycle-item{display:flex;flex-direction:column;align-items:center;gap:5px;padding:8px 1px;border-radius:10px;background:var(--color-surface-low);border:1px solid transparent}
+.nature-cycle-item[data-active=true]{border-color:var(--color-primary);background:var(--color-surface-highest)}

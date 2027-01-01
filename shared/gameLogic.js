@@ -36,8 +36,10 @@ import { isClockSetting } from "./turn-clock.js";
 // ============================================================================
 
 /** Available resource types in the game */
-import { normalizeMode, isArchipelago, isCitadel, isSea, isMainLand, isRemoteLand, archipelagoPositions, addChannel, shiftPortVertex, routeKindForEdge } from './expansion-rules.js';
+import { isArchipelago, isCitadel, isSea, isMainLand, isRemoteLand, archipelagoPositions, addChannel, shiftPortVertex, routeKindForEdge } from './expansion-rules.js';
 
+import { normalizeGameModules } from './module-registry.js';
+import { applyNatureBonus } from './nature-rules.js';
 export { routeKindForEdge } from './expansion-rules.js';
 import { CITY_PROJECTS, newCityState, newCitadelState, cityYield, projectBlocked, advanceCitadelRaid } from './citadel-rules.js';
 
@@ -974,8 +976,8 @@ function layOutBoard(positions, terrainDist, tokens) {
  * @param settings - Table rules (see DEFAULT_SETTINGS); missing keys take the official value
  * @returns Complete game state object
  */
-export function createGame(gameId, hostPlayer, isExtended = false, enableSpecialBuild = true, settings = {}, mode = 'base', modeVersion = 1) {
-  const modeInfo=normalizeMode(mode,modeVersion);
+export function createGame(gameId, hostPlayer, isExtended = false, enableSpecialBuild = true, settings = {}, mode, modeVersion = 1, modules, moduleVersion) {
+  const modeInfo=normalizeGameModules(mode,modeVersion,modules,moduleVersion);
   const archipelago=isArchipelago(modeInfo);
   // Select board configuration based on game mode
   const HEX_POSITIONS = isExtended ? HEX_POSITIONS_EXTENDED : HEX_POSITIONS_STANDARD;
@@ -1354,6 +1356,7 @@ function distributeResources(game, roll) {
       shortages.push({ resource: r, owed: total, paid: 0 });
     }
   }
+  applyNatureBonus(game,gains,bank);
   for (const [i, g] of Object.entries(gains)) {
     for (const r of RESOURCE_KEYS) game.players[i].resources[r] += g[r];
   }
