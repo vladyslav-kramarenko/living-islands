@@ -44,6 +44,7 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,woff2,png,ico}'],
         navigateFallback: '/index.html',
+        navigateFallbackDenylist: [/^\/api\/room-admission(?:\/|$)/, /^\/parties\//],
         runtimeCaching: [
           {
             // Optional art assets are cached on first use, not installed with the default SVG mode.
@@ -53,7 +54,7 @@ export default defineConfig({
           },
           {
             // Realtime traffic to the room Durable Object is never cached.
-            urlPattern: ({ url }) => url.pathname.startsWith('/parties/'),
+            urlPattern: ({ url }) => url.pathname.startsWith('/parties/') || url.pathname.startsWith('/api/room-admission/'),
             handler: 'NetworkOnly',
           },
         ],

@@ -2,6 +2,7 @@ import {tr, phrase, useLanguage, LanguageSwitch} from '../../lib/i18n.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../components/ui';
 import { LandingField } from './LandingField';
+import { useRoomAdmission } from '../../hooks/useRoomAdmission.js';
 import { ExpansionChoice } from './ExpansionChoice';
 import { MODULE_PROTOCOL_VERSION, legacyModeFor } from '../../../../shared/module-registry.js';
 import { LandingToggle } from './LandingToggle';
@@ -16,7 +17,9 @@ import { DEFAULT_TABLE_SETTINGS, houseRuleCount } from '../../lib/game-ui';
 const SPECIAL_BUILD_AVAILABLE = false;
 
 export function CreateExpeditionForm({ defaultName = '', onCreate, busy, offline = false }) {
-  useLanguage();
+  const language=useLanguage();
+  const admission=useRoomAdmission(offline,language);
+  const submitting=useRef(false);
   const [name, setName] = useState(defaultName);
   const [extended, setExtended] = useState(false);
   const [modules,setModules]=useState([]);
@@ -33,14 +36,15 @@ export function CreateExpeditionForm({ defaultName = '', onCreate, busy, offline
     if (!nameTouched.current && defaultName) setName(defaultName);
   }, [defaultName]);
 
-  const canSubmit = name.trim().length > 0 && !offline;
+  const canSubmit = name.trim().length > 0 && admission.ready;
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault();
-    if (!canSubmit || busy) return;
+    if (!canSubmit || busy || submitting.current) return;
+    submitting.current=true;
 
     // Special Building only applies in 5-6 player expansion. Force off for base.
-    onCreate({
+    try { await onCreate({
       playerName: name.trim(),
       isExtended: extended,
       enableSpecialBuild: SPECIAL_BUILD_AVAILABLE && extended ? specialBuild : false,
@@ -49,7 +53,8 @@ export function CreateExpeditionForm({ defaultName = '', onCreate, busy, offline
       modeVersion:1,
       modules,
       moduleVersion:MODULE_PROTOCOL_VERSION,
-    });
+      turnstileToken:admission.token,
+    }); } finally { submitting.current=false; if(admission.config?.required)admission.reset(); }
   };
 
   return (
@@ -108,6 +113,15 @@ export function CreateExpeditionForm({ defaultName = '', onCreate, busy, offline
         ) : null}
       </div>
 
+      {!offline && (admission.failed || !admission.config || (admission.config.required && !admission.token)) ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm" role="status">
+          <span>{admission.failed
+            ? phrase('Security check unavailable.','Проверка недоступна.','Перевірка недоступна.')
+            : phrase('Security check…','Проверка безопасности…','Перевірка безпеки…')}</span>
+          {admission.failed ? <button type="button" className="min-h-[44px] font-bold underline" onClick={admission.retry}>{tr('Retry')}</button> : null}
+        </div>
+      ) : null}
+      {admission.config?.required ? <div ref={admission.container} className="w-full" /> : null}
       <Button size="lg" type="submit" disabled={!canSubmit || busy}>
         {busy ? tr("Connecting…") : tr("Start Planning")}
       </Button>

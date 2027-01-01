@@ -1,4 +1,6 @@
 import { previewAccess } from './preview-access.js';
+import { publicAdmission, publicMode, verifyCreationTicket, socketBudget, claimRoom, releaseRoom, RoomAdmissionQuota } from './room-admission.js';
+export { RoomAdmissionQuota };
 /**
  * ============================================================================
  * CLUBCATAN SERVER (PartyServer on Cloudflare Workers + Durable Objects)
@@ -56,6 +58,7 @@ export class ClubCatanServer extends Server {
   static ROOM_TTL_MS = 7 * 24 * 60 * 60 * 1000;
   static ASYNC_ROOM_TTL_MS = 30 * 24 * 60 * 60 * 1000;
   static TTL_CHECK_MS = 24 * 60 * 60 * 1000;
+  static PUBLIC_INACTIVE_LOBBY_MS = 2 * 24 * 60 * 60 * 1000;
 
   // ---------- lifecycle ----------
 
@@ -90,14 +93,16 @@ export class ClubCatanServer extends Server {
    * browser tab is needed; a room with no audience stops taking bot turns. */
   async armRoomAlarm(delay=750) {
     const now=Date.now();
-    const audience=[...this.getConnections()].some(c=>['player','spectator'].includes(c.state?.role));
+    const connections=[...this.getConnections()];
+    const audience=connections.some(c=>['player','spectator'].includes(c.state?.role));
+    const idleDeadline=publicMode(this.env)?Math.min(Infinity,...connections.filter(c=>!c.state?.role&&c.state?._guestConnectedAt).map(c=>c.state._guestConnectedAt+30_000)):Infinity;
     const work=audience?nextBotWork(this.game,now):null;
     const player=work&&this.game.players.find(p=>p.id===work.playerId);
     const failureKey=work&&this.botWorkKey(work);
     const stalled=player?.botFailureKey===failureKey && player?.botFailures>=3;
     const botAlarm=work&&!stalled?Math.max(now+delay,work.waitUntil??0):now+ClubCatanServer.TTL_CHECK_MS;
     const expires=this.game?.tradeOffer?.expiresAt;
-    await this.ctx.storage.setAlarm(expires?Math.min(botAlarm,Math.max(now+1,expires)):botAlarm);
+    await this.ctx.storage.setAlarm(Math.max(now+1,Math.min(botAlarm,idleDeadline,expires||Infinity)));
   }
 
   botWorkKey(work){
@@ -171,13 +176,20 @@ export class ClubCatanServer extends Server {
   /** Idle-room cleanup. Fires ~24 h after the last mutation. */
   async onAlarm() {
     const last = (await this.ctx.storage.get('lastActivity')) ?? 0;
-    const ttl = isAsyncClock(this.game?.settings?.clockMode) ? ClubCatanServer.ASYNC_ROOM_TTL_MS : ClubCatanServer.ROOM_TTL_MS;
+    const ttl = publicMode(this.env)&&['waiting','finished'].includes(this.game?.phase)
+      ? ClubCatanServer.PUBLIC_INACTIVE_LOBBY_MS
+      : isAsyncClock(this.game?.settings?.clockMode) ? ClubCatanServer.ASYNC_ROOM_TTL_MS : ClubCatanServer.ROOM_TTL_MS;
     if (Date.now() - last > ttl) {
       // Room is abandoned: forget the game so the code can be reused.
       for (const conn of this.getConnections()) conn.close(1000, 'Room expired');
       await this.ctx.storage.deleteAll();
       this.game = null;
+      this.historyMeta = null;
+      if(this.env?.ROOM_QUOTA)await releaseRoom(this.env,this.name);
       return;
+    }
+    if(publicMode(this.env)){
+      for(const conn of this.getConnections())if(!conn.state?.role&&conn.state?._guestConnectedAt&&Date.now()-conn.state._guestConnectedAt>=30_000)conn.close(1008,'Idle connection');
     }
     if(await this.expireTradeIfNeeded())return;
     const audience=[...this.getConnections()].some(c=>['player','spectator'].includes(c.state?.role));
@@ -191,7 +203,14 @@ export class ClubCatanServer extends Server {
     await this.armRoomAlarm();
   }
 
-  onConnect(_conn) {
+  async onConnect(conn) {
+    if(publicMode(this.env)) {
+      const others=[...this.getConnections()].filter(c=>c.id!==conn.id);
+      if(others.length>=16||others.filter(c=>!c.state?.role).length>=6){conn.close(1008,'Room connection limit');return;}
+      conn.setState({_guestConnectedAt:Date.now()});
+      if(this.game)await this.armRoomAlarm();
+      else await this.ctx.storage.setAlarm(Date.now()+30_000);
+    }
     // No per-connection work until the client sends createGame/joinGame/
     // joinAsSpectator/reconnect. Those bind a role via connection.setState.
   }
@@ -212,6 +231,11 @@ export class ClubCatanServer extends Server {
 
   // PartyServer passes (connection, message); PartyKit passed (message, sender).
   async onMessage(sender, message) {
+    if(publicMode(this.env)){
+      const budget=socketBudget(sender.state,message);
+      if(budget.close)return sender.close(budget.close,'Message limit');
+      sender.setState(budget.state);
+    }
     let msg;
     try {
       msg = JSON.parse(message);
@@ -237,11 +261,11 @@ export class ClubCatanServer extends Server {
   // ---------- connection roles (hibernation-safe) ----------
 
   bindPlayer(conn, playerId) {
-    conn.setState({ role: 'player', playerId });
+    conn.setState({ ...(conn.state?._guestBudget?{_guestBudget:conn.state._guestBudget}:{}), role: 'player', playerId });
   }
 
   bindSpectator(conn, name) {
-    conn.setState({ role: 'spectator', name });
+    conn.setState({ ...(conn.state?._guestBudget?{_guestBudget:conn.state._guestBudget}:{}), role: 'spectator', name });
   }
 
   playerIdOf(conn) {
@@ -367,8 +391,19 @@ const HANDLERS = {
   // LOBBY
   // --------------------------------------------------------------------------
 
-  async createGame(conn, { playerName, isExtended = false, enableSpecialBuild = false, settings = {}, mode, modeVersion = 1, modules, moduleVersion }, ackId) {
+  async createGame(conn, { playerName, isExtended = false, enableSpecialBuild = false, settings = {}, mode, modeVersion = 1, modules, moduleVersion, creationTicket }, ackId) {
     if (this.game) return this.ack(conn, ackId, false, 'A game already exists in this room');
+    if(publicMode(this.env)){
+      if(!(await verifyCreationTicket(this.env.ROOM_ADMISSION_SECRET,this.name,creationTicket)))
+        return this.ack(conn,ackId,false,'ROOM_CHALLENGE');
+      // Re-check after async crypto and schedule recovery before claiming a
+      // slot. If the worker dies before persist(), the alarm releases it.
+      if(this.game)return this.ack(conn,ackId,false,'A game already exists in this room');
+      await this.ctx.storage.setAlarm(Date.now()+120_000);
+      if(!(await claimRoom(this.env,this.name,creationTicket)))
+        return this.ack(conn,ackId,false,'ROOM_CHALLENGE');
+      if(this.game)return this.ack(conn,ackId,false,'A game already exists in this room');
+    }
     const playerId = crypto.randomUUID();
     const secret = crypto.randomUUID();
     this.game = GameLogic.createGame(
@@ -409,7 +444,7 @@ const HANDLERS = {
         if (!existing.secret) existing.secret = crypto.randomUUID();
         for (const other of this.getConnections()) {
           if (other.id !== conn.id && other.state?.role === 'player' && other.state.playerId === existing.id) {
-            other.setState(null);
+            other.setState(publicMode(this.env)?{_guestBudget:other.state?._guestBudget,_guestConnectedAt:Date.now()}:null);
           }
         }
         this.bindPlayer(conn, existing.id);
@@ -508,11 +543,16 @@ const HANDLERS = {
     const leaving = game.players.find((p) => p.id === playerId);
     const result = GameLogic.removePlayer(game, playerId);
     if (!result.success) return this.ack(conn, ackId, false, result.error);
-    conn.setState(null);
+    conn.setState(publicMode(this.env)?{_guestBudget:conn.state?._guestBudget,_guestConnectedAt:Date.now()}:null);
     if (result.empty) {
       // Nobody left: forget the room so the code can be reused.
       await this.ctx.storage.deleteAll();
       this.game = null;
+      this.historyMeta = null;
+      if(this.env?.ROOM_QUOTA) {
+        try { await releaseRoom(this.env,this.name); }
+        catch { await this.ctx.storage.setAlarm(Date.now()+60_000); }
+      }
       return this.ack(conn, ackId, true, { left: true });
     }
     await this.persist();
@@ -558,6 +598,7 @@ const HANDLERS = {
     } else {
       // Game persisted before secrets existed: the first reconnect claims the
       // seat and mints its secret; from then on it is required.
+      if(publicMode(this.env))return this.ack(conn,ackId,false,'Invalid seat secret');
       mintedSecret = crypto.randomUUID();
       player.secret = mintedSecret;
       await this.persist();
@@ -566,7 +607,7 @@ const HANDLERS = {
     // closed) loses its binding so it can no longer act for this player.
     for (const other of this.getConnections()) {
       if (other.id !== conn.id && other.state?.role === 'player' && other.state.playerId === playerId) {
-        other.setState(null);
+        other.setState(publicMode(this.env)?{_guestBudget:other.state?._guestBudget,_guestConnectedAt:Date.now()}:null);
       }
     }
     this.bindPlayer(conn, playerId);
@@ -1068,6 +1109,10 @@ export default {
   async fetch(request, env) {
     const denied = await previewAccess(request, env);
     if (denied) return denied;
+    const admission = await publicAdmission(request,env);
+    if(admission)return admission;
+    // Never let an alternate PartyServer path expose the internal quota binding.
+    if(publicMode(env)&&!/^\/parties\/main\/[A-HJ-KM-NP-RT-Z2-46-9]{4,8}$/.test(new URL(request.url).pathname))return env.ASSETS.fetch(request);
     return (await routePartykitRequest(request, env)) || env.ASSETS.fetch(request);
   },
 };

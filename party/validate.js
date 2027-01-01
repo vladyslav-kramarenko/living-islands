@@ -157,10 +157,16 @@ function gameMode(p) {
   try{return normalizeGameModules(p.mode,p.modeVersion,p.modules,p.moduleVersion);}catch(err){fail(err.message);}
 }
 
+function creationTicket(value) {
+  if(typeof value!=='string'||value.length>160)fail('ROOM_CHALLENGE');
+  return value;
+}
+
 export const VALIDATORS = {
   // lobby
   createGame: (p) => ({
     ...gameMode(p),
+    ...(p.creationTicket===undefined?{}:{creationTicket:creationTicket(p.creationTicket)}),
     playerName: name(p.playerName),
     isExtended: optionalBool(p.isExtended, 'isExtended', false),
     // Off until the client has Special Building controls (F02/F29); see CreateExpeditionForm.

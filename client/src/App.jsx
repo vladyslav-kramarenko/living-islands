@@ -11,6 +11,7 @@ import { friendlyError, OFFLINE, TIMEOUT } from './lib/partykit-client';
 import { useScreenWakeLock } from './hooks/useScreenWakeLock';
 import { useOnline } from './hooks/useOnline';
 import { generateRoomCode } from './lib/room-code';
+import { authorizeRoom,checkRoom } from './lib/room-admission-client.js';
 import { describeEntryError, isRoomTaken, OFFLINE_HINT } from './lib/entry-errors';
 import {
   getActiveGame,
@@ -231,7 +232,7 @@ function App() {
     const { text, retry } = describeEntryError(err, attempt);
     await leaveRoom();
     setPending(null);
-    setError({ text, retry, attempt });
+    setError({ text, retry:retry&&!attempt.freshChallenge, attempt });
   }, []);
 
   /** The server gave us a seat: this is the moment the session exists. */
@@ -252,7 +253,7 @@ function App() {
     }).catch(() => {});
   }, [setGame, clearInvite]);
 
-  const handleCreate = useCallback(async ({ playerName, isExtended, enableSpecialBuild, settings, mode, modeVersion, modules, moduleVersion }) => {
+  const handleCreate = useCallback(async ({ playerName, isExtended, enableSpecialBuild, settings, mode, modeVersion, modules, moduleVersion, turnstileToken }) => {
     const attempt = { kind: 'create', playerName, isExtended, enableSpecialBuild, settings, mode, modeVersion, modules, moduleVersion };
     if (!navigator.onLine) {
       setError({ text: OFFLINE_HINT, retry: false, attempt });
@@ -262,24 +263,25 @@ function App() {
     setError(null);
     try {
       await saveProfile({ nickname: playerName });
-      // The code names the room on the server, so the client picks it; it is
-      // shown only once the server has created the game there.
+      const admission=await authorizeRoom(turnstileToken);
+      // Private preview keeps the old local code flow. Public rooms require a
+      // short-lived server-issued ticket bound to a server-generated code.
       for (let tries = 0; ; tries++) {
-        const roomCode = generateRoomCode();
+        const roomCode = admission.required?admission.roomCode:generateRoomCode();
         setPending({ roomCode });
         const c = await openClientFor(roomCode);
         try {
-          const result = await c.call('createGame', { playerName, isExtended, enableSpecialBuild, ...(settings ? { settings } : {}), ...(mode?{mode,modeVersion}:{}), ...(modules?{modules,moduleVersion}:{}) });
+          const result = await c.call('createGame', { playerName, isExtended, enableSpecialBuild, ...(admission.required?{creationTicket:admission.ticket}:{}), ...(settings ? { settings } : {}), ...(mode?{mode,modeVersion}:{}), ...(modules?{modules,moduleVersion}:{}) });
           c.markBound();
           await seatTaken(roomCode, playerName, result, { host: true });
           break;
         } catch (err) {
-          if (isRoomTaken(err) && tries < 2) continue; // vanishingly rare code clash
+          if (!admission.required && isRoomTaken(err) && tries < 2) continue; // vanishingly rare code clash
           throw err;
         }
       }
     } catch (err) {
-      await failEntry(err, attempt);
+      await failEntry(err, {...attempt, freshChallenge:!!turnstileToken});
     } finally {
       setBusy(false);
     }
@@ -299,6 +301,7 @@ function App() {
     setError(null);
     try {
       await saveProfile({ nickname: playerName });
+      await checkRoom(roomCode);
       setPending({ roomCode });
       const c = await openClientFor(roomCode);
       const result = await c.call('joinGame', { playerName, joinToken: joinTokenFor(roomCode), modeVersion:1, moduleVersion:MODULE_PROTOCOL_VERSION });
