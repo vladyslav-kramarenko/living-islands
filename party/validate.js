@@ -12,6 +12,7 @@
  * reaching here (see onMessage), and types with no payload accept anything.
  */
 
+import {RECIPES} from '../shared/industrial-rules.js';
 import {ATLAS_MAX_SITES} from '../shared/discovery-rules.js';
 import {MAX_CONTRACT_ID} from '../shared/dynasty-rules.js';
 import { normalizeGameModules, MODULE_PROTOCOL_VERSION } from '../shared/module-registry.js';
@@ -211,6 +212,8 @@ export const VALIDATORS = {
   placeRoad: (p) => ({ edgeKey: edgeKey(p.edgeKey) }),
   upgradeToCity: (p) => ({ vertexKey: vertexKey(p.vertexKey) }),
   surveySite: (p) => {if(!Number.isInteger(p.siteId)||p.siteId<0||p.siteId>=ATLAS_MAX_SITES)fail('Invalid survey site');return {siteId:p.siteId};},
+  buildFacility: (p) => {if(typeof p.output!=='string'||!Object.hasOwn(RECIPES,p.output))fail('Invalid specialization');return {output:p.output};},
+  runFacility: () => ({}),
   fulfillContract: (p) => {if(!Number.isInteger(p.contractId)||p.contractId<0||p.contractId>MAX_CONTRACT_ID)fail('Invalid contract');return {contractId:p.contractId};},
   developCity: (p) => {if(typeof p.project!=='string'||!Object.hasOwn(CITY_PROJECTS,p.project))fail('Unknown city project');return {vertexKey:vertexKey(p.vertexKey),project:p.project};},
   playDevCard: (p) => {

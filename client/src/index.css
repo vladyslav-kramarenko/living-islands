@@ -352,3 +352,7 @@ html[data-islands-motion=off] .li-dice-overlay{display:grid!important}
 .discovery-land[data-terrain=forest]{background:#49794e}.discovery-land[data-terrain=fields]{background:#c3a65b}.discovery-land[data-terrain=mountains]{background:#8b9b9b}.discovery-land[data-terrain=hills]{background:#b87b52}
 .discovery-owner{position:absolute;right:3px;bottom:3px;border:1px solid #fff6da;background:var(--survey-owner);border-radius:50%;width:19px;height:19px;display:grid;place-items:center;font-size:10px;color:#fff;font-weight:900;text-shadow:0 1px 3px #222}
 @media(max-height:600px){.discovery-island{min-height:44px}}
+.industry-recipe{min-height:44px;border:1.5px solid #d2c9af;border-radius:10px;background:#f4efdf;color:#244b40;touch-action:manipulation;padding:2px 8px}
+.industry-recipe[aria-pressed=true]{border-color:#2d6955;background:#dfebd8;box-shadow:inset 0 0 0 1px #2d6955}
+.industry-recipe:focus-visible{outline:2px solid #c29944;outline-offset:2px}
+.industry-recipe:disabled{opacity:.52;cursor:default}

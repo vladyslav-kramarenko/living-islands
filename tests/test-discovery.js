@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import * as GL from '../shared/gameLogic.js';
-import {MODULE_IDS,MODULE_PROTOCOL_VERSION,moduleIds,canReadModules} from '../shared/module-registry.js';
+import {MODULE_REGISTRY,MODULE_IDS,MODULE_PROTOCOL_VERSION,moduleIds,canReadModules} from '../shared/module-registry.js';
 import {createDiscoveryAtlas,publicDiscovery,isSurveyFrontier,canSurvey,surveyCount,ISLAND_TYPES} from '../shared/discovery-rules.js';
 import {appendHistory,publicFrame} from '../shared/history.js';
 import {validate} from '../party/validate.js';
@@ -8,7 +8,7 @@ import {nextBotWork,planBotAction,fallbackBotAction,BOT_DIFFICULTIES} from '../p
 
 const pid=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const create=(ids=['discovery'],n=2,extra={})=>GL.createGame('ATLAS',{id:pid(0),name:'Host',secret:'private'},n>4,false,{dice:'balanced',...extra},undefined,1,ids,MODULE_PROTOCOL_VERSION);
-const V2_IDS=MODULE_IDS.filter(id=>id!=='dynasties');
+const V2_IDS=MODULE_REGISTRY.filter(m=>m.minCapability<=2).map(m=>m.id);
 for(let bits=0;bits<2**V2_IDS.length;bits++){
   const ids=V2_IDS.filter((_,i)=>bits&(1<<i));
   const payload={playerName:'Tester',modules:[...ids].reverse(),moduleVersion:2,settings:{clockMode:5415}};

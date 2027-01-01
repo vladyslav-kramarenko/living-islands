@@ -43,6 +43,8 @@ import { createDiscoveryAtlas, publicDiscovery, canSurvey, surveyCount, SURVEY_C
 export {canSurvey} from './discovery-rules.js';
 import {createDynasties, publicDynasties, canFulfillContract, recordContract, contractCount} from './dynasty-rules.js';
 export {canFulfillContract} from './dynasty-rules.js';
+import {createIndustry,publicIndustry,canBuildFacility,canRunFacility,recordFacility,recordRun} from './industrial-rules.js';
+export {canBuildFacility,canRunFacility} from './industrial-rules.js';
 import { applyNatureBonus } from './nature-rules.js';
 export { routeKindForEdge } from './expansion-rules.js';
 import { CITY_PROJECTS, newCityState, newCitadelState, cityYield, projectBlocked, advanceCitadelRaid } from './citadel-rules.js';
@@ -1027,6 +1029,7 @@ export function createGame(gameId, hostPlayer, isExtended = false, enableSpecial
     ...(isCitadel(modeInfo)?{citadel:newCitadelState()}:{}),
     ...(hasModule(modeInfo,'discovery')?{discovery:createDiscoveryAtlas(isExtended,secureRandom)}:{}),
     ...(hasModule(modeInfo,'dynasties')?{dynasties:createDynasties()}:{}),
+    ...(hasModule(modeInfo,'industry')?{industry:createIndustry()}:{}),
     hostId: hostPlayer.id, // stable across the seat shuffle in startGame
     phase: 'waiting', // waiting, setup, playing, finished
     setupPhase: 0, // 0: first settlements, 1: second settlements (reverse)
@@ -1956,6 +1959,25 @@ export function fulfillContract(game,playerId,contractId){
   player.victoryPoints++;
   checkWinner(game);
   return {success:true,contractId,kind:checked.offer.kind,point:1,count:contractCount(game.dynasties,playerId)};
+}
+
+/** Specialization is permanent. Payment returns to the derived bank. */
+export function buildFacility(game,playerId,output){
+  const checked=canBuildFacility(game,playerId,output);
+  if(!checked.valid)return {success:false,error:checked.error};
+  deductResources(checked.player,checked.cost);
+  recordFacility(game.industry,playerId,checked.output,game.turnNumber);
+  return {success:true,output:checked.output};
+}
+/** Server always uses real bank stock before any mutation. Failed attempts
+ * cannot consume inputs or expose exact hidden bank counts. */
+export function runFacility(game,playerId){
+  const checked=canRunFacility(game,playerId,bankCounts(game));
+  if(!checked.valid)return {success:false,error:checked.error};
+  deductResources(checked.player,checked.cost);
+  checked.player.resources[checked.output]++;
+  recordRun(checked.facility,game.turnNumber);
+  return {success:true,output:checked.output,runs:checked.facility.runs};
 }
 
 // ============================================================================
@@ -2897,12 +2919,13 @@ export function getPlayerView(game, playerId) {
   
   // The balanced-dice deck stays on the server: knowing it would tell you
   // the coming rolls.
-  const { diceDeck: _diceDeck, discovery: _secretAtlas, dynasties: _contracts, ...shared } = game;
+  const { diceDeck: _diceDeck, discovery: _secretAtlas, dynasties: _contracts, industry: _industry, ...shared } = game;
   
   const view = {
     ...shared,
     ...(_secretAtlas?{discovery:publicDiscovery(_secretAtlas)}:{}),
     ...(_contracts?{dynasties:publicDynasties(_contracts)}:{}),
+    ...(_industry?{industry:publicIndustry(_industry)}:{}),
     players: game.players.map((p, idx) => publicPlayer(p, isGameOver || idx === playerIndex)),
     devCardDeck: game.devCardDeck.length,
     myIndex: playerIndex,
