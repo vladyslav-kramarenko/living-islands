@@ -3,6 +3,37 @@
  * unit-tested with plain Node (see client/test-ui-helpers.js).
  */
 
+import { canPlaceSettlement, canPlaceRoad, BUILDING_COSTS } from '../../../shared/gameLogic.js';
+
+/** Only actionable map targets; use the same resource/connectivity predicates
+ * as the server. Initial setup still allows reselecting the provisional house. */
+export function buildTargets(game,playerId,setupAnchor=null,committedSettlement=null){
+  const vertices={},edges={};
+  const player=game?.players?.[game.currentPlayerIndex];
+  if(!player||player.id!==playerId)return {vertices,edges};
+  const setup=game.phase==='setup';
+  if(!setup&&(game.phase!=='playing'||game.turnPhase!=='main'))return {vertices,edges};
+  const afford=kind=>Object.entries(BUILDING_COSTS[kind]).every(([r,n])=>(player.resources?.[r]??0)>=n);
+  if(setup){
+    if(!committedSettlement)for(const key of Object.keys(game.vertices??{}))
+      if(canPlaceSettlement(game,playerId,key,true).valid)vertices[key]='settlement';
+    if(setupAnchor){
+      const withAnchor={...game,setupTurn:{...game.setupTurn,settlement:setupAnchor}};
+      for(const key of Object.keys(game.edges??{}))if(canPlaceRoad(withAnchor,playerId,key).valid)edges[key]=true;
+    }
+  }else{
+    const canBuyHouse=player.settlements>0&&afford('settlement');
+    const canBuyCity=player.cities>0&&afford('city');
+    if(canBuyHouse||canBuyCity)for(const [key,v] of Object.entries(game.vertices??{})){
+      if(canBuyCity&&v.owner===game.currentPlayerIndex&&v.building==='settlement')vertices[key]='city';
+      else if(canBuyHouse&&!v.building&&canPlaceSettlement(game,playerId,key).valid)vertices[key]='settlement';
+    }
+    if(player.roads>0&&(game.freeRoads>0||afford('road')))
+      for(const key of Object.keys(game.edges??{}))if(canPlaceRoad(game,playerId,key).valid)edges[key]=true;
+  }
+  return {vertices,edges};
+}
+
 /**
  * Six seat colours, in seat order. Must match FACTION_COLORS in
  * components/board/HexBoard.jsx and the `faction.*` palette in
