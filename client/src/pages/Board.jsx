@@ -18,7 +18,7 @@ import { TerrainHexBadge } from '../components/board/TerrainSymbol';
 import { canPlaceSettlement, canPlaceRoad, BUILDING_COSTS } from '../../../shared/gameLogic.js';
 import { isArchipelago, isSea, routeKindForEdge } from '../../../shared/expansion-rules.js';
 import { isVertexOnEdge } from '../lib/hex-math';
-import { RESOURCE_LABELS, colorSeat, factionBgForSeat, factionForSeat, findWinner, shouldShowTradeDialog } from '../lib/game-ui';
+import { RESOURCE_LABELS, colorSeat, factionBgForSeat, factionForSeat, findWinner, shouldShowTradeDialog, buildTargets } from '../lib/game-ui';
 
 const RESOURCE_ORDER = ['brick', 'lumber', 'wool', 'grain', 'ore'];
 const RESOURCE_TINTS = {
@@ -50,7 +50,6 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
     localStorage.setItem('islands-panel-layout',next);
     return next;
   });
-  const [placementMode, setPlacementMode] = useState('auto');
 
   // Confirm Move (#7) — placements are PROVISIONAL on the client until Confirm.
   //
@@ -130,15 +129,8 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
   const boardHighlights = useMemo(() => {
     if (isRobberTurn) return robberHighlights;
     if (!canPlaceNow) return undefined;
-    const vertices = {}, edges = {};
-    if (placementMode === 'settlement' || (phase === 'setup' && !setupAnchor && placementMode !== 'road')) {
-      for (const [key, v] of Object.entries(game?.vertices ?? {})) if (phase === 'setup' ? canPlaceSettlement(game, playerId, key, true).valid : ((!v.building&&(!archipelago||canPlaceSettlement(game,playerId,key,false).valid)) || (v.owner === myIndex && v.building === 'settlement'))) vertices[key] = true;
-    }
-    if (placementMode === 'road' || (phase === 'setup' && setupAnchor && placementMode !== 'settlement')) {
-      for (const [key, e] of Object.entries(game?.edges ?? {})) if (!e.road && (phase === 'setup' ? (setupAnchor && isVertexOnEdge(setupAnchor,key) && canPlaceRoad({...game,setupTurn:{settlement:setupAnchor}},playerId,key).valid) : (!archipelago||canPlaceRoad(game,playerId,key).valid))) edges[key] = true;
-    }
-    return {vertices,edges};
-  }, [game, phase, canPlaceNow, isRobberTurn, robberHighlights, placementMode, setupAnchor, myIndex, playerId, archipelago]);
+    return buildTargets(game,playerId,setupAnchor,committedSettlement);
+  }, [game, canPlaceNow, isRobberTurn, robberHighlights, setupAnchor, committedSettlement, playerId]);
 
   // The board opens at the top. The scroll position used to carry over from
   // the lobby, hiding the top row of hexes under the header (U27).
@@ -151,7 +143,6 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
   useLayoutEffect(() => {
     setPendingSetup({ vertex: null, edge: null });
     setPendingBuild(null);
-    setPlacementMode('auto');
   }, [phase, currentIndex, spectator]);
 
   // -------- Actions -------------------------------------------------------
@@ -248,8 +239,9 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
       }
       if (phase !== 'playing') return;
       if (turnPhase === 'robber' || turnPhase === 'discard') return;
-      // Main phase: own settlement → city upgrade; empty vertex → settlement.
-      if (vertex?.building === 'settlement' && vertex.owner === myIndex) {
+      // Main phase: the highlighted target determines the placement, not a mode switch.
+      const kind=boardHighlights?.vertices?.[vKey];
+      if(kind==='city'){
         setPendingBuild((prev) =>
           prev?.kind === 'city' && prev.key === vKey
             ? null
@@ -257,7 +249,7 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
         );
         return;
       }
-      if (!vertex?.building) {
+      if(kind==='settlement'){
         if(archipelago&&!canPlaceSettlement(game,playerId,vKey,false).valid)return;
         setPendingBuild((prev) =>
           prev?.kind === 'settlement' && prev.key === vKey
@@ -266,7 +258,7 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
         );
       }
     },
-    [client, isMyTurn, phase, turnPhase, myIndex, committedSettlement, game, playerId, archipelago]
+    [client, isMyTurn, phase, turnPhase, committedSettlement, game, playerId, boardHighlights, archipelago]
   );
 
   const onEdgeClick = useCallback(
@@ -280,13 +272,13 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
         return;
       }
       if (phase !== 'playing') return;
-      if (turnPhase === 'robber' || turnPhase === 'discard') return;
+      if (turnPhase === 'robber' || turnPhase === 'discard' || !boardHighlights?.edges?.[eKey]) return;
       if(archipelago&&!canPlaceRoad(game,playerId,eKey).valid)return;
       setPendingBuild((prev) =>
         prev?.kind === 'road' && prev.key === eKey ? null : { kind: 'road', key: eKey }
       );
     },
-    [client, isMyTurn, phase, turnPhase, setupAnchor, game, playerId, archipelago]
+    [client, isMyTurn, phase, turnPhase, setupAnchor, game, playerId, boardHighlights, archipelago]
   );
 
   // ---- Confirm + Reset ---------------------------------------------------
@@ -402,7 +394,8 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
   const needsRoll = isMyTurn && phase === 'playing' && turnPhase === 'roll';
   const turnCaption = phase === 'finished' ? null : !isMyTurn
     ? phrase(`${players[currentIndex]?.name ?? '…'} is planning`, `Ходит ${players[currentIndex]?.name ?? '…'}`, `Ходить ${players[currentIndex]?.name ?? '…'}`)
-    : needsRoll ? tr("Your move") : null;
+    : tr("Your move");
+  const showEndTurn=isMyTurn&&phase==='playing'&&turnPhase==='main'&&!hasPending&&!!game?.hasRolledThisTurn&&activeTab==='board';
 
   return (
     <main className="islands-shell" data-panel-layout={panelLayout} style={{ touchAction: 'pan-y' }}>
@@ -414,7 +407,7 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
             <Icons.ArrowLeft size={20} />
           </button>
           <div className="islands-header-middle">
-            {turnCaption?<span className="islands-current-turn" aria-live="polite" data-turn-caption="true" title={turnCaption}>{turnCaption}</span>:null}
+            {turnCaption?<span className="islands-current-turn" data-own-turn={isMyTurn} aria-live="polite" data-turn-caption="true" title={turnCaption}>{turnCaption}</span>:null}
             <div className="islands-map-tools-host" ref={setMapToolsHost}/>
           </div>
           <div className="islands-header-actions">
@@ -444,18 +437,14 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
               playerId={playerId}
               pending={pendingForBoard}
               placementActions={placementActions}
-              onVertexClick={canPlaceNow && !committedSettlement && placementMode !== 'road' ? onVertexClick : undefined}
-              onEdgeClick={canPlaceNow && placementMode !== 'settlement' ? onEdgeClick : undefined}
+              onVertexClick={canPlaceNow && !committedSettlement ? onVertexClick : undefined}
+              onEdgeClick={canPlaceNow ? onEdgeClick : undefined}
               onHexClick={isRobberTurn ? onHexClick : undefined}
               highlights={boardHighlights}
               toolbarHost={mapToolsHost}
               rollControl={needsRoll ? <MapRollButton onRoll={rollDice} disabled={locked} busy={inFlight}/> : null}
             />
-            {canPlaceNow ? <div className="islands-mode" role="group" aria-label={tr("Placement tool")}>
-              <span>{tr("Build")}</span>
-              {[['auto',tr("Auto"),Icons.Hammer],['settlement',phase==='setup'?tr("Settlement"):tr("House / City"),Icons.Home],['road',archipelago?phrase('Route','Маршрут','Маршрут'):tr("Road"),Icons.Road]].map(([id,label,Icon]) => <button type="button" key={id} aria-label={label} title={label} aria-pressed={placementMode===id} disabled={id==='settlement' && !!committedSettlement} onClick={()=>setPlacementMode(id)}><Icon size={19}/><span className="placement-tool-label">{label}</span></button>)}
-              <small>{placementMode==='road'?tr("Tap a side"):placementMode==='settlement'?tr("Tap a corner"):tr("Corners & sides")}</small>
-            </div> : null}
+            {showEndTurn?<ArmedEndTurn key={game?.turnNumber??currentIndex} onEndTurn={endTurn} disabled={locked} busy={inFlight}/>:null}
           </div>
         ) : (
           <EmptyBoard />
@@ -475,10 +464,6 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
           setupAdjacencyOk={setupAdjacencyOk}
           pendingBuild={pendingBuild}
           hasPending={hasPending}
-          hasRolled={!!game?.hasRolledThisTurn}
-          onEndTurn={endTurn}
-          locked={locked}
-          busy={inFlight}
           discardLimit={game?.settings?.discardLimit ?? 7}
           archipelago={archipelago}
           pendingRouteKind={routeKindForEdge(game,pendingSetup.edge??pendingBuild?.key??'')}
@@ -635,16 +620,12 @@ function TurnCard({
   setupAdjacencyOk,
   pendingBuild,
   hasPending,
-  hasRolled,
-  onEndTurn,
-  locked = false,
-  busy = false,
   discardLimit = 7,
   archipelago = false,
   pendingRouteKind = 'road',
 }) {
   useLanguage();
-  if (phase !== 'finished' && (!isMyTurn || (phase === 'playing' && turnPhase === 'roll'))) return null;
+  if (phase !== 'finished' && (!isMyTurn || (phase === 'playing' && (turnPhase === 'roll'||turnPhase === 'main')))) return null;
   const phaseLabel =
     phase === 'setup' ? tr("Preparing for Settlement") :
     phase === 'finished' ? tr("Expedition Ended") :
@@ -683,7 +664,7 @@ function TurnCard({
   else status = tr("Your move");
 
   return (
-    <Card tone="low" padded={false} className="islands-turn-card" data-compact-state={phase==="playing"&&turnPhase==="main"&&!hasPending?"action":"detail"}>
+    <Card tone="low" padded={false} className="islands-turn-card" data-compact-state="detail">
       <p className="islands-phase">{phaseLabel}</p>
       <p className="islands-turn-status">{status}</p>
       {warning ? (
@@ -705,9 +686,6 @@ function TurnCard({
         </>
       ) : null}
 
-      {isMyTurn && phase === 'playing' && turnPhase === 'main' && !hasPending ? (
-        <ArmedEndTurn onEndTurn={onEndTurn} disabled={!hasRolled || locked} busy={busy} />
-      ) : null}
     </Card>
   );
 }
@@ -775,31 +753,35 @@ function Spinner() {
 const END_TURN_ARM_MS = 500;
 function ArmedEndTurn({ onEndTurn, disabled, busy }) {
   useLanguage();
-  const [armed, setArmed] = useState(false);
-  const [filling, setFilling] = useState(false);
-  useEffect(() => {
-    const raf = requestAnimationFrame(() => setFilling(true));
-    const t = setTimeout(() => setArmed(true), END_TURN_ARM_MS);
-    return () => { cancelAnimationFrame(raf); clearTimeout(t); };
-  }, []);
-  return (
-    <div className="flex w-full flex-col gap-1">
-      <Button
-        className="w-full"
-        variant="secondary"
-        icon={busy ? <Spinner /> : <Icons.Check size={16} />}
-        onClick={armed ? onEndTurn : undefined}
-        disabled={disabled}
-        aria-disabled={!armed || disabled}
-      >{tr("End Turn")} </Button>
-      <span aria-hidden="true" className="mx-auto h-0.5 w-full overflow-hidden rounded-full bg-surface-high" style={{visibility:armed?'hidden':'visible'}}>
-        <span
-          className="block h-full bg-secondary/40 transition-[width] ease-linear motion-reduce:transition-none"
-          style={{ width: filling ? '100%' : '0%', transitionDuration: `${END_TURN_ARM_MS}ms` }}
-        />
-      </span>
-    </div>
-  );
+  const [ready,setReady]=useState(false);
+  const [confirming,setConfirming]=useState(false);
+  const root=useRef(null),trigger=useRef(null);
+  useEffect(()=>{
+    const t=setTimeout(()=>setReady(true),END_TURN_ARM_MS);
+    return ()=>clearTimeout(t);
+  },[]);
+  useEffect(()=>{
+    if(!confirming)return;
+    const cancel=()=>setConfirming(false);
+    const outside=e=>{if(!root.current?.contains(e.target))cancel();};
+    const key=e=>{if(e.key==='Escape'){cancel();requestAnimationFrame(()=>trigger.current?.focus());}};
+    const timeout=setTimeout(cancel,6000);
+    document.addEventListener('pointerdown',outside);
+    document.addEventListener('keydown',key);
+    return ()=>{clearTimeout(timeout);document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',key);};
+  },[confirming]);
+  useEffect(()=>{if(disabled)setConfirming(false);},[disabled]);
+  return <div className="map-end-turn" data-confirming={confirming} ref={root}>
+    {confirming?<>
+      <button type="button" className="map-end-cancel" aria-label={tr('Cancel')} onClick={()=>setConfirming(false)}><Icons.X size={19}/></button>
+      <button type="button" className="map-end-confirm" disabled={disabled||busy} aria-label={phrase('Confirm end turn','Подтвердить завершение хода','Підтвердити завершення ходу')} onClick={()=>{setConfirming(false);onEndTurn();}}>
+        <Icons.Check size={19}/>{phrase('Confirm','Подтвердить','Підтвердити')}
+      </button>
+    </>:<button type="button" ref={trigger} className="map-end-trigger" disabled={disabled||busy||!ready} aria-label={tr('End Turn')} onClick={()=>setConfirming(true)}>
+      {busy?<Spinner/>:<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 12h13m-5-5 5 5-5 5M20 5v14"/></svg>}
+      <span>{tr('End Turn')}</span>
+    </button>}
+  </div>;
 }
 
 /**
@@ -1909,19 +1891,26 @@ function StealResultToast({ pending, onDismiss }) {
     return () => clearTimeout(t);
   }, [pending, onDismiss]);
 
-  const resourceLabel = tr(RESOURCE_LABELS[pending.resource] ?? pending.resource);
-  const message = pending.variant === 'stole'
-    ? `You stole 1 ${resourceLabel} from ${pending.otherPlayer}`
-    : `${pending.otherPlayer} stole 1 ${resourceLabel} from you`;
-  const tone = pending.variant === 'stole' ? 'bg-primary text-on-primary' : 'bg-secondary text-on-secondary';
+  const gained=pending.variant==='stole';
+  const name=pending.otherPlayer;
+  const Icon=ResourceIcons[pending.resource];
+  const message=gained
+    ? phrase(`You stole from ${name}`,`Вы забираете у игрока «${name}»`,`Ви забираєте у гравця «${name}»`)
+    : phrase(`${name} stole from you`,`${name} забирает у вас`,`${name} забирає у вас`);
+  const resourceLabel=Icon?tr(RESOURCE_LABELS[pending.resource]):phrase('Resource','Ресурс','Ресурс');
+  const tone=gained?'bg-primary text-on-primary':'bg-secondary text-on-secondary';
 
   return createPortal(
     <div
       className="fixed inset-x-0 top-[calc(env(safe-area-inset-top,0px)+60px)] z-[65] flex justify-center px-4 pointer-events-none"
       onClick={onDismiss}
     >
-      <div className={`pointer-events-auto rounded-full px-4 py-2 text-sm font-extrabold shadow-ambient ${tone}`}>
-        {message}
+      <div role="status" data-steal-result={pending.variant} className={`pointer-events-auto rounded-2xl px-3 py-2 text-sm font-extrabold shadow-ambient flex items-center gap-2 max-w-full ${tone}`}>
+        <span className="min-w-0 break-words">{message}</span>
+        <span className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-surface px-2 py-1 text-on-surface" role="img" data-resource={pending.resource} aria-label={`${gained?'+':'−'}1 ${resourceLabel}`}>
+          {Icon?<Icon size={24}/>:<span aria-hidden="true">?</span>}
+          <strong aria-hidden="true">{gained?'+':'−'}1</strong>
+        </span>
       </div>
     </div>,
     document.body

@@ -253,13 +253,22 @@ export function HexBoard({ game, playerId, highlights, pending, onVertexClick, o
   const colorOf = (seat) => colorSeat(game.players?.[seat], seat ?? 0);
 
   const zoomText=Math.round(camera.zoom*100)+'%';
+  const previousZoom=useRef(zoomText);
+  const [zoomFeedback,setZoomFeedback]=useState(false);
+  useEffect(()=>{
+    if(previousZoom.current===zoomText)return;
+    previousZoom.current=zoomText;
+    setZoomFeedback(true);
+    const t=setTimeout(()=>setZoomFeedback(false),1500);
+    return ()=>clearTimeout(t);
+  },[zoomText]);
   const mapTools=<div className="map-tools" aria-label={tr("Map controls")}>
     <button type="button" className="map-motion-button" aria-label={tr("Toggle terrain animation")} aria-pressed={motion} onClick={()=>setMotion(m=>!m)} title={motion?tr("Pause animation"):tr("Resume animation")}>{motion?'Ⅱ':'▶'}</button>
     <div className="map-zoom-group" data-open={zoomOpen} ref={zoomRoot}>
       <button type="button" className="map-zoom-trigger" aria-label={phrase('Zoom controls','Масштаб','Масштаб')} aria-expanded={zoomOpen} ref={zoomTrigger} onClick={()=>setZoomOpen(v=>!v)}>
-        <svg width="15" height="15" viewBox="0 0 20 20" stroke="currentColor" strokeWidth="1.8" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="5"/><path d="M12 12l5 5"/></svg>
-        <span>{zoomText}</span>
+        <svg width="20" height="20" viewBox="0 0 20 20" stroke="currentColor" strokeWidth="1.8" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="5"/><path d="M12 12l5 5"/></svg>
       </button>
+      {zoomFeedback&&!zoomOpen?<output className="map-zoom-feedback" data-zoom-feedback aria-hidden="true">{zoomText}</output>:null}
       <div className="map-zoom-controls" role="group" aria-label={phrase('Manual zoom','Ручной масштаб','Ручний масштаб')}>
         <button type="button" aria-label={tr("Zoom out")} disabled={camera.zoom<=1.001} onClick={()=>camera.change(1/1.4)}>−</button>
         <button type="button" className="map-fit-button" aria-label={tr("Fit board")} onClick={()=>{camera.reset();setZoomOpen(false);}} title={tr("Reset zoom")}>{zoomText}</button>
@@ -363,7 +372,7 @@ export function HexBoard({ game, playerId, highlights, pending, onVertexClick, o
       {/* GROUP-F: interactive overlay (edges first so vertex hit-discs win on overlap) */}
       {onEdgeClick ? (
         <g>
-          {allEdges.map(([eKey, e]) => (
+          {allEdges.filter(([key])=>highlights?.edges?.[key]||pending?.edge===key).map(([eKey, e]) => (
             <EdgeHit
               key={`hit_${eKey}`}
               eKey={eKey}
@@ -377,7 +386,7 @@ export function HexBoard({ game, playerId, highlights, pending, onVertexClick, o
 
       {onVertexClick ? (
         <g>
-          {allVertices.map(([vKey, v]) => (
+          {allVertices.filter(([key])=>highlights?.vertices?.[key]||pending?.vertex===key).map(([vKey, v]) => (
             <VertexHit
               key={`hit_${vKey}`}
               vKey={vKey}

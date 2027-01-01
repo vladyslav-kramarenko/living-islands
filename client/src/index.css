@@ -74,7 +74,7 @@
 .islands-settings-menu{z-index:1}
 .islands-players{position:relative;display:grid;grid-template-columns:repeat(var(--player-count,1),minmax(0,1fr));gap:4px;width:100%;min-width:0;align-items:stretch;padding:0 1px}
 .islands-board-pane{min-height:0;min-width:0;display:flex}
-.islands-map-container{display:flex;flex:1;min-width:0;min-height:0;flex-direction:column;gap:4px}
+.islands-map-container{position:relative;display:flex;flex:1;min-width:0;min-height:0;flex-direction:column;gap:4px}
 .island-map{display:flex;flex:1;min-height:0;min-width:0;flex-direction:column;position:relative;overflow:hidden;background:transparent}
 .map-toolbar{display:flex;align-items:center;justify-content:flex-end;gap:5px;padding:1px 4px;color:#fff6dd;min-height:36px;background:transparent}
 .map-caption{min-width:0;margin-right:auto;display:flex;align-items:center}
@@ -84,17 +84,12 @@
 .map-tools .map-fit-button{font-size:11px;min-width:43px}
 .map-tools .map-motion-button{font-size:15px}
 .map-zoom-group{position:relative;display:flex}
-.map-zoom-controls{display:flex;align-items:center;gap:4px}
-.map-tools .map-zoom-trigger{display:none}
+.map-zoom-controls{display:none;align-items:center;gap:4px}
+.map-tools .map-zoom-trigger{display:grid;place-items:center;width:36px;min-width:36px;padding:0}
 .islands-shell .islands-header .map-tools button{background:#133b4a48;border-color:#d3e9dc25;color:#fff4d9}
 .islands-shell .islands-header .map-tools button[aria-expanded=true]{background:#133b4abc;border-color:#e4ecd86b;color:#fff7df}
-@media(max-width:700px),(pointer:coarse){
-  .map-tools .map-zoom-trigger{display:flex;align-items:center;justify-content:center;gap:3px;width:auto;min-width:58px;padding:0 6px;font-size:12px;font-weight:800;font-variant-numeric:tabular-nums}
-  .map-zoom-controls{display:none}
-  .map-zoom-group[data-open=true] .map-zoom-controls{position:absolute;display:flex;top:calc(100% + 5px);right:0;z-index:4;border:1px solid #d3e9dc55;background:#163d4deF;border-radius:12px;padding:4px;box-shadow:0 5px 14px #12374670}
-  .islands-map-tools-host .map-tools .map-zoom-trigger{width:auto;min-width:58px}
-  .islands-map-tools-host .map-tools .map-motion-button{width:34px;min-width:34px}
-}
+.map-zoom-group[data-open=true] .map-zoom-controls{position:absolute;display:flex;top:calc(100% + 5px);right:0;z-index:4;border:1px solid #d3e9dc55;background:#163d4def;border-radius:12px;padding:4px;box-shadow:0 5px 14px #12374670}
+.map-zoom-feedback{position:absolute;top:calc(100% + 5px);right:0;z-index:4;min-width:46px;text-align:center;padding:5px 7px;color:#fff6de;background:#163d4ded;border:1px solid #d3e9dc55;border-radius:9px;font-size:12px;line-height:1.2;font-variant-numeric:tabular-nums;font-weight:850;white-space:nowrap;pointer-events:none;box-shadow:0 3px 10px #102b3940}
 .map-tools button:disabled{opacity:.35}
 .map-tools button:active{transform:scale(.94)}
 .island-map-svg {display:block;width:100%;flex:1;min-height:0;overflow:hidden;user-select:none;-webkit-user-select:none;cursor:grab}
@@ -115,25 +110,13 @@
 .map-roll-dice .dice-face:last-child{transform:rotate(12deg)}
 .map-roll-label{display:flex;align-items:center;gap:5px;font-size:clamp(12px,3.4vw,16px);font-weight:800;line-height:1.2;text-align:center}
 @media(prefers-reduced-motion:reduce){.map-roll-button{transition:none}}
-.islands-mode {display:flex;gap:5px;align-items:center;min-width:0;padding:2px 4px;margin:0 auto;border-radius:10px;background:transparent}
-.islands-mode>span {font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:#fff7e3;margin-right:3px}
-.islands-mode button {min-height:39px;min-width:50px;padding:0 9px;white-space:nowrap;font-size:12px;font-weight:750;border-radius:12px;background:#153b4a88;border:1px solid #cce8d949;color:#fff2ce}
-.islands-mode button[aria-pressed=true] {background:#f3dfae;color:#20483e;border-color:#fff0ce;box-shadow:0 2px 4px #102c4055}
-.islands-mode button:disabled {opacity:.45}
-.islands-mode small {font-size:10px;margin-left:auto;color:#e2e8db;text-align:right;line-height:1.1}
 .islands-turn-pane {min-width:0;z-index:20}
 .islands-turn-card {padding:6px 9px;display:flex;flex-direction:column;gap:4px;text-align:left;justify-content:center;align-items:stretch;background:#143f4dd6;border:1px solid #c7ded849;border-radius:13px;color:#fff7df;box-shadow:none}
 .islands-turn-status {font-size:14px;font-weight:800;line-height:1.25;color:#fff7df}
 .islands-phase {font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.1em;color:#cfdfd2}
 .islands-turn-card button {min-height:42px;padding-top:8px;padding-bottom:8px;border-radius:9px}
-.islands-turn-card[data-compact-state="action"]{background:transparent;border:0;padding:1px 4px;flex-direction:row;align-items:center;gap:10px;justify-content:space-between}
-.islands-turn-card[data-compact-state="action"] .islands-turn-status{flex:0 0 auto;white-space:nowrap;font-size:clamp(12px,3.4vw,15px)}
-.islands-turn-card[data-compact-state="action"] .islands-phase{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.islands-turn-card[data-compact-state="action"]>div.flex{flex:0 1 auto;min-width:0;width:auto}
-.islands-turn-card[data-compact-state="action"] button{font-size:clamp(12px,3.5vw,15px);letter-spacing:.025em;background:#f1dfb4;color:#315344;padding-inline:14px;min-height:40px;border:1px solid #fff0cb;white-space:nowrap}
 .islands-turn-card>.text-secondary{color:#ffe194}
 .islands-turn-card[data-compact-state="detail"] button.bg-secondary\/15{background:#f1dfb4;color:#603a25}
-.islands-turn-card[data-compact-state="action"] .islands-turn-status::before{content:"";display:inline-block;width:8px;height:8px;margin-right:7px;border-radius:50%;background:#bcefa8;box-shadow:0 0 8px #bcefa8a0}
 .islands-shell .game-resource-hud {position:static;transform:none;width:100%;max-width:none;justify-self:stretch;pointer-events:auto;padding:2px 0;border-radius:0;gap:4px;background:transparent;box-shadow:none;border:0;backdrop-filter:none;--tw-ring-shadow:0 0 #0000}
 .islands-resource {display:flex;align-items:center;justify-content:center;gap:4px;flex:1;min-width:0;padding:5px 2px;background:#f3ead6ed;border-radius:10px;border:1px solid #fff1c9b0}
 .islands-resource svg{flex-shrink:0;filter:drop-shadow(0 1px 1px #624b3325)}
@@ -143,7 +126,7 @@
 .islands-shell .game-bottom-nav button {min-width:0;min-height:44px;flex:1;padding:4px 2px;gap:3px;border-radius:12px;font-size:9px;letter-spacing:.06em;color:#fff3d4;background:transparent;border:1px solid transparent;text-shadow:0 1px 2px #102f44}
 .islands-shell .game-bottom-nav button[aria-current=page]{background:#f1dfb4;color:#254942;border-color:#fff2d0;box-shadow:0 2px 5px #0e2e4055;text-shadow:none}
 .islands-shell .game-bottom-nav button:active{transform:scale(.95)}
-@media (max-width:360px) { .map-caption small,.islands-mode small{display:none} .islands-resource{gap:3px}.islands-resource svg{width:28px;height:28px} .map-tools button{min-width:34px} }
+@media (max-width:360px) { .map-caption small{display:none} .islands-resource{gap:3px}.islands-resource svg{width:28px;height:28px} .map-tools button{min-width:34px} }
 /* Wide landscape: the island occupies the full width. All persistent
    controls share a shallow dock; no empty sidebar. A tall viewport always
    gets the map-first portrait layout, even in a phone's desktop-site mode. */
@@ -161,7 +144,6 @@
   .islands-shell .game-bottom-nav .nav-tab-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
   .map-toolbar{padding:3px 10px;min-height:39px}
   .map-tools button{min-height:36px;min-width:40px}
-  .islands-mode{justify-content:center}
 }
 @media (max-height:590px) and (max-width:899px), (max-height:590px) and (orientation:portrait) {
   .islands-shell{grid-template-rows:auto minmax(180px,1fr) auto auto auto}
@@ -234,7 +216,6 @@
 
 /* Map-first phone layout: current decisions only; previous dice rolls stay
    in the game log. */
-.islands-mode button{display:inline-flex;align-items:center;justify-content:center;gap:5px}
 @media(max-width:899px), (orientation:portrait){
   .islands-shell{gap:3px;padding: max(3px,env(safe-area-inset-top)) max(5px,env(safe-area-inset-right)) max(3px,env(safe-area-inset-bottom)) max(5px,env(safe-area-inset-left))}
   .islands-header{padding:0 3px}
@@ -243,9 +224,6 @@
   .map-roll-overlay{inset:36px 0 0}
   .map-caption{margin-right:auto}
   .map-tools button{min-height:34px;min-width:34px}
-  .islands-mode{padding:1px 3px;width:min(100%,240px)}
-  .islands-mode>span,.islands-mode small,.placement-tool-label{display:none}
-  .islands-mode button{flex:1;min-height:38px;padding:0 8px}
   .islands-turn-card{padding:4px 7px;gap:3px;box-shadow:none}
   .islands-turn-card .islands-phase{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
   .islands-turn-card button{min-height:39px;padding-top:4px;padding-bottom:4px}
@@ -298,8 +276,6 @@
 .islands-shell[data-panel-layout=side] .game-bottom-nav{grid-column:2;grid-row:4;display:flex;flex-wrap:wrap;justify-content:center;align-self:end}
 .islands-shell[data-panel-layout=side] .game-bottom-nav button{flex:0 0 30%}
 .islands-shell[data-panel-layout=side] .islands-turn-card{display:flex;flex-direction:column;align-items:stretch}
-.islands-shell[data-panel-layout=side] .islands-turn-card[data-compact-state="action"] button{white-space:normal;padding-inline:5px}
-.islands-shell[data-panel-layout=side] .islands-turn-card[data-compact-state="action"]>div.flex{width:100%}
 @media(max-width:620px){.islands-shell[data-panel-layout=side] .map-roll-dice .dice-face{width:clamp(42px,12vw,90px);height:clamp(42px,12vw,90px)}.islands-shell[data-panel-layout=side] .map-caption span{font-size:10px}.islands-shell[data-panel-layout=side] .map-tools{margin-left:auto}.islands-shell[data-panel-layout=side] .game-resource-hud .islands-resource{flex:0 0 45%}}
 
 /* Explicitly disable input on every animated descendant, including
@@ -316,7 +292,6 @@
   .islands-map-tools-host .map-tools{gap:3px}
   .islands-map-tools-host .map-tools button{width:34px;min-width:34px}
   .islands-map-tools-host .map-tools .map-fit-button{width:42px;min-width:42px}
-  .islands-mode button{min-width:42px}
 }
 html[data-islands-motion=off] .li-dice-overlay,html[data-islands-motion=off] .li-dice-tumble,html[data-islands-motion=off] .li-dice-grand-total{animation:none!important;opacity:1!important}
 html[data-islands-motion=off] .li-dice-overlay{display:grid!important}
@@ -330,3 +305,18 @@ html[data-islands-motion=off] .li-dice-overlay{display:grid!important}
 .map-placement-actions button:disabled{opacity:.55;cursor:default}
 .map-placement-actions button:focus-visible{outline:3px solid #ffe4a0;outline-offset:2px}
 .map-placement-actions button:active:not(:disabled){transform:scale(.95)}
+
+/* The map is the workspace: end-turn floats near the thumb, not in an
+   additional full-width row. A separate confirmation avoids stray taps. */
+.islands-current-turn[data-own-turn=true]{color:#efffd8}
+.islands-current-turn[data-own-turn=true]::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;background:#c3efa9;vertical-align:1px}
+.map-end-turn{position:absolute;right:8px;bottom:8px;z-index:6;display:flex;align-items:center;gap:5px;max-width:calc(100% - 16px);pointer-events:none}
+.map-end-turn button{min-height:44px;display:flex;align-items:center;justify-content:center;gap:6px;padding:6px 12px;border:1px solid #fff0c9aa;border-radius:11px;font-size:12px;line-height:1.15;font-weight:850;white-space:nowrap;touch-action:manipulation;pointer-events:auto;box-shadow:0 3px 12px #102d3f70}
+.map-end-turn button svg{flex:none}
+.map-end-turn .map-end-trigger{background:#193d42e8;color:#fff1ce}
+.map-end-turn .map-end-confirm{background:#f1dfb4;color:#254c3b}
+.map-end-turn .map-end-cancel{width:44px;min-width:44px;padding:0;background:#193d42e8;color:#fff1ce}
+.map-end-turn button:disabled{opacity:.55;cursor:default}
+.map-end-turn button:focus-visible{outline:2px solid #ffe8a2;outline-offset:2px}
+.map-end-turn button:active:not(:disabled){transform:scale(.96)}
+@media(max-width:370px){.map-end-turn{right:6px;bottom:6px}.map-end-turn button{padding-inline:9px;font-size:11px}}
