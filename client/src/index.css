@@ -320,3 +320,13 @@
 }
 html[data-islands-motion=off] .li-dice-overlay,html[data-islands-motion=off] .li-dice-tumble,html[data-islands-motion=off] .li-dice-grand-total{animation:none!important;opacity:1!important}
 html[data-islands-motion=off] .li-dice-overlay{display:grid!important}
+
+/* Contextual build controls follow the actual SVG preview, but remain
+   physical-sized HTML hit targets during pan, pinch and viewport changes. */
+.map-placement-actions{position:absolute;z-index:5;display:flex;gap:8px;width:96px;height:44px;pointer-events:none}
+.map-placement-actions button{width:44px;height:44px;display:grid;place-items:center;flex:none;border-radius:12px;border:1px solid #f8e7ba;box-shadow:0 3px 10px #142a33a0;pointer-events:auto;touch-action:manipulation;font-weight:800;line-height:1;cursor:pointer}
+.map-placement-cancel{background:#f6e8cf;color:#8b4937;font-size:30px}
+.map-placement-confirm{background:#285b40;color:#fff7de}
+.map-placement-actions button:disabled{opacity:.55;cursor:default}
+.map-placement-actions button:focus-visible{outline:3px solid #ffe4a0;outline-offset:2px}
+.map-placement-actions button:active:not(:disabled){transform:scale(.95)}
