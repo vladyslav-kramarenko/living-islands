@@ -148,3 +148,29 @@
 .trade-receipt:not([data-outcome="completed"]) .trade-receipt-mark{background:#9a633b}
 .trade-receipt .trade-icon-button{background:transparent}
 .trade-receipt .trade-exchange-token svg,.trade-receipt .trade-exchange-token img{width:28px;height:28px}
+
+/* Bank trades are a two-tap choice, not a questionnaire. Compact cards and
+   the action remain visible together; only exceptional tiny viewports/text
+   sizing need to scroll the choices. The submit never lives in that scroll. */
+.trade-market[data-market-mode="bank"]{gap:7px;padding:10px}
+.trade-market[data-market-mode="bank"] .trade-desk-header{gap:7px}
+.trade-market[data-market-mode="bank"] .trade-heading-icon{width:30px;height:30px}
+.trade-market[data-market-mode="bank"] .trade-icon-button{background:transparent}
+.trade-market[data-market-mode="bank"] .trade-tabs{flex:none;padding:2px;gap:3px}
+.trade-market[data-market-mode="bank"] .trade-tabs button{min-height:44px;font-size:12px;gap:5px}
+.trade-bank-content{gap:6px}
+.trade-bank-rows{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;flex:none}
+.trade-bank-rows .trade-builder legend{margin-bottom:4px}
+.trade-bank-rows .trade-bank-tile{min-height:66px;gap:1px;padding:3px 1px;border-radius:8px;line-height:1.1}
+.trade-bank-rows .trade-bank-tile svg{width:30px;height:30px}
+.trade-bank-rows .trade-bank-tile strong{font-size:13px;line-height:1.1}
+.trade-bank-rows .trade-bank-tile small{font-size:10px;line-height:1.15}
+.trade-bank-footer{flex:none}
+.trade-bank-footer .trade-action{width:100%;min-height:44px;gap:7px;justify-content:center;padding:5px 8px;flex-wrap:wrap;box-shadow:none}
+.trade-bank-preview{display:inline-flex;align-items:center;gap:5px;flex:none;font-size:13px;line-height:1;font-variant-numeric:tabular-nums}
+.trade-bank-preview>span[data-direction]{display:inline-flex;align-items:center;gap:3px;padding:2px 5px;border-radius:6px;color:#234339;background:#fcf6e8;white-space:nowrap}
+.trade-bank-preview-arrow{color:#eef1db;font-weight:800}
+@media (orientation:landscape) and (max-height:460px) and (min-width:620px){
+  .trade-market[data-market-mode="bank"]{width:min(700px,100%);gap:5px;padding:8px}
+  .trade-bank-rows{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+}

@@ -113,3 +113,67 @@ test('private trade receipt confirms settlement and closes the initiator market'
   await receipt.getByRole('button',{name:'Close'}).tap();
   await expect(receipt).toHaveCount(0);
 });
+
+test('bank market fits one screen before and after selecting resources',async({page,app,tableFor})=>{
+  const session=await app.createGame();
+  const table=tableFor(session.roomCode);
+  table.uiPlayerId=session.playerId;
+  await table.addBots(2);
+  await app.tapStart();
+  expect(await waitFor(()=>table.view?.phase==='setup',10000)).toBeTruthy();
+  await table.runBotsUntilUi({timeoutMs:15000,whilePhase:'setup'});
+  await expect(page.locator('.island-map')).toBeVisible();
+  await page.getByRole('button',{name:'Settings',exact:true}).tap();
+  await page.getByRole('combobox',{name:'Language'}).selectOption('ru');
+  await page.locator('[data-settings-menu] > button').tap();
+
+  // Deterministic affordable bank choices using a recipient-visible snapshot.
+  // Gameplay and the real bank RPC are covered separately by logic tests.
+  const state=structuredClone(table.view),myIndex=table.uiIndex;
+  state.myIndex=myIndex;
+  state.currentPlayerIndex=myIndex;
+  state.phase='playing';
+  state.turnPhase='main';
+  state.hasRolledThisTurn=true;
+  state.tradeOffer=null;
+  state.tradeRatios={brick:4,lumber:4,wool:4,grain:4,ore:3};
+  state.players[myIndex].resources={brick:0,lumber:1,wool:2,grain:1,ore:6};
+  state.bank={brick:20,lumber:21,wool:22,grain:0,ore:16};
+  app.sockets[0].send(JSON.stringify({type:'gameState',state}));
+  await page.setViewportSize({width:320,height:568});
+  await page.locator('.game-bottom-nav').getByRole('button',{name:'Обмен',exact:true}).tap();
+  const market=page.locator('.trade-market[data-market-mode=bank]');
+  const submit=market.getByRole('button',{name:'Обменять',exact:true});
+  const give=resource=>market.locator('.trade-give .trade-bank-tile[data-resource='+resource+']');
+  const get=resource=>market.locator('.trade-get .trade-bank-tile[data-resource='+resource+']');
+  const fits=()=>market.evaluate(el=>{
+    const body=el.querySelector('.trade-bank-content'),footer=el.querySelector('.trade-bank-footer');
+    const b=body.getBoundingClientRect(),f=footer.getBoundingClientRect(),panel=el.getBoundingClientRect();
+    return body.scrollHeight<=body.clientHeight+1&&body.scrollTop===0&&
+      [...body.querySelectorAll('.trade-bank-tile')].every(tile=>{
+        const r=tile.getBoundingClientRect();
+        return r.top>=b.top-1&&r.bottom<=b.bottom+1&&r.width>=44&&r.height>=44;
+      })&&f.top>=b.bottom-1&&f.bottom<=panel.bottom+1&&panel.bottom<=window.innerHeight+1&&panel.top>=-1;
+  });
+  await expect(submit).toBeDisabled();
+  await expect.poll(fits).toBe(true);
+  await expect(give('lumber')).toBeDisabled();
+  await expect(get('grain')).toBeDisabled();
+  await give('ore').tap();
+  await expect(give('ore')).toHaveAttribute('aria-pressed','true');
+  await expect(get('ore')).toBeDisabled();
+  await get('brick').tap();
+  await expect(submit).toBeEnabled();
+  await expect(submit.locator('[data-direction=give]')).toHaveText('−3');
+  await expect(submit.locator('[data-direction=receive]')).toHaveText('+1');
+  await expect(market.locator('.trade-exchange')).toHaveCount(0);
+  await expect.poll(fits).toBe(true);
+  for(const size of [{width:360,height:620},{width:393,height:740},{width:740,height:360}]){
+    await page.setViewportSize(size);
+    await expect.poll(fits).toBe(true);
+    await expect(submit).toBeEnabled();
+  }
+  await get('brick').tap();
+  await expect(submit).toBeDisabled();
+  await expect.poll(fits).toBe(true);
+});

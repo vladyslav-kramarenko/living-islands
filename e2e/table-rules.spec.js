@@ -81,7 +81,7 @@ test('with hidden bank cards, the bank trade panel shows no counts', async ({ pa
   table.uiPlayerId = session.playerId;
 
   // Official game first: counts shown.
-  const bankCount = page.getByText(/^bank \d+$/);
+  const bankCount = page.getByText(/^Bank \d+$/);
   await page.getByRole('button', { name: 'Change rules' }).tap();
   const sheet = page.getByRole('dialog', { name: 'Table rules' });
   await sheet.getByRole('radio', { name: 'Hidden' }).tap();
@@ -92,7 +92,7 @@ test('with hidden bank cards, the bank trade panel shows no counts', async ({ pa
   await app.tapStart();
   await waitFor(() => table.view?.phase === 'setup');
   await page.getByRole('button', { name: 'Trade' }).tap();
-  await expect(page.getByText('I want')).toBeVisible();
+  await expect(page.getByText('I receive',{exact:true})).toBeVisible();
   await expect(bankCount, 'no bank counts when hidden').toHaveCount(0);
 });
 
@@ -104,6 +104,6 @@ test('an official game shows the bank counts in the trade panel', async ({ page,
   await app.tapStart();
   await waitFor(() => table.view?.phase === 'setup');
   await page.getByRole('button', { name: 'Trade' }).tap();
-  await expect(page.getByText('I want')).toBeVisible();
-  await expect(page.getByText(/^bank \d+$/).first()).toBeVisible();
+  await expect(page.getByText('I receive',{exact:true})).toBeVisible();
+  await expect(page.getByText(/^Bank \d+$/).first()).toBeVisible();
 });
