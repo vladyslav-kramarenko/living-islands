@@ -37,6 +37,17 @@ test('roll on the map, brief result, live matching numbers and history after rel
   const history=await table.bots[0].client.call('getHistory');
   expect(history.ok).toBe(true);
   expect(history.result.records.some(e=>e.type==='diceRolled'&&e.playerId===session.playerId&&e.total===total)).toBe(true);
+  if(total!==7){
+    const oldTurn=table.view.turnNumber,oldIndex=table.view.currentPlayerIndex;
+    const end=page.locator('.islands-map-container').getByRole('button',{name:'End Turn',exact:true});
+    await expect(end).toBeEnabled();
+    await end.tap();
+    const confirm=page.getByRole('button',{name:'Confirm end turn'});
+    await expect(confirm).toBeVisible();
+    expect(table.view.currentPlayerIndex).toBe(oldIndex);
+    await confirm.tap();
+    expect(await waitFor(()=>table.view?.turnNumber>oldTurn||table.view?.currentPlayerIndex!==oldIndex)).toBeTruthy();
+  }
 });
 
 // The persisted highlight uses the server's current-turn snapshot, not the
@@ -52,11 +63,23 @@ test('matching number rings reset when turn ownership changes',async({page,app,t
   const matches=Object.values(state.hexes).filter(h=>h.number===total).length;
   app.sockets[0].send(JSON.stringify({type:'gameState',state:{...state,phase:'playing',turnPhase:'main',hasRolledThisTurn:true,diceRoll:{die1,die2,total}}}));
   await expect(page.locator('[data-roll-match="'+total+'"]')).toHaveCount(matches);
-  await expect(page.getByText('Your move',{exact:true})).toBeVisible();
+  await expect(page.locator('[data-turn-caption=true]')).toHaveText('Your move');
+  await expect(page.locator('.islands-turn-pane .islands-turn-status')).toHaveCount(0);
+  await expect(page.locator('.islands-mode')).toHaveCount(0);
+  const end=page.locator('.islands-map-container').getByRole('button',{name:'End Turn',exact:true});
+  await expect(end).toBeEnabled();
+  await end.tap();
+  const confirm=page.getByRole('button',{name:'Confirm end turn'});
+  await expect(confirm).toBeVisible();
+  await page.locator('.map-end-turn').getByRole('button',{name:'Cancel',exact:true}).tap();
+  await expect(end).toBeEnabled();
+  await end.tap();
+  await expect(confirm).toBeVisible();
   app.sockets[0].send(JSON.stringify({type:'gameState',state:{...state,currentPlayerIndex:(state.currentPlayerIndex+1)%state.players.length,turnPhase:'roll',hasRolledThisTurn:false,diceRoll:null}}));
   await expect(page.locator('[data-roll-match]')).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Roll the Dice'})).toHaveCount(0);
   await expect(page.getByRole('button',{name:'End Turn'})).toHaveCount(0);
+  await expect(confirm).toHaveCount(0);
   await expect(page.locator('[data-turn-caption=true]')).toContainText('is planning');
   await expect(page.locator('.islands-player-card[data-active-turn=true]')).toHaveCount(1);
 });
