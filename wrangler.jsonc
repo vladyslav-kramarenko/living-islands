@@ -3,12 +3,79 @@
   "name": "living-islands",
   "main": "party/server.js",
   "compatibility_date": "2026-11-26",
-  "durable_objects": {"bindings":[{"name":"Main","class_name":"ClubCatanServer"}]},
-  "migrations":[{"tag":"v1","new_sqlite_classes":["ClubCatanServer"]}],
-  "assets":{"directory":"./client/dist","binding":"ASSETS","not_found_handling":"single-page-application","run_worker_first":true},
-  "workers_dev":true,
-  "routes":[{"pattern":"islands.kramarenko.info","custom_domain":true}],
-  "preview_urls":false,
-  "vars":{"PREVIEW_REQUIRED":"true"},
-  "observability":{"enabled":true}
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "Main",
+        "class_name": "ClubCatanServer"
+      },
+      {
+        "name": "ROOM_QUOTA",
+        "class_name": "RoomAdmissionQuota"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "ClubCatanServer"
+      ]
+    },
+    {
+      "tag": "v2",
+      "new_sqlite_classes": [
+        "RoomAdmissionQuota"
+      ]
+    }
+  ],
+  "assets": {
+    "directory": "./client/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": true
+  },
+  "workers_dev": true,
+  "routes": [
+    {
+      "pattern": "islands.kramarenko.info",
+      "custom_domain": true
+    }
+  ],
+  "preview_urls": false,
+  "vars": {
+    "PREVIEW_REQUIRED": "true",
+    "DEPLOYMENT_MODE": "production",
+    "PUBLIC_LAUNCH": "false",
+    "PUBLIC_HOSTNAME": "islands.kramarenko.info"
+  },
+  "observability": {
+    "enabled": true
+  },
+  "ratelimits": [
+    {
+      "name": "CREATE_LIMIT",
+      "namespace_id": "58192701",
+      "simple": {
+        "limit": 5,
+        "period": 60
+      }
+    },
+    {
+      "name": "CONNECT_LIMIT",
+      "namespace_id": "58192702",
+      "simple": {
+        "limit": 30,
+        "period": 60
+      }
+    },
+    {
+      "name": "CONNECT_GLOBAL_LIMIT",
+      "namespace_id": "58192703",
+      "simple": {
+        "limit": 300,
+        "period": 60
+      }
+    }
+  ]
 }

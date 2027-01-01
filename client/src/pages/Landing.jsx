@@ -50,7 +50,7 @@ export function Landing({
         <div className="home-actions">
         {error ? (
           <div role="alert" className="home-entry-notice flex items-center gap-2 rounded-xl border-l-4 border-secondary bg-surface-container px-3 py-2 text-on-surface">
-            <p className="flex-1 text-sm font-semibold">{error.text}</p>
+            <p className="flex-1 text-sm font-semibold">{entryNotice(error.text)}</p>
             {error.retry && online ? (
               <button
                 type="button"
@@ -179,3 +179,16 @@ function HomeFooter() {
 }
 
 export default Landing;
+
+function entryNotice(code) {
+  switch(code) {
+    case 'ROOM_CHALLENGE': return phrase('Please complete a new security check and try again.','Пройдите проверку безопасности ещё раз.','Пройдіть перевірку безпеки ще раз.');
+    case 'ROOM_RATE_LIMIT': return phrase('Too many requests. Wait a minute and try again.','Слишком много запросов. Подождите минуту.','Забагато запитів. Зачекайте хвилину.');
+    case 'ROOM_CAPACITY': return phrase('All guest rooms are occupied. Try again later or join a game.','Все игровые комнаты заняты. Попробуйте позже или войдите по коду.','Усі ігрові кімнати зайняті. Спробуйте пізніше або увійдіть за кодом.');
+    case 'ROOM_DAILY_LIMIT': return phrase('Guest room limit reached. Try again later. You can still join a game.','Лимит новых комнат исчерпан. Попробуйте позже или войдите по коду.','Ліміт нових кімнат вичерпано. Спробуйте пізніше або увійдіть за кодом.');
+    case 'ROOM_ORIGIN':
+    case 'ROOM_BAD_REQUEST':
+    case 'ROOM_PROTECTION_UNAVAILABLE': return phrase('Room creation is temporarily unavailable. Refresh or try again later.','Создание комнат временно недоступно. Обновите страницу или попробуйте позже.','Створення кімнат тимчасово недоступне. Оновіть сторінку або спробуйте пізніше.');
+    default: return code;
+  }
+}
