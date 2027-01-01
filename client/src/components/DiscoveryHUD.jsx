@@ -60,7 +60,7 @@ export function DiscoveryHUD({game,playerId,client,locked=false}){
     {open&&createPortal(<div className="fixed inset-0 z-50 flex items-center justify-center bg-on-surface/50 p-3" onClick={close}>
       <section role="dialog" aria-modal="true" aria-label={title} className="flex max-h-[calc(100dvh-24px)] w-full max-w-sm flex-col gap-2 overflow-y-auto rounded-2xl bg-surface p-3 shadow-ambient" onClick={e=>e.stopPropagation()}>
         <header className="flex items-center justify-between gap-2"><span className="flex min-w-0 items-center gap-2"><Compass size={28}/><h2 className="text-base font-extrabold text-on-surface">{title}</h2></span><button type="button" onClick={close} aria-label={phrase('Close','Закрыть','Закрити')} className="min-h-[44px] min-w-[44px] rounded-xl bg-surface-low text-xl">×</button></header>
-        <div className="flex items-center justify-between gap-2 text-xs font-bold"><span>{phrase('Your surveys','Ваши открытия','Ваші відкриття')} {count}/{SURVEY_LIMIT}</span><span className="text-primary">+{Math.floor(count/2)} {phrase('VP','очк.','очк.')}</span></div>
+        <div className="flex items-center justify-between gap-2 text-xs font-bold"><span>{phrase('Your surveys','Ваши открытия','Ваші відкриття')} {count}/{SURVEY_LIMIT}</span><span className="text-primary">+{Math.floor(count / 2)} {phrase('VP','очк.','очк.')}</span></div>
         <div className="discovery-atlas" data-testid="discovery-atlas" style={{gridTemplateColumns:'repeat('+atlas.width+',minmax(0,1fr))'}}>
           {atlas.sites.map(s=>{
             const info=s.owner?ISLAND_TYPES[s.type]:null,Resource=info?ResourceIcons[info.resource]:null;
