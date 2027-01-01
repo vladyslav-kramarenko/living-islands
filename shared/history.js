@@ -10,7 +10,7 @@ export const HISTORY_META_KEY = 'history:meta';
 export const HISTORY_SCHEMA = 1;
 export const historyKey = seq => 'history:frame:' + String(seq).padStart(8, '0');
 const RESOURCES = ['brick','lumber','wool','grain','ore'];
-const ACTIONS = new Set(['gameStarted','diceRolled','settlementPlaced','roadPlaced','cityBuilt','cityDeveloped','siteSurveyed','robberMoved','cardsDiscarded','devCardBought','devCardPlayed','bankTrade','portTrade','tradeProposed','tradeAccepted','tradeDeclined','tradeCancelled','tradeVoided','turnEnded','specialBuildEnded']);
+const ACTIONS = new Set(['gameStarted','diceRolled','settlementPlaced','roadPlaced','cityBuilt','cityDeveloped','siteSurveyed','contractFulfilled','robberMoved','cardsDiscarded','devCardBought','devCardPlayed','bankTrade','portTrade','tradeProposed','tradeAccepted','tradeDeclined','tradeCancelled','tradeVoided','turnEnded','specialBuildEnded']);
 const emptyResources = () => Object.fromEntries(RESOURCES.map(r=>[r,0]));
 function playerStats() {
   return {rolls:0,production:emptyResources(),settlements:0,cities:0,roads:0,cityProjects:0,devCards:0,bankTrades:0,portTrades:0,playerTrades:0};
@@ -27,6 +27,7 @@ export function publicFrame(game) {
     roads:Object.entries(game.edges??{}).filter(([,e])=>e.road).map(([k,e])=>[k,e.owner]),
     scores:game.players.map(p=>p.victoryPoints??0),
     ...(game.discovery?{discovery:{surveyed:game.discovery.sites.filter(s=>s.owner).length}}:{}),
+    ...(game.dynasties?{dynasties:{completed:game.dynasties.completed.length}}:{}),
     ...(game.citadel?{citadel:{marks:game.citadel.marks,raids:game.citadel.raids}}:{}),
   };
 }
@@ -57,7 +58,7 @@ export function appendHistory(prior, game, event) {
     }
   }
   if(player){
-    const counter={settlementPlaced:'settlements',roadPlaced:'roads',cityBuilt:'cities',cityDeveloped:'cityProjects',siteSurveyed:'surveys',devCardBought:'devCards',bankTrade:'bankTrades',portTrade:'portTrades',tradeAccepted:'playerTrades'}[type];
+    const counter={settlementPlaced:'settlements',roadPlaced:'roads',cityBuilt:'cities',cityDeveloped:'cityProjects',siteSurveyed:'surveys',contractFulfilled:'contracts',devCardBought:'devCards',bankTrade:'bankTrades',portTrade:'portTrades',tradeAccepted:'playerTrades'}[type];
     if(counter)player[counter]=(player[counter]??0)+1;
   }
   if(type==='tradeAccepted'&&counterpartyId&&counterpartyId!==playerId)(stats.players[counterpartyId]??=playerStats()).playerTrades++;
@@ -66,6 +67,7 @@ export function appendHistory(prior, game, event) {
   const record={seq,at:Date.now(),type,playerId,frame:publicFrame(game)};
   if(total!==null)record.total=total;
   if(type==='siteSurveyed'&&Number.isInteger(event.siteId)){const site=game.discovery?.sites[event.siteId];if(site?.owner===playerId){record.siteId=site.id;record.islandType=site.type;}}
+  if(type==='contractFulfilled'&&Number.isInteger(event.contractId)){const c=game.dynasties?.completed.find(c=>c.id===event.contractId&&c.playerId===playerId);if(c){record.contractId=c.id;record.contractKind=c.kind;}}
   if(type==='cityDeveloped'&&['workshop','garrison','repair'].includes(event.project))record.project=event.project;
   if(type==='tradeAccepted'&&counterpartyId)record.counterpartyId=counterpartyId;
   return {meta,record,prune:seq>HISTORY_LIMIT?historyKey(seq-HISTORY_LIMIT):null};

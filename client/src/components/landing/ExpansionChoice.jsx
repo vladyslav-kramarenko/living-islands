@@ -16,7 +16,7 @@ export function CitadelRules(){
   </div>;
 }
 
-export const moduleLabel=id=>id==='discovery'?phrase('Age of Discovery','Эпоха открытий','Епоха відкриттів'):id==='nature'?phrase('Living Nature','Живая природа','Жива природа'):modeLabel(id);
+export const moduleLabel=id=>id==='dynasties'?phrase('Trading Dynasties','Торговые династии','Торгові династії'):id==='discovery'?phrase('Age of Discovery','Эпоха открытий','Епоха відкриттів'):id==='nature'?phrase('Living Nature','Живая природа','Жива природа'):modeLabel(id);
 export function NatureRules(){
   useLanguage();
   return <div className="rounded-lg bg-surface-low px-3 py-2 text-xs text-on-surface-variant" data-mode-rules="nature">
@@ -29,8 +29,14 @@ export function DiscoveryRules(){
     {phrase('Explore a separate fog-covered island chart. On your main turn, survey one frontier island for 1 wool and 1 grain. It yields a sample if available; every two surveys earn 1 point, up to four surveys per player.','Исследуйте отдельную карту островов в тумане. В свой ход откройте один доступный остров за 1 овцу и 1 зерно. Получите образец ресурса при наличии в банке; каждые два открытия дают 1 очко, максимум четыре открытия на игрока.','Досліджуйте окрему карту островів у тумані. У свій хід відкрийте один доступний острів за 1 вовну й 1 зерно. Отримайте зразок ресурсу за наявності в банку; кожні два відкриття дають 1 очко, максимум чотири відкриття на гравця.')}
   </div>;
 }
+export function DynastyRules(){
+  useLanguage();
+  return <div className="rounded-lg bg-surface-low px-3 py-2 text-xs text-on-surface-variant" data-mode-rules="dynasties">
+    {phrase('Three public contracts. Deliver the four pictured resources on your main turn to earn 1 point; each order is immediately replaced. One delivery per turn, up to two per player. Regular trade stays unchanged.','Три общих контракта. В свой ход сдайте четыре указанных ресурса и получите 1 очко. Выполненный заказ сразу заменяется. Одна поставка за ход, максимум две на игрока. Обычный обмен не меняется.','Три спільні контракти. У свій хід здайте чотири вказані ресурси й отримайте 1 очко. Виконане замовлення одразу замінюється. Одна поставка за хід, максимум дві на гравця. Звичайний обмін не змінюється.')}
+  </div>;
+}
 export function ModuleRules({id}){
-  return id==='archipelago'?<ArchipelagoRules/>:id==='citadel'?<CitadelRules/>:id==='nature'?<NatureRules/>:id==='discovery'?<DiscoveryRules/>:null;
+  return id==='archipelago'?<ArchipelagoRules/>:id==='citadel'?<CitadelRules/>:id==='nature'?<NatureRules/>:id==='discovery'?<DiscoveryRules/>:id==='dynasties'?<DynastyRules/>:null;
 }
 export function ExpansionChoice({modules=[],onChange,disabled=false}){
   useLanguage();
@@ -38,6 +44,7 @@ export function ExpansionChoice({modules=[],onChange,disabled=false}){
     archipelago:phrase('Sea routes and island discovery','Морские маршруты и освоение островов','Морські маршрути й освоєння островів'),
     citadel:phrase('City projects and defense','Развитие и защита городов','Розвиток і захист міст'),
     discovery:phrase('Hidden islands and survey expeditions','Неизведанные острова и экспедиции','Невідомі острови й експедиції'),
+    dynasties:phrase('Public cargo contracts','Торговые контракты','Торгові контракти'),
     nature:phrase('Changing weather and harvest bonuses','Меняющаяся погода и бонусы добычи','Мінлива погода й бонуси видобутку'),
   };
   const toggle=(id,active)=>onChange(MODULE_IDS.filter(m=>m===id?active:modules.includes(m)));

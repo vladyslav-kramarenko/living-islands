@@ -13,6 +13,7 @@
  */
 
 import {ATLAS_MAX_SITES} from '../shared/discovery-rules.js';
+import {MAX_CONTRACT_ID} from '../shared/dynasty-rules.js';
 import { normalizeGameModules, MODULE_PROTOCOL_VERSION } from '../shared/module-registry.js';
 import { CITY_PROJECTS } from '../shared/citadel-rules.js';
 import { TRADE_TIMEOUTS } from '../shared/tradeOptions.js';
@@ -210,6 +211,7 @@ export const VALIDATORS = {
   placeRoad: (p) => ({ edgeKey: edgeKey(p.edgeKey) }),
   upgradeToCity: (p) => ({ vertexKey: vertexKey(p.vertexKey) }),
   surveySite: (p) => {if(!Number.isInteger(p.siteId)||p.siteId<0||p.siteId>=ATLAS_MAX_SITES)fail('Invalid survey site');return {siteId:p.siteId};},
+  fulfillContract: (p) => {if(!Number.isInteger(p.contractId)||p.contractId<0||p.contractId>MAX_CONTRACT_ID)fail('Invalid contract');return {contractId:p.contractId};},
   developCity: (p) => {if(typeof p.project!=='string'||!Object.hasOwn(CITY_PROJECTS,p.project))fail('Unknown city project');return {vertexKey:vertexKey(p.vertexKey),project:p.project};},
   playDevCard: (p) => {
     const type = cardType(p.cardType);
