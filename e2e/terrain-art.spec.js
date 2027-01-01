@@ -16,7 +16,8 @@ test('material-painted large board keeps tile landmarks and input layers readabl
   expect(asked).toHaveLength(0);
   await expect(board.locator('[data-terrain-lighting="northwest"]')).toHaveCount(tileCount);
   await expect(board.locator('[data-hex]')).toHaveCount(tileCount);
-  await expect(board.locator('[data-water-lighting="northwest"]')).toHaveCount(1);
+  await expect(page.locator('.islands-water-background [data-water-lighting="northwest"]')).toHaveCount(1);
+  await expect(board.locator('[data-water-lighting]')).toHaveCount(0);
   await expect(board.locator('[data-water-reflection="sun"]')).toHaveCount(1);
   const use=board.locator('use[href^="#li-mat-tree-"]').first();
   await expect(use).toBeAttached();
