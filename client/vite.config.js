@@ -14,13 +14,32 @@ function shortCommit() {
   catch { return 'dev' }
 }
 
+const APP_COMMIT = shortCommit()
+const releaseMarker = JSON.stringify({ build: APP_COMMIT, version: APP_VERSION })
+
+// The marker and the footer are generated from the exact same build.
+const releaseMarkerPlugin = {
+  name: 'living-islands-release-marker',
+  configureServer(server) {
+    server.middlewares.use('/__client-version.json', (_req, res) => {
+      res.setHeader('Content-Type', 'application/json')
+      res.setHeader('Cache-Control', 'no-store')
+      res.end(releaseMarker)
+    })
+  },
+  generateBundle() {
+    this.emitFile({ type: 'asset', fileName: '__client-version.json', source: releaseMarker })
+  },
+}
+
 export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(APP_VERSION),
-    __APP_COMMIT__: JSON.stringify(shortCommit()),
+    __APP_COMMIT__: JSON.stringify(APP_COMMIT),
   },
   plugins: [
     preact(),
+    releaseMarkerPlugin,
     VitePWA({
       disable: process.env.LIVING_ISLANDS_PRODUCTION !== '1',
       registerType: 'autoUpdate',
@@ -44,7 +63,9 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,woff2,png,ico}'],
         navigateFallback: '/index.html',
+        navigateFallbackDenylist: [/^\/__preview\//, /[?&]__refresh=/],
         runtimeCaching: [
+          { urlPattern: ({url,sameOrigin}) => sameOrigin && url.pathname === '/__client-version.json', handler: 'NetworkOnly' },
           {
             // Optional art assets are cached on first use, not installed with the default SVG mode.
             urlPattern: ({url,sameOrigin}) => sameOrigin && /\/assets\/[^/]+\.webp$/.test(url.pathname),

@@ -9,12 +9,23 @@
  * tried again (a connection problem), so the banner offers a Retry button.
  */
 
+import { CLIENT_UPDATE_REQUIRED, PREVIEW_AUTH_REQUIRED, SERVER_UNAVAILABLE } from './release-check.js';
+
 const CONNECTION_ERRORS = new Set(['OFFLINE', 'TIMEOUT', 'Connection closed', 'Timed out']);
 
 export const OFFLINE_HINT = 'You\u2019re offline. Creating or joining a game needs a connection.';
 
 export function describeEntryError(err, { kind = 'join', roomCode = '' } = {}) {
   const m = err?.message || String(err || '');
+  if (m === CLIENT_UPDATE_REQUIRED || m === 'Refresh to play this expansion') {
+    return { text: 'A newer game version is available. Update and try again. Your saved games will stay.', retry: false, action: 'update' };
+  }
+  if (m === PREVIEW_AUTH_REQUIRED) {
+    return { text: 'Your private preview access has expired. Sign in again to connect.', retry: false, action: 'signIn' };
+  }
+  if (m === SERVER_UNAVAILABLE) {
+    return { text: 'The game server is temporarily unavailable. Try again shortly.', retry: true };
+  }
   if (CONNECTION_ERRORS.has(m) || m.startsWith('Timed out')) {
     return { text: 'Couldn\u2019t reach the game. Check your connection and try again.', retry: true };
   }

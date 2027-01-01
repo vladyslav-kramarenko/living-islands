@@ -107,3 +107,64 @@ test('an invite for a different game asks first: Stay keeps the seat, Open switc
   expect((await app.session())?.roomCode).toBe(other);
   await expect.poll(() => table.view?.players.some((p) => p.name === UI_NAME), { message: 'seated in the new game' }).toBe(true);
 });
+
+test('build marker matches the visible release footer', async ({page}) => {
+  await page.goto('/');
+  const response = await page.request.get('/__client-version.json');
+  expect(response.ok()).toBeTruthy();
+  const marker = await response.json();
+  await expect(page.getByTestId('app-version')).toContainText('v'+marker.version+' · '+marker.build);
+});
+
+test('a stale client gets a clear update action before opening a room', async ({page, app}) => {
+  await page.goto('/');
+  await app.dismissInstallHint();
+  await page.getByRole('button',{name:/Create game/}).first().tap();
+  await page.getByPlaceholder('Name or nickname').fill(UI_NAME);
+  await page.route('**/__client-version.json*', route=>route.fulfill({
+    status:200, contentType:'application/json', body:JSON.stringify({build:'0000000',version:'1.2.0'}),
+  }));
+  await page.getByRole('button',{name:/Start Planning/}).tap();
+  const alert=page.getByRole('alert');
+  await expect(alert).toContainText('A newer game version is available.');
+  await expect(alert.getByRole('button',{name:'Update and reload'})).toBeVisible();
+  await expect(page.getByPlaceholder('Name or nickname')).toHaveValue(UI_NAME);
+  expect(app.sockets).toHaveLength(0);
+  expect(await app.session()).toBeNull();
+  await page.unroute('**/__client-version.json*');
+  await alert.getByRole('button',{name:'Update and reload'}).tap();
+  await expect(page).toHaveURL(/__refresh=/);
+  await expect(page.getByRole('button',{name:/Create game/}).first()).toBeVisible();
+});
+
+test('expired preview access is distinguished from a network timeout', async ({page, app}) => {
+  await page.goto('/');
+  await app.dismissInstallHint();
+  await page.getByRole('button',{name:/Create game/}).first().tap();
+  await page.getByPlaceholder('Name or nickname').fill(UI_NAME);
+  await page.route('**/__client-version.json*', route=>route.fulfill({status:401,body:'Preview authorization required'}));
+  await page.getByRole('button',{name:/Start Planning/}).tap();
+  const alert=page.getByRole('alert');
+  await expect(alert).toContainText('Your private preview access has expired.');
+  await expect(alert.getByRole('button',{name:'Sign in again'})).toBeVisible();
+  await expect(page.getByRole('button',{name:/Start Planning/})).toBeEnabled();
+  expect(app.sockets).toHaveLength(0);
+  expect(await app.session()).toBeNull();
+});
+
+test('blocked IndexedDB profile cache cannot leave creation stuck at Connecting', async ({page, app}) => {
+  await page.addInitScript(() => {
+    const open = IDBFactory.prototype.open;
+    IDBFactory.prototype.open = function(...args) {
+      const request = open.apply(this,args);
+      const add = request.addEventListener.bind(request);
+      request.addEventListener = function(type, listener, options) {
+        if (type !== 'success' && type !== 'error') add(type,listener,options);
+      };
+      return request;
+    };
+  });
+  const session=await app.createGame();
+  expect(session.playerId).toBeTruthy();
+  await expect(page.getByText('Share to Invite')).toBeVisible();
+});
