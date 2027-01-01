@@ -105,13 +105,25 @@ export class Brain {
   constructor(strategy, seed) {
     this.strategy = strategy;
     this.rng = mulberry32(seed);
-    this.turnMemory = { proposedTrade: false, lastTurnKey: null };
+    this.turnMemory = { proposedTrade: false, lastTurnKey: null, unavailableBank: new Set() };
   }
 
   resetTurnMemory(turnKey) {
     if (this.turnMemory.lastTurnKey !== turnKey) {
-      this.turnMemory = { proposedTrade: false, lastTurnKey: turnKey };
+      this.turnMemory = { proposedTrade: false, lastTurnKey: turnKey, unavailableBank: new Set() };
     }
+  }
+
+  /** A hidden-bank refusal reveals only the attempted resource for this turn. */
+  observeRejection(view, type, payload, error) {
+    const resource=payload?.getResource;
+    if(type!=='bankTrade'||view?.bank!=null||!RES.includes(resource)||error!==`The bank has no ${resource} left`)return false;
+    this.turnMemory.unavailableBank.add(resource);
+    return true;
+  }
+
+  bankMayHave(view, resource) {
+    return view.bank!=null ? (view.bank[resource]??0)>0 : !this.turnMemory.unavailableBank.has(resource);
   }
 
   pick(arr) {
@@ -315,7 +327,7 @@ export class Brain {
     const need = missing(resources, goalCost);
     const needKeys = Object.keys(need);
     // Only ask the bank for what it still holds (finite bank, F12).
-    const want = needKeys.find((r) => (view.bank?.[r] ?? 1) > 0);
+    const want = needKeys.find((r) => this.bankMayHave(view, r));
     if (want) {
       for (const give of RES) {
         if (needKeys.includes(give)) continue;
@@ -383,7 +395,7 @@ export class Brain {
     for (const give of RES) {
       const ratio = view.tradeRatios?.[give] ?? 4;
       if ((resources[give] || 0) >= ratio) {
-        const gets = RES.filter((r) => r !== give && (view.bank?.[r] ?? 1) > 0);
+        const gets = RES.filter((r) => r !== give && this.bankMayHave(view, r));
         if (!gets.length) continue;
         actions.push({
           type: 'bankTrade',
