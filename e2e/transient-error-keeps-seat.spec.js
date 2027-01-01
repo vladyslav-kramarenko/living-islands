@@ -40,7 +40,7 @@ test('a slow reconnect ack keeps the session and the seat', async ({ page, app, 
   expect(s?.roomCode, 'session must survive a slow reconnect (F11)').toBe(session.roomCode);
   expect(s?.playerId).toBe(session.playerId);
   await expect(page.getByText(/expedition ended/i)).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /Plan an Expedition|Host a game/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Create game|Host a game/ })).toHaveCount(0);
 
   // Release the held frames: the seat is bound and the board is live again.
   release();
