@@ -377,11 +377,15 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
     return null;
   }, [phase, pendingSetup, pendingBuild, myIndex, committedSettlement]);
 
-  // Confirm/Reset row shows whenever the user is mid-placement. In setup, a
-  // committed settlement with no road yet also counts: the user owes a road.
+  // The contextual controls use the same server-side confirmation path.
+  // A committed setup settlement still owes a road, but cannot be cancelled.
   const hasPending = phase === 'setup'
     ? !!(pendingSetup.vertex || pendingSetup.edge || (isMyTurn && committedSettlement))
     : !!pendingBuild;
+  const placementActions=canPlaceNow&&(pendingForBoard?.vertex||pendingForBoard?.edge)?{
+    onConfirm:()=>runAction(confirmPlacement),onReset:resetPending,locked,busy:inFlight,
+    confirmDisabled:phase==='setup'&&!(setupAnchor&&pendingSetup.edge&&setupAdjacencyOk)
+  }:null;
 
   const onStealPicked = async (playerId) => {
     if (!stealChooser || !playerId) return;
@@ -435,6 +439,7 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
               game={game}
               playerId={playerId}
               pending={pendingForBoard}
+              placementActions={placementActions}
               onVertexClick={canPlaceNow && !committedSettlement && placementMode !== 'road' ? onVertexClick : undefined}
               onEdgeClick={canPlaceNow && placementMode !== 'settlement' ? onEdgeClick : undefined}
               onHexClick={isRobberTurn ? onHexClick : undefined}
@@ -468,10 +473,8 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
           hasPending={hasPending}
           hasRolled={!!game?.hasRolledThisTurn}
           onEndTurn={endTurn}
-          onConfirm={() => runAction(confirmPlacement)}
           locked={locked}
           busy={inFlight}
-          onReset={resetPending}
           discardLimit={game?.settings?.discardLimit ?? 7}
         />
       </section>
@@ -628,8 +631,6 @@ function TurnCard({
   hasPending,
   hasRolled,
   onEndTurn,
-  onConfirm,
-  onReset,
   locked = false,
   busy = false,
   discardLimit = 7,
@@ -673,15 +674,6 @@ function TurnCard({
   }
   else status = tr("Your move");
 
-  // Gate Confirm: in setup we require BOTH vertex and edge AND they must be
-  // adjacent. In the committed-recovery case, the vertex is already fixed
-  // server-side, so only the pending edge matters.
-  const confirmDisabled = phase === 'setup'
-    ? committed
-      ? !(pendingSetup?.edge && setupAdjacencyOk)
-      : !(setupHasBoth && setupAdjacencyOk)
-    : false;
-
   return (
     <Card tone="low" padded={false} className="islands-turn-card" data-compact-state={phase==="playing"&&turnPhase==="main"&&!hasPending?"action":"detail"}>
       <p className="islands-phase">{phaseLabel}</p>
@@ -689,7 +681,7 @@ function TurnCard({
       {warning ? (
         <p className="text-xs font-semibold text-secondary">{warning}</p>
       ) : null}
-      {/* Confirm + Reset appear whenever there's a pending placement (#7). */}
+      {/* Selection summary remains informational; actions live beside the map preview. */}
       {isMyTurn && hasPending ? (
         <>
         {(pendingSetup?.vertex || pendingSetup?.edge || pendingBuild) ? <div className="placement-summary" data-testid="placement-summary" aria-live="polite">
@@ -701,15 +693,7 @@ function TurnCard({
             <span key={kind} data-selected-piece={kind} className="placement-summary-chip"><Icons.Check size={13}/>{tr(kind==='road'?'Road':kind==='city'?'City':'Settlement')}</span>
           )}
         </div> : null}
-        <div className="flex w-full gap-2">
-          <Button
-            className="flex-1"
-            icon={busy ? <Spinner /> : <Icons.Check size={16} />}
-            onClick={onConfirm}
-            disabled={confirmDisabled || locked}
-          >{tr("Confirm")} </Button>
-          <Button className="flex-1" variant="secondary" onClick={onReset} disabled={locked}>{tr("Reset")}</Button>
-        </div>
+
         </>
       ) : null}
 
