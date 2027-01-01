@@ -141,7 +141,7 @@ export class App {
   /** Landing → create a game through the UI. Resolves with the session. */
   async createGame({ name = UI_NAME, extended = false, mode = 'base' } = {}) {
     await this.page.goto('/');
-    await this.page.getByRole('button', { name: /Plan an Expedition/ }).first().tap();
+    await this.page.getByRole('button', { name: /Create game/ }).first().tap();
     await this.dismissInstallHint();
     await this.page.getByPlaceholder('Name or nickname').fill(name);
     if (mode==='archipelago'||mode==='citadel') {await expect(this.page.getByRole('radio',{name:'Archipelago + Citadel'})).toBeDisabled();await this.page.getByRole('radio',{name:mode==='citadel'?'Citadel':'Archipelago',exact:true}).check();}
