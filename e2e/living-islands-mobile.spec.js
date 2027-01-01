@@ -104,6 +104,10 @@ test('map zoom, living tiles and language switching work on a phone', async ({pa
   await expect(loss.locator('[data-resource=brick] svg')).toHaveCount(1);
   await expect(loss.getByRole('img',{name:'−1 Кирпич'})).toBeVisible();
   await loss.tap();
+  // The popup tap is outside Settings and intentionally closes its menu.
+  const languageMenuTrigger=page.locator('[data-settings-menu] .settings-trigger');
+  await expect(languageMenuTrigger).toHaveAttribute('aria-expanded','false');
+  await languageMenuTrigger.tap();
   await expect(page.getByRole('combobox',{name:'Язык'}).locator('option[value="uk"]')).toHaveText('UA');
   await page.getByRole('combobox',{name:'Язык'}).selectOption('uk');
   await expect(page.locator('html')).toHaveAttribute('lang','uk');
@@ -113,6 +117,8 @@ test('map zoom, living tiles and language switching work on a phone', async ({pa
   await expect(gain).toHaveText('Ви забираєте у гравця «Яся»+1');
   await expect(gain.locator('[data-resource=ore] svg')).toHaveCount(1);
   await gain.tap();
+  await expect(languageMenuTrigger).toHaveAttribute('aria-expanded','false');
+  await languageMenuTrigger.tap();
   await page.getByRole('combobox',{name:'Мова'}).selectOption('en');
   await settings.tap();
   await expect(page.getByRole('button',{name:'Trade',exact:true})).toBeVisible();

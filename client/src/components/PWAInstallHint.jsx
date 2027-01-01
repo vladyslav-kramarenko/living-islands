@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { phrase, useLanguage } from '../lib/i18n.jsx';
 
 const DISMISS_KEY = 'pwa:installHintDismissed';
 const IOS_RE = /iPhone|iPad|iPod/i;
@@ -23,18 +24,20 @@ function isStandalone() {
   );
 }
 
-/**
- * Shows an "Install ClubCatan" affordance:
- *
- *  - Android/Chromium: captures `beforeinstallprompt`, renders a primary
- *    button that calls `event.prompt()`.
- *  - iOS Safari: no `beforeinstallprompt` exists. We UA-sniff and render
- *    a tooltip showing how to use the Share sheet -> "Add to Home Screen".
- *
- * Dismiss is sticky (localStorage). Hidden entirely once the app is running
- * standalone.
- */
+/** Compact, opt-in home-screen install help. It must never obscure the
+ * create, join or rejoin controls on a small phone. */
 export default function PWAInstallHint() {
+  useLanguage();
+  const root=useRef(null),button=useRef(null);
+  const [open,setOpen]=useState(false);
+  useEffect(()=>{
+    if(!open)return;
+    const outside=e=>{if(!root.current?.contains(e.target))setOpen(false);};
+    const key=e=>{if(e.key==='Escape'){setOpen(false);button.current?.focus();}};
+    document.addEventListener('pointerdown',outside);
+    document.addEventListener('keydown',key);
+    return ()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',key);};
+  },[open]);
   const [prompt, setPrompt] = useState(null); // BeforeInstallPromptEvent | null
   const [dismissed, setDismissed] = useState(() => {
     try { return localStorage.getItem(DISMISS_KEY) === '1'; } catch { return false; }
@@ -74,82 +77,30 @@ export default function PWAInstallHint() {
     prompt.prompt();
     try { await prompt.userChoice; } catch {}
     setPrompt(null);
+    setOpen(false);
   };
 
-  if (prompt) {
-    return (
-      <InstallCard
-        title="Install ClubCatan"
-        body="Full-screen, launches like an app. Add it before joining a game."
-        primary={{ label: 'Install', onClick: install }}
-        onDismiss={dismiss}
-      />
-    );
-  }
+  if (!prompt&&!isIOS) return null;
+  const title=phrase('Install Living Islands','Установить Living Islands','Встановити Living Islands');
+  const body=prompt
+    ?phrase('Open the game full-screen from your home screen.','Игра будет открываться на весь экран с домашнего экрана.','Гра відкриватиметься на весь екран з домашнього екрана.')
+    :!isIOSSafari()
+      ?phrase('Open this page in Safari to add the game to your home screen.','Откройте страницу в Safari, чтобы добавить игру на домашний экран.','Відкрийте сторінку в Safari, щоб додати гру на домашній екран.')
+      :<>{phrase('Tap','Нажмите','Натисніть')} <ShareIcon/> {phrase('Share, then Add to Home Screen. Install before joining: Safari and the installed game may have separate storage.','«Поделиться», затем «На экран Домой». Установите до входа в партию: хранилище Safari и приложения может отличаться.','«Поширити», потім «На початковий екран». Встановіть до входу в партію: сховища Safari та застосунку можуть відрізнятися.')}</>;
 
-  if (isIOS && !isIOSSafari()) {
-    return (
-      <InstallCard
-        title="Add ClubCatan to your Home Screen"
-        body="Open this page in Safari to add it. Other iPhone browsers can't install web apps."
-        onDismiss={dismiss}
-      />
-    );
-  }
-
-  if (isIOS) {
-    return (
-      <InstallCard
-        title="Add ClubCatan to your Home Screen"
-        body={
-          <>
-            Tap <ShareIcon /> <b>Share</b>, then choose <b>"Add to Home Screen"</b>.
-            Launches full-screen. Add it before joining a game: the installed app
-            keeps its own storage, so a game joined in Safari won't carry over.
-          </>
-        }
-        onDismiss={dismiss}
-      />
-    );
-  }
-
-  return null;
-}
-
-function InstallCard({ title, body, primary, onDismiss }) {
-  return (
-    <div
-      role="dialog"
-      aria-labelledby="pwa-install-title"
-      className="fixed inset-x-3 bottom-[max(12px,env(safe-area-inset-bottom))] z-50 mx-auto max-w-md rounded-xl bg-surface/95 backdrop-blur-xl shadow-ambient ring-1 ring-outline-variant/60 p-4 flex items-start gap-3"
-    >
-      <div className="flex-1 min-w-0">
-        <h2 id="pwa-install-title" className="text-sm font-semibold text-on-surface">
-          {title}
-        </h2>
-        <p className="text-sm text-on-surface-variant mt-1 leading-snug">{body}</p>
-        {primary && (
-          <button
-            type="button"
-            onClick={primary.onClick}
-            className="mt-3 inline-flex items-center justify-center rounded-full bg-primary text-surface px-4 py-1.5 text-sm font-semibold hover:bg-primary-container transition-colors"
-          >
-            {primary.label}
-          </button>
-        )}
+  return <div className="home-install" ref={root}>
+    <button type="button" ref={button} className="home-install-trigger" aria-label={title} title={title} aria-expanded={open} onClick={()=>setOpen(v=>!v)}>
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
+    </button>
+    {open?<div className="home-install-popover" role="dialog" aria-labelledby="pwa-install-title">
+      <div className="home-install-title-row">
+        <h2 id="pwa-install-title">{title}</h2>
+        <button type="button" className="home-install-dismiss" onClick={dismiss} aria-label={phrase('Dismiss','Скрыть','Приховати')}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div>
-      <button
-        type="button"
-        aria-label="Dismiss"
-        onClick={onDismiss}
-        className="shrink-0 rounded-full p-3 -m-1.5 text-on-surface-variant hover:bg-surface-container"
-      >
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-          <path d="M6 6l12 12M18 6l-12 12"/>
-        </svg>
-      </button>
-    </div>
-  );
+      <p>{body}</p>
+      {prompt?<button className="home-install-primary" type="button" onClick={install}>{phrase('Install','Установить','Встановити')}</button>:null}
+    </div>:null}
+  </div>;
 }
 
 function ShareIcon() {
