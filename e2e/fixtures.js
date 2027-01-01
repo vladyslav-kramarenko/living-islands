@@ -139,13 +139,14 @@ export class App {
   }
 
   /** Landing → create a game through the UI. Resolves with the session. */
-  async createGame({ name = UI_NAME, extended = false, mode = 'base', nature = false, clockSeconds } = {}) {
+  async createGame({ name = UI_NAME, extended = false, mode = 'base', nature = false, discovery = false, clockSeconds } = {}) {
     await this.page.goto('/');
     await this.page.getByRole('button', { name: /Create game/ }).first().tap();
     await this.dismissInstallHint();
     await this.page.getByPlaceholder('Name or nickname').fill(name);
     if (mode==='archipelago'||mode==='combined') await this.page.getByRole('checkbox',{name:'Archipelago',exact:true}).check();
     if (mode==='citadel'||mode==='combined') await this.page.getByRole('checkbox',{name:'Citadel',exact:true}).check();
+    if (discovery) await this.page.getByRole('checkbox',{name:'Age of Discovery',exact:true}).check();
     if (nature) await this.page.getByRole('checkbox',{name:'Living Nature',exact:true}).check();
     if (extended) await this.page.getByText('Large map',{exact:true}).tap();
     if (clockSeconds!==undefined) {

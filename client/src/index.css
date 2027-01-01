@@ -329,3 +329,21 @@ html[data-islands-motion=off] .li-dice-overlay{display:grid!important}
 .nature-weather-preview{display:flex;align-items:center;gap:6px}
 .nature-cycle-item{display:flex;flex-direction:column;align-items:center;gap:5px;padding:8px 1px;border-radius:10px;background:var(--color-surface-low);border:1px solid transparent}
 .nature-cycle-item[data-active=true]{border-color:var(--color-primary);background:var(--color-surface-highest)}
+
+/* Compact co-located module chips. Exploration lives in its own chart; the
+   actual build map stays unobstructed and keeps its camera and gestures. */
+.island-module-tools{position:absolute;left:8px;top:8px;z-index:5;display:flex;align-items:center;gap:4px;pointer-events:none}
+.island-module-tools .nature-weather-chip{position:static;pointer-events:auto}
+.discovery-chart-chip{display:flex;align-items:center;gap:5px;padding:4px 8px;min-height:44px;border:1px solid #fff0c980;border-radius:12px;background:#193d42d9;color:#fff1ce;font-size:12px;pointer-events:auto;touch-action:manipulation;box-shadow:0 3px 12px #102d3f50}
+.discovery-chart-chip:focus-visible,.discovery-island:focus-visible{outline:2px solid #ffe8a2;outline-offset:2px}
+.discovery-atlas{display:grid;gap:4px;padding:6px;border-radius:12px;background:radial-gradient(ellipse at 20% 30%,#377e88,#16465d);border:1px solid #bca678}
+.discovery-island{position:relative;min-height:52px;isolation:isolate;display:grid;place-items:center;overflow:hidden;border-radius:9px;border:1px solid #b4ddda55;color:#fff1ce;background:#255e72;font-size:21px;font-weight:800;touch-action:manipulation}
+.discovery-island.fog{background:radial-gradient(ellipse at 30% 36%,#d9e5df90,transparent 74%),radial-gradient(ellipse at 80% 75%,#b8d3d0a0,transparent 78%),#255e72}
+.discovery-island.fog[data-frontier=true]{border:2px solid #edcf89;box-shadow:inset 0 0 12px #e9ce7340}
+.discovery-island.fog[aria-pressed=true]{border-color:#fff6cf;box-shadow:inset 0 0 0 2px #fff6cf,inset 0 0 15px #f1d39170;background-color:#547b74}
+.discovery-island.fog:disabled{opacity:.57;cursor:default}
+.discovery-island.revealed{background:#286d80;border-color:var(--survey-owner)}
+.discovery-island .discovery-land{position:absolute;z-index:-1;width:80%;height:75%;border-radius:47% 38% 53% 43% / 42% 55% 44% 56%;background:#9bad75;box-shadow:0 0 0 3px #e7d2a0,0 0 8px 4px #64b9b4;transform:rotate(-13deg)}
+.discovery-land[data-terrain=forest]{background:#49794e}.discovery-land[data-terrain=fields]{background:#c3a65b}.discovery-land[data-terrain=mountains]{background:#8b9b9b}.discovery-land[data-terrain=hills]{background:#b87b52}
+.discovery-owner{position:absolute;right:3px;bottom:3px;border:1px solid #fff6da;background:var(--survey-owner);border-radius:50%;width:19px;height:19px;display:grid;place-items:center;font-size:10px;color:#fff;font-weight:900;text-shadow:0 1px 3px #222}
+@media(max-height:600px){.discovery-island{min-height:44px}}

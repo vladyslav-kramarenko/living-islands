@@ -34,7 +34,7 @@ export class Table {
       const isHost = host && k === 0;
       const res = isHost
         ? await bot.client.call('createGame', { playerName: bot.name, ...hostOptions })
-        : await bot.client.call('joinGame', { playerName: bot.name, modeVersion:1, moduleVersion:1 });
+        : await bot.client.call('joinGame', { playerName: bot.name, modeVersion:1, moduleVersion:2 });
       if (!res.ok) throw new Error(`${bot.name} ${isHost ? 'createGame' : 'joinGame'}: ${res.error}`);
       bot.playerId = res.result.playerId;
       this.bots.push(bot);

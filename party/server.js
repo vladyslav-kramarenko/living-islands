@@ -736,6 +736,20 @@ const HANDLERS = {
     this.ack(conn, ackId, result.success, result.success ? result : result.error);
   },
 
+  async surveySite(conn, {siteId}, ackId) {
+    const playerId=this.requirePlayer(conn,ackId);
+    const game=this.requireGame(conn,ackId);
+    if(!playerId||!game)return;
+    const result=GameLogic.surveySite(game,playerId,siteId);
+    if(result.success){
+      // Persist the reveal, cost and score before sending any hidden content.
+      await this.persist({type:'siteSurveyed',playerId,siteId:result.siteId});
+      this.broadcast({type:'siteSurveyed',playerId,siteId:result.siteId,islandType:result.type,resource:result.resource,point:result.point});
+      this.broadcastGameState();
+    }
+    this.ack(conn,ackId,result.success,result.success?result:result.error);
+  },
+
   async developCity(conn, {vertexKey,project}, ackId) {
     const playerId=this.requirePlayer(conn,ackId);
     const game=this.requireGame(conn,ackId);

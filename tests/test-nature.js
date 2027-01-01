@@ -8,9 +8,10 @@ import {nextBotWork,planBotAction,fallbackBotAction,BOT_DIFFICULTIES} from '../p
 const pid=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const create=(ids=[],n=2,extra={})=>GL.createGame('NATURE',{id:pid(0),name:'Host',secret:'private'},n>4,false,{dice:'balanced',...extra},undefined,1,ids,MODULE_PROTOCOL_VERSION);
 
-// All eight independent combinations, including original legacy aliases.
-for(let bits=0;bits<2**MODULE_IDS.length;bits++){
-  const ids=MODULE_IDS.filter((_,i)=>bits&(1<<i));
+// v1 rooms remain compatible after introducing later modules.
+const V1_IDS=MODULE_IDS.filter(id=>id!=='discovery');
+for(let bits=0;bits<2**V1_IDS.length;bits++){
+  const ids=V1_IDS.filter((_,i)=>bits&(1<<i));
   const reversed=[...ids].reverse();
   const wire=validate('createGame',{playerName:'Tester',modules:reversed,moduleVersion:1,settings:{clockMode:5415}});
   assert(wire.ok);
@@ -34,7 +35,7 @@ for(const payload of [
   {modules:['unknown'],moduleVersion:1},
   {modules:['__proto__'],moduleVersion:1},
   {modules:[{id:'nature'}],moduleVersion:1},
-  {modules:['nature'],moduleVersion:2},
+  {modules:['nature'],moduleVersion:3},
   {modules:['nature']},
   {moduleVersion:1},
   {mode:'combined',modules:['nature'],moduleVersion:1},
@@ -42,12 +43,12 @@ for(const payload of [
 for(const name of ['joinGame','joinAsSpectator','reconnect']){
   const payload=name==='reconnect'?{playerId:pid(0)}:{playerName:'Tester'};
   assert(validate(name,{...payload,moduleVersion:1}).ok);
-  for(const v of [null,0,2,'1',1.1])assert(!validate(name,{...payload,moduleVersion:v}).ok);
+  for(const v of [null,0,3,'1',1.1])assert(!validate(name,{...payload,moduleVersion:v}).ok);
 }
 for(const mode of ['base','archipelago','citadel','combined']){
   const g=GL.createGame('LEGACY',{id:pid(0),name:'Host'},false,false,{},mode,1);
   assert(!Object.hasOwn(g,'modules'));
-  assert.deepEqual(moduleIds(g),MODULE_IDS.filter(id=>!['nature'].includes(id)&&(mode===id||mode==='combined')));
+  assert.deepEqual(moduleIds(g),V1_IDS.filter(id=>id!=='nature'&&(mode===id||mode==='combined')));
   assert(canReadModules(g,undefined));
   assert.equal(weatherForGame(g),null);
 }
