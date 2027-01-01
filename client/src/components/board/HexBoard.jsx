@@ -18,6 +18,7 @@ import { colorSeat } from '../../lib/game-ui';
 import { isArchipelago, isSea, routeKindForEdge } from '../../../../shared/expansion-rules.js';
 import { getVertexAdjacentHexes } from '../../../../shared/gameLogic.js';
 import { MaritimeRoute } from './MaritimeRoute';
+import { ConnectedRoadBeds, ConnectedRoadJunctions, RoadPiece } from './RoadArt';
 import { CitadelMarker } from './CitadelMarker';
 import { useArtAsset, useArtStyle } from '../../lib/art-preference.jsx';
 import { PROP_PHOTOS } from '../../lib/realistic-art.js';
@@ -237,8 +238,9 @@ export function IslandShowcase(){
     <Ocean hexes={SHOWCASE_HEXES} bounds={SHOWCASE_BOUNDS}/>
     <g className="home-island-tiles">
       {SHOWCASE_HEXES.map(h=><HexTile key={`${h.q},${h.r}`} hex={h} hKey={`${h.q},${h.r}`}/>)}
-      <ConnectedRoadBeds roads={SHOWCASE_ROADS} colorOf={showcaseSeat}/>
-      {SHOWCASE_ROADS.map(([key,e])=><Road key={key} eKey={key} ownerIndex={e.owner}/>)}
+      <ConnectedRoadBeds roads={SHOWCASE_ROADS} colorOf={showcaseSeat} colors={FACTION_COLORS} artStyle={artStyle}/>
+      {SHOWCASE_ROADS.map(([key,e])=><Road key={key} eKey={key} ownerIndex={e.owner} artStyle={artStyle}/>)}
+      <ConnectedRoadJunctions roads={SHOWCASE_ROADS} colorOf={showcaseSeat} colors={FACTION_COLORS} artStyle={artStyle}/>
       {SHOWCASE_HEXES.map(h=><NumberToken key={`${h.q},${h.r}`} hex={h}/>)}
       <PortMarker port={SHOWCASE_PORT}/>
       <BuildingArt vKey="v_0_0_0" kind="city" ownerIndex={1}/>
@@ -298,6 +300,8 @@ export function HexBoard({ game, playerId, highlights, pending, onVertexClick, o
     () => Object.entries(game.edges ?? {}).filter(([, e]) => e.road),
     [game.edges]
   );
+
+  const landRoads=roads.filter(([key])=>routeKindForEdge(game,key)!=='ship');
 
   const allVertices = useMemo(() => Object.entries(game.vertices ?? {}).filter(([key])=>!archipelago||getVertexAdjacentHexes(game,key).some(h=>!isSea(h))), [game.vertices,game.hexes,archipelago]);
   const allEdges = useMemo(() => Object.entries(game.edges ?? {}), [game.edges]);
@@ -385,10 +389,11 @@ export function HexBoard({ game, playerId, highlights, pending, onVertexClick, o
 
       {/* GROUP-B: roads (rendered below vertices so settlement icons overlap road ends cleanly) */}
       <g>
-        <ConnectedRoadBeds roads={roads.filter(([k])=>routeKindForEdge(game,k)!=='ship')} colorOf={colorOf}/>
+        <ConnectedRoadBeds roads={landRoads} colorOf={colorOf} colors={FACTION_COLORS} artStyle={artStyle}/>
         {roads.map(([eKey,e])=>routeKindForEdge(game,eKey)==='ship'
           ?<MaritimeRoute key={eKey} eKey={eKey} colorIndex={colorOf(e.owner)} color={FACTION_COLORS[colorOf(e.owner)]} build={motion&&buildEffects.some(b=>b.kind==='road'&&b.key===eKey)}/>
-          :<Road key={eKey} eKey={eKey} ownerIndex={colorOf(e.owner)} build={motion&&buildEffects.some(b=>b.kind==='road'&&b.key===eKey)}/>)}
+          :<Road key={eKey} eKey={eKey} ownerIndex={colorOf(e.owner)} artStyle={artStyle} build={motion&&buildEffects.some(b=>b.kind==='road'&&b.key===eKey)}/>)}
+        <ConnectedRoadJunctions roads={landRoads} colorOf={colorOf} colors={FACTION_COLORS} artStyle={artStyle}/>
       </g>
 
       {/* GROUP-C: number tokens above tiles but below buildings. Decorative
@@ -452,7 +457,7 @@ export function HexBoard({ game, playerId, highlights, pending, onVertexClick, o
       {/* Selected pieces are the highest visual layer, not washed-out
           ghosts underneath the legal-move hints. Transparent to all taps. */}
       <g pointerEvents="none" aria-label={phrase('Selected placement','Выбранное размещение','Вибране розміщення')}>
-        {pending?.edge ? (routeKindForEdge(game,pending.edge)==='ship'?<MaritimeRoute eKey={pending.edge} colorIndex={colorOf(pending.ownerIndex??0)} color={FACTION_COLORS[colorOf(pending.ownerIndex??0)]} ghost/>:<GhostRoad eKey={pending.edge} ownerIndex={colorOf(pending.ownerIndex ?? 0)} />) : null}
+        {pending?.edge ? (routeKindForEdge(game,pending.edge)==='ship'?<MaritimeRoute eKey={pending.edge} colorIndex={colorOf(pending.ownerIndex??0)} color={FACTION_COLORS[colorOf(pending.ownerIndex??0)]} ghost/>:<GhostRoad eKey={pending.edge} ownerIndex={colorOf(pending.ownerIndex ?? 0)} artStyle={artStyle}/>) : null}
         {pending?.vertex ? <GhostBuilding vKey={pending.vertex} kind={pending.vertexKind ?? 'settlement'} ownerIndex={colorOf(pending.ownerIndex ?? 0)} /> : null}
       </g>
     </svg>
@@ -867,82 +872,15 @@ const Robber = memo(function Robber({ hex }) {
 
 // ---------- Road ------------------------------------------------------------
 
-// Shared renderers for real and provisional pieces. Every stone and roof
-// is vector artwork, not a bitmap: details grow naturally with map zoom.
-// Draw each faction's road network as unified nested strokes. Junctions
-// share the same pavement and curbs, so adjoining tiles do not have two
-// individually outlined endcaps. Canonical vertex coordinates make aliases
-// of the same physical corner join correctly.
-function ConnectedRoadBeds({roads,colorOf}){
-  const factions=new Map();
-  for(const [key,edge] of roads){
-    const parsed=parseEdgeKey(key);
-    if(!parsed)continue;
-    const seat=colorOf(edge.owner);
-    if(!factions.has(seat))factions.set(seat,{segments:[],vertices:new Map()});
-    const group=factions.get(seat);
-    const {a,b}=edgeEndpoints(parsed.q,parsed.r,parsed.dir,HEX.SIZE);
-    group.segments.push(`M${a.x.toFixed(3)} ${a.y.toFixed(3)}L${b.x.toFixed(3)} ${b.y.toFixed(3)}`);
-    for(const pt of [a,b]){
-      const vertex=`${Math.round(pt.x*100)},${Math.round(pt.y*100)}`;
-      const old=group.vertices.get(vertex);
-      group.vertices.set(vertex,{...pt,count:(old?.count??0)+1});
-    }
-  }
-  return <g pointerEvents="none">
-    {[...factions.entries()].map(([seat,{segments,vertices}])=>{
-      const d=segments.join(' '),color=FACTION_COLORS[seat??0];
-      return <g key={seat} data-road-network={seat} fill="none" strokeLinecap="round" strokeLinejoin="round">
-        <path d={d} transform="translate(0 2)" stroke="#263d37" strokeWidth="20" opacity=".36"/>
-        <path d={d} stroke="#534b38" strokeWidth="19.5"/>
-        <path d={d} stroke="#f7ecd1" strokeWidth="17.5"/>
-        <path d={d} stroke={color} strokeWidth="14.8"/>
-        <path d={d} stroke="#94826a" strokeWidth="9.4"/>
-        {[...vertices.entries()].filter(([,p])=>p.count>1).map(([vertex,p])=><g key={vertex} data-road-junction={p.count} transform={`translate(${p.x} ${p.y})`}>
-          <circle r="4.4" fill="#94826a"/>
-          <path d="M-4-1L-1-3.7 2-2.5 1 0-3 1Z" fill="#e9d8b6" stroke="#83715a" strokeWidth=".35"/>
-          <path d="M2-2.5L4-.3 3 2.8 0 2.2 1 0Z" fill="#c9b38f" stroke="#83715a" strokeWidth=".35"/>
-          <path d="M-3 1L1 0 0 2.2-2 3.5-4 2Z" fill="#d8c5a1" stroke="#83715a" strokeWidth=".35"/>
-        </g>)}
-      </g>;
-    })}
-  </g>;
-}
-function StoneRoad({eKey,ownerIndex,ghost=false,build=false}){
-  const parsed=parseEdgeKey(eKey);
-  if(!parsed)return null;
-  const {a,b}=edgeEndpoints(parsed.q,parsed.r,parsed.dir,HEX.SIZE);
-  const len=Math.hypot(b.x-a.x,b.y-a.y), angle=Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI;
-  const color=FACTION_COLORS[ownerIndex??0];
-  const stones=['#e9d8b6','#c9b38f','#d8c5a1','#bba985','#efe3c9'];
-  const count=Math.floor(len/8);
-  const step=(len-8)/count;
-  return <g data-road={ghost?'ghost':'built'} data-placement-preview={ghost?"road":undefined} data-selected-key={ghost?eKey:undefined} pointerEvents="none" opacity="1" transform={`translate(${a.x} ${a.y}) rotate(${angle})`}>
-    {ghost&&<g>
-      <rect x="-5" y="-11" width={len+10} height="22" rx="9" fill="none" stroke="#142b35" strokeWidth="6" vectorEffect="non-scaling-stroke"/>
-      <rect x="-5" y="-11" width={len+10} height="22" rx="9" fill="none" stroke="#ffdc46" strokeWidth="3.5" vectorEffect="non-scaling-stroke"/>
-    </g>}
-    {/* Built beds are unified above; the provisional road has its own bed. */}
-    {ghost&&<g><rect x="-3" y="-7.5" width={len+6} height="19" rx="8" fill="#263d37" opacity=".36"/>
-    <rect x="-3" y="-9" width={len+6} height="18" rx="7.5" fill="#f7ecd1" stroke="#534b38" strokeWidth="1.1"/>
-    <rect x="-1.5" y="-7.8" width={len+3} height="15.6" rx="6" fill={color}/>
-    <rect x=".5" y="-4.7" width={len-1} height="9.4" rx="3" fill="#94826a"/></g>}
-    {build&&<g className="li-road-work" data-construction="road"><path d={`M3 0H${len-3}`} stroke="#ccb48b" strokeWidth="10" strokeLinecap="round"/><circle cx={len-4} r="4" fill="#f8e4b9"/></g>}
-    <g className={build?'li-road-stones':undefined}>{Array.from({length:count},(_,i)=>{
-      const x=4+i*step, w=step-.6;
-      return <g key={i}>
-        <rect x={x} y="-4.4" width={w} height="4.1" rx="1.1" fill={stones[i%stones.length]} stroke="#83715a" strokeWidth=".35"/>
-        <rect x={x+(i%2 ? .2 : 0)} y=".15" width={w-.2} height="4.1" rx="1" fill={stones[(i+2)%stones.length]} stroke="#83715a" strokeWidth=".35"/>
-        <path d={`M${x+1} -3.9h${Math.max(1,w-2)}`} stroke="#fff5db" strokeWidth=".45" opacity=".7"/>
-      </g>;
-    })}
-    </g>
-    {ghost&&<path d={`M4 -6H${len-4} M4 6H${len-4}`} stroke="#fff6da" strokeOpacity=".45" strokeWidth=".7" strokeLinecap="round"/>}
-    {ghost&&<g transform={`translate(${len/2} 0) rotate(${-angle})`}><SelectionBadge x={0} y={0} kind="road"/></g>}
-  </g>;
-}
-const Road=memo(function Road(props){return <StoneRoad {...props}/>;});
-const GhostRoad=memo(function GhostRoad(props){return <StoneRoad {...props} ghost/>;});
+// Retain the same memoized piece and ghost wrappers; artwork is selected
+// by the existing terrain preference in both home showcase and live board.
+const Road=memo(function Road(props){
+  return <RoadPiece {...props} color={FACTION_COLORS[props.ownerIndex??0]??FACTION_COLORS[0]}/>;
+});
+const GhostRoad=memo(function GhostRoad(props){
+  return <RoadPiece {...props} color={FACTION_COLORS[props.ownerIndex??0]??FACTION_COLORS[0]} ghost
+    badge={<SelectionBadge x={0} y={0} kind="road"/>}/>;
+});
 
 // Isometric masonry buildings, roofs painted in the owner's faction. Larger
 // silhouettes and cream foundation make buildings readable at overview scale.

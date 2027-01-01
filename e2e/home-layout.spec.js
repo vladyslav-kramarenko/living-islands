@@ -36,6 +36,8 @@ test('decorative one-screen home with responsive menu and all saved seats',async
   await expect(art.locator('[data-terrain-photo]')).toHaveCount(7);
   await expect(art.locator('[data-home-dice]')).toHaveCount(1);
   await expect(art.locator('[data-port]')).toHaveCount(1);
+  await expect(art.locator('[data-road=built][data-road-style=pavers]')).toHaveCount(5);
+  await expect(art.locator('[data-road-paver]').first()).toBeAttached();
   await expect(page.getByRole('dialog',{name:'Install Living Islands'})).toHaveCount(0);
   await expect(home.locator('.home-resume')).toHaveCount(0);
   for(const size of viewports){
@@ -89,6 +91,9 @@ test('decorative one-screen home with responsive menu and all saved seats',async
   await page.reload();
   await expect(art).toHaveAttribute('data-home-island','illustrated');
   await expect(art.locator('[data-terrain-photo]')).toHaveCount(0);
+  await expect(art.locator('[data-road=built][data-road-style=bevel]')).toHaveCount(5);
+  await expect(art.locator('[data-road-slab]')).toHaveCount(5);
+  await expect(art.locator('[data-road-paver]')).toHaveCount(0);
   await assertFits(page);
   await page.screenshot({path:test.info().outputPath('home-illustrated-ru.png')});
   // Original form and invitation flow are still reachable.

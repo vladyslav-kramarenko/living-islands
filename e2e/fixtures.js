@@ -195,7 +195,7 @@ export class App {
    * Browser-seat setup placement: first legal corner + a touching side, tapped
    * on the SVG, then Confirm. Resolves true when the server accepted both.
    */
-  async placeSetupViaUi(table) {
+  async placeSetupViaUi(table, onRoadPreview) {
     const { tapVertex, tapEdge } = await import('../playtest/ui/lib/board.js');
     const GL = await import('../shared/gameLogic.js');
     const { isVertexOnEdge } = await import('../client/src/lib/hex-math.js');
@@ -215,6 +215,7 @@ export class App {
     await expect(this.page.locator('[data-placement-preview=settlement]')).toBeVisible();
     await tapEdge(this.page, eKey);
     await expect(this.page.locator('[data-placement-preview=road]')).toBeVisible();
+    if(onRoadPreview)await onRoadPreview(eKey);
     const confirm=this.page.getByRole('button', { name: 'Confirm' });
     await expect(confirm).toBeEnabled();
     await confirm.tap();
