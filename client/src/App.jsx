@@ -12,6 +12,7 @@ import { useScreenWakeLock } from './hooks/useScreenWakeLock';
 import { useOnline } from './hooks/useOnline';
 import { generateRoomCode } from './lib/room-code';
 import { describeEntryError, isRoomTaken, OFFLINE_HINT } from './lib/entry-errors';
+import { checkClientRelease, reloadClient, CLIENT_UPDATE_REQUIRED, PREVIEW_AUTH_REQUIRED } from './lib/release-check.js';
 import {
   getActiveGame,
   saveActiveGame,
@@ -107,6 +108,7 @@ function App() {
   // Re-bind trouble that is NOT "your seat is gone": slow ack, socket died
   // mid-bind, server hiccup. We keep the session and keep trying (F11).
   const [bindTrouble, setBindTrouble] = useState(false);
+  const [recovery, setRecovery] = useState(null);
   const retryTimerRef = useRef(null);
   const retryAttemptRef = useRef(0);
   const clearRetry = () => {
@@ -118,6 +120,7 @@ function App() {
     clearRetry();
     retryAttemptRef.current = 0;
     setBindTrouble(false);
+    setRecovery(null);
     if (result?.gameState) useGameStore.getState().setGame(result.gameState);
     // A seat from before secrets existed gets one minted on first reconnect.
     const s = sessionRef.current;
@@ -145,6 +148,12 @@ function App() {
       useGameStore.getState().pushNotification(tr("That game has ended."));
       return;
     }
+    if (err?.message === 'Refresh to play this expansion') {
+      clearRetry();
+      setRecovery(describeEntryError(err));
+      setBindTrouble(true);
+      return; // compatibility error: don't endlessly retry the same build
+    }
     // Anything else is transient: keep the seat, retry with backoff.
     setBindTrouble(true);
     // TIMEOUT already recycled the socket and OFFLINE means partysocket is
@@ -171,6 +180,37 @@ function App() {
     if (!import.meta.env.DEV) return;
     window.__cc = client ?? undefined;
   }, [client]);
+  // Detect a stale cached page on landing and on foreground return.
+  // Never interrupt a healthy, already-bound game for an optional update.
+  useEffect(() => {
+    if (session?.roomCode || !online) return;
+    let cancelled = false;
+    const check = async () => {
+      if (document.visibilityState !== 'visible') return;
+      const issue = await checkClientRelease(__APP_COMMIT__);
+      if (!cancelled && (issue === CLIENT_UPDATE_REQUIRED || issue === PREVIEW_AUTH_REQUIRED)) {
+        setError(previous => previous ?? describeEntryError(new Error(issue)));
+      }
+    };
+    check();
+    document.addEventListener('visibilitychange', check);
+    return () => { cancelled = true; document.removeEventListener('visibilitychange', check); };
+  }, [session?.roomCode, online]);
+
+  // A failed re-bind can be an expired preview cookie or outdated client.
+  // Keep the saved seat, and only offer reload/sign-in after a confirmed check.
+  useEffect(() => {
+    if (!session?.roomCode || bound || !online) return;
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      const issue = await checkClientRelease(__APP_COMMIT__);
+      if (!cancelled && (issue === CLIENT_UPDATE_REQUIRED || issue === PREVIEW_AUTH_REQUIRED)) {
+        setRecovery(describeEntryError(new Error(issue)));
+      }
+    }, 1500);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [session?.roomCode, status, bound, online]);
+
   const game = useGameStore((s) => s.game);
   const setGame = useGameStore((s) => s.setGame);
   const notifications = useGameStore((s) => s.notifications);
@@ -228,10 +268,10 @@ function App() {
 
   /** A create/join failed: close its socket and say why on the home screen. */
   const failEntry = useCallback(async (err, attempt) => {
-    const { text, retry } = describeEntryError(err, attempt);
+    const detail = describeEntryError(err, attempt);
     await leaveRoom();
     setPending(null);
-    setError({ text, retry, attempt });
+    setError({ ...detail, attempt });
   }, []);
 
   /** The server gave us a seat: this is the moment the session exists. */
@@ -242,8 +282,8 @@ function App() {
     setSession(s);
     saveSession(s);
     setPending(null);
-    await saveActiveGame(roomCode, result.gameState).catch(() => {});
-    await upsertRecentRoom({
+    saveActiveGame(roomCode, result.gameState).catch(() => {});
+    upsertRecentRoom({
       code: roomCode,
       ...(host ? { host: playerName } : {}),
       playerId: result.playerId,
@@ -261,7 +301,11 @@ function App() {
     setBusy(true);
     setError(null);
     try {
-      await saveProfile({ nickname: playerName });
+      const issue = await checkClientRelease(__APP_COMMIT__);
+      if (issue) throw new Error(issue);
+      // IndexedDB is an optional cache. It can be blocked by another tab or
+      // fail on mobile; never make the network handshake wait for it.
+      saveProfile({ nickname: playerName }).catch(() => {});
       // The code names the room on the server, so the client picks it; it is
       // shown only once the server has created the game there.
       for (let tries = 0; ; tries++) {
@@ -298,7 +342,11 @@ function App() {
     setBusy(true);
     setError(null);
     try {
-      await saveProfile({ nickname: playerName });
+      const issue = await checkClientRelease(__APP_COMMIT__);
+      if (issue) throw new Error(issue);
+      // IndexedDB is an optional cache. It can be blocked by another tab or
+      // fail on mobile; never make the network handshake wait for it.
+      saveProfile({ nickname: playerName }).catch(() => {});
       setPending({ roomCode });
       const c = await openClientFor(roomCode);
       const result = await c.call('joinGame', { playerName, joinToken: joinTokenFor(roomCode), modeVersion:1, moduleVersion:MODULE_PROTOCOL_VERSION });
@@ -362,6 +410,7 @@ function App() {
   const performLeave = useCallback(async () => {
     clearRetry();
     setBindTrouble(false);
+    setRecovery(null);
     const s = sessionRef.current;
     const phase = useGameStore.getState().game?.phase;
     if (s?.roomCode && s.playerId && phase === 'waiting') {
@@ -498,6 +547,12 @@ function App() {
           onStay={stayInCurrentGame}
           onOpen={openInvitedGame}
         />
+      ) : null}
+      {session?.roomCode && recovery ? (
+        <div role="alert" className="fixed z-[70] top-[calc(env(safe-area-inset-top,0px)+12px)] inset-x-3 mx-auto max-w-md bg-surface text-on-surface rounded-xl shadow-ambient p-4 flex flex-col gap-3">
+          <p className="text-sm font-semibold">{tr(recovery.text)}</p>
+          <button type="button" onClick={reloadClient} className="min-h-[44px] rounded-full bg-primary text-on-primary font-bold px-4">{tr(recovery.action === 'signIn' ? 'Sign in again' : 'Update and reload')}</button>
+        </div>
       ) : null}
       <NotificationsOverlay items={notifications} />
     </>

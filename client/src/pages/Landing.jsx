@@ -1,5 +1,6 @@
 import {tr, phrase, useLanguage, LanguageSwitch} from '../lib/i18n.jsx';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { reloadClient } from '../lib/release-check.js';
 import { Card } from '../components/ui';
 import { Icons } from '../components/ui/icons';
 import { IslandShowcase, OceanDeskBackground } from '../components/board/HexBoard';
@@ -33,6 +34,8 @@ export function Landing({
   // pre-filled. User only has to type their name. This screen stays mounted
   // while a create/join is in flight, so a failure keeps the form as filled.
   const [mode, setMode] = useState(invitedCode ? 'join' : null);
+  const errorRef = useRef(null);
+  useEffect(() => { if (error) errorRef.current?.scrollIntoView({ block: 'nearest' }); }, [error]);
 
   return (
     <main className="home-screen" data-home-mode={mode??'menu'}>
@@ -49,8 +52,11 @@ export function Landing({
         </div>
         <div className="home-actions">
         {error ? (
-          <div role="alert" className="home-entry-notice flex items-center gap-2 rounded-xl border-l-4 border-secondary bg-surface-container px-3 py-2 text-on-surface">
-            <p className="flex-1 text-sm font-semibold">{error.text}</p>
+          <div ref={errorRef} role="alert" className="home-entry-notice flex flex-wrap items-center gap-2 rounded-xl border-l-4 border-secondary bg-surface-container px-3 py-2 text-on-surface">
+            <p className="flex-1 text-sm font-semibold">{tr(error.text)}</p>
+            {error.action ? (
+              <button type="button" onClick={reloadClient} disabled={busy} className="min-h-[44px] rounded-full bg-secondary px-4 text-sm font-extrabold text-on-secondary disabled:opacity-40">{tr(error.action === 'signIn' ? 'Sign in again' : 'Update and reload')}</button>
+            ) : null}
             {error.retry && online ? (
               <button
                 type="button"
