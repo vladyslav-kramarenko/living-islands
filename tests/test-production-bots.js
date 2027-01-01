@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import * as GL from '../shared/gameLogic.js';
 import {validate} from '../party/validate.js';
+import {Brain} from '../playtest/lib/brain.js';
 import {BOT_DIFFICULTIES,nextBotWork,planBotAction,fallbackBotAction} from '../party/bots.js';
 
 const pid=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
@@ -80,4 +81,37 @@ for(const n of [3,4,6]){
   }
   assert(g.phase==='finished'||g.phase==='playing'&&turns>=20,'bots must complete setup and advance game');
   console.log(n+'-seat autonomous game: '+steps+' steps, '+turns+' turns, '+g.phase);
+}
+
+// A hidden bank can legitimately refuse a resource. Observe only the
+// refusal, never leak bank counts; avoid retrying it within the same turn.
+{
+  const g=GL.createGame('HID',{id:pid(0),name:'Human'},false,true,{hideBank:true});
+  assert(join(g,1).success);
+  assert(GL.startGame(g).success);
+  g.phase='playing';g.currentPlayerIndex=g.players.findIndex(p=>p.id===pid(0));g.turnPhase='main';
+  g.players[g.currentPlayerIndex].resources.brick=8;
+  const brain=new Brain('builder',17);
+  brain.resetTurnMemory('turn1');
+  const view=GL.getPlayerView(g,pid(0));
+  assert.equal(view.bank,undefined);
+  const first=brain.mainAction(view,pid(0));
+  assert.equal(first?.type,'bankTrade');
+  const resource=first.payload.getResource;
+  g.players.find(p=>p.id===pid(1)).resources[resource]=GL.bankCounts(g)[resource];
+  const result=GL.bankTrade(g,pid(0),first.payload.giveResource,first.payload.giveAmount,resource);
+  assert.equal(result.success,false);
+  assert.equal(result.error,`The bank has no ${resource} left`);
+  assert.equal(brain.observeRejection(view,first.type,first.payload,'Not your turn'),false);
+  assert.equal(brain.observeRejection({...view,bank:GL.bankCounts(g)},first.type,first.payload,result.error),false);
+  assert(brain.observeRejection(view,first.type,first.payload,result.error));
+  assert(!brain.bankMayHave(view,resource));
+  const next=brain.mainAction(view,pid(0));
+  assert(next?.type!=='bankTrade'||next.payload.getResource!==resource);
+  assert.equal(fallbackBotAction({kind:'main'},first).type,'endTurn');
+  brain.resetTurnMemory('turn1');
+  assert(!brain.bankMayHave(view,resource));
+  brain.resetTurnMemory('turn2');
+  assert(brain.bankMayHave(view,resource));
+  console.log('hidden bank refusal retry, privacy and runtime fallback passed');
 }

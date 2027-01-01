@@ -5,6 +5,7 @@
  * or the hidden development/dice decks.
  */
 import * as GL from '../shared/gameLogic.js';
+import {isCitadel} from '../shared/expansion-rules.js';
 import { Brain, legalSettlementSpots, legalRoadSpots, vertexScore } from '../playtest/lib/brain.js';
 
 export const BOT_DIFFICULTIES=Object.freeze(['easy','medium','hard']);
@@ -130,6 +131,23 @@ export function nextBotWork(game,now=Date.now()){
   return p&&['roll','robber','main'].includes(game.turnPhase)?{playerId:p.id,kind:game.turnPhase}:null;
 }
 const action=(type,payload={})=>({type,payload});
+/** All candidates come from the same server validator as human city projects.
+ * A defensive move is favored near a raid, but hard bots can take the last VP. */
+function chooseCityProject(view,id,difficulty,seed){
+  if(!isCitadel(view))return null;
+  const me=view.players[view.myIndex], nearWin=(me?.victoryPoints??0)>=(view.settings?.victoryPoints??10)-1;
+  const vertices=Object.entries(view.vertices??{}).filter(([,v])=>v.owner===view.myIndex&&v.building==='city');
+  if(difficulty==='easy'&&seed%3!==0)return null;
+  const ranked=[];
+  for(const [key,v] of vertices)for(const project of ['garrison','workshop','repair']){
+    if(!GL.canDevelopCity(view,id,key,project).valid)continue;
+    const score=project==='workshop'?(nearWin?100:6):project==='repair'?9:(v.citadel?.damaged?12:(view.citadel?.marks??0)>=2?10:5);
+    ranked.push({key,project,score});
+  }
+  ranked.sort((a,b)=>b.score-a.score);
+  const pick=ranked[0];
+  return pick?action('developCity',{vertexKey:pick.key,project:pick.project}):null;
+}
 /** No private state except the bot's own turn memory is needed by a decision. */
 export function planBotAction(view,work,difficulty,{seed=Date.now(),proposedTrade=false}={}){
   const brain=createBrain(difficulty,seed);
@@ -154,8 +172,8 @@ export function planBotAction(view,work,difficulty,{seed=Date.now(),proposedTrad
       const stealFromPlayerId=difficulty==='hard'?withCards[0]?.id:brain.chooseSteal(candidates);
       return action('moveRobber',{hexKey,...(stealFromPlayerId?{stealFromPlayerId}:{})});
     }
-    case 'main':return brain.mainAction(view,id)??action('endTurn');
-    case 'special':return brain.specialBuildAction(view,id)??action('endSpecialBuild');
+    case 'main':return chooseCityProject(view,id,difficulty,seed)??brain.mainAction(view,id)??action('endTurn');
+    case 'special':return chooseCityProject(view,id,difficulty,seed)??brain.specialBuildAction(view,id)??action('endSpecialBuild');
     case 'respond':return action('respondToTrade',{accept:brain.respondToTrade(view)});
     case 'counter':{
       const counter=view.tradeOffer?.counters?.[work.counterPlayerId];

@@ -11,6 +11,7 @@
  */
 
 import * as GL from '../../shared/gameLogic.js';
+import {isArchipelago} from '../../shared/expansion-rules.js';
 
 // Deterministic per-bot RNG so a run can be reproduced from its seed.
 export function mulberry32(seed) {
@@ -48,7 +49,8 @@ function missing(resources, cost) {
 /** Production value of a vertex = summed pips of its adjacent hexes. */
 export function vertexScore(view, vKey) {
   const hexes = GL.getVertexAdjacentHexes(view, vKey);
-  return hexes.reduce((acc, h) => acc + (h.number ? PIPS[h.number] || 0 : 0), 0);
+  const discovery=isArchipelago(view)&&view.phase!=='setup'&&!me(view).islandBonus&&hexes.some(h=>h.q>=2&&h.terrain!=='sea')?4:0;
+  return discovery+hexes.reduce((acc, h) => acc + (h.number ? PIPS[h.number] || 0 : 0), 0);
 }
 
 export function legalSettlementSpots(view, playerId, isSetup) {
@@ -103,13 +105,25 @@ export class Brain {
   constructor(strategy, seed) {
     this.strategy = strategy;
     this.rng = mulberry32(seed);
-    this.turnMemory = { proposedTrade: false, lastTurnKey: null };
+    this.turnMemory = { proposedTrade: false, lastTurnKey: null, unavailableBank: new Set() };
   }
 
   resetTurnMemory(turnKey) {
     if (this.turnMemory.lastTurnKey !== turnKey) {
-      this.turnMemory = { proposedTrade: false, lastTurnKey: turnKey };
+      this.turnMemory = { proposedTrade: false, lastTurnKey: turnKey, unavailableBank: new Set() };
     }
+  }
+
+  /** A hidden-bank refusal reveals only the attempted resource for this turn. */
+  observeRejection(view, type, payload, error) {
+    const resource=payload?.getResource;
+    if(type!=='bankTrade'||view?.bank!=null||!RES.includes(resource)||error!==`The bank has no ${resource} left`)return false;
+    this.turnMemory.unavailableBank.add(resource);
+    return true;
+  }
+
+  bankMayHave(view, resource) {
+    return view.bank!=null ? (view.bank[resource]??0)>0 : !this.turnMemory.unavailableBank.has(resource);
   }
 
   pick(arr) {
@@ -138,9 +152,15 @@ export class Brain {
     return this.best(spots, (v) => vertexScore(view, v));
   }
 
+  chooseRoute(view, playerId) {
+    const spots=legalRoadSpots(view,playerId);
+    const ships=isArchipelago(view)&&this.strategy!=='random'&&!me(view).islandBonus
+      ?spots.filter(k=>GL.routeKindForEdge(view,k)==='ship'):[];
+    return this.pick(ships.length?ships:spots)??null;
+  }
+
   chooseSetupRoad(view, playerId) {
-    const spots = legalRoadSpots(view, playerId);
-    return this.pick(spots) ?? null;
+    return this.chooseRoute(view,playerId);
   }
 
   // ---------- robber / discard ----------
@@ -244,7 +264,7 @@ export class Brain {
 
     // Obligations created by dev cards come first.
     if (view.freeRoads > 0) {
-      const spot = this.pick(legalRoadSpots(view, playerId));
+      const spot = this.chooseRoute(view,playerId);
       if (spot) return { type: 'placeRoad', payload: { edgeKey: spot } };
       // No legal spot for a free road: fall through (engine keeps freeRoads;
       // the runner will flag it if this ever blocks ending the turn).
@@ -296,7 +316,7 @@ export class Brain {
       const noSettlementSpot = reachableSettlementSpots(view, playerId).length === 0;
       const wantRoad = noSettlementSpot || this.rng() < 0.3;
       if (wantRoad && p.settlements > 0) {
-        const spot = this.pick(legalRoadSpots(view, playerId));
+        const spot = this.chooseRoute(view,playerId);
         if (spot) return { type: 'placeRoad', payload: { edgeKey: spot } };
       }
     }
@@ -307,7 +327,7 @@ export class Brain {
     const need = missing(resources, goalCost);
     const needKeys = Object.keys(need);
     // Only ask the bank for what it still holds (finite bank, F12).
-    const want = needKeys.find((r) => (view.bank?.[r] ?? 1) > 0);
+    const want = needKeys.find((r) => this.bankMayHave(view, r));
     if (want) {
       for (const give of RES) {
         if (needKeys.includes(give)) continue;
@@ -375,7 +395,7 @@ export class Brain {
     for (const give of RES) {
       const ratio = view.tradeRatios?.[give] ?? 4;
       if ((resources[give] || 0) >= ratio) {
-        const gets = RES.filter((r) => r !== give && (view.bank?.[r] ?? 1) > 0);
+        const gets = RES.filter((r) => r !== give && this.bankMayHave(view, r));
         if (!gets.length) continue;
         actions.push({
           type: 'bankTrade',
@@ -401,7 +421,7 @@ export class Brain {
       if (spot) return { type: 'placeSettlement', payload: { vertexKey: spot } };
     }
     if (canAfford(resources, COSTS.road) && p.roads > 0 && this.rng() < 0.5) {
-      const spot = this.pick(legalRoadSpots(view, playerId));
+      const spot = this.chooseRoute(view,playerId);
       if (spot) return { type: 'placeRoad', payload: { edgeKey: spot } };
     }
     if (canAfford(resources, COSTS.developmentCard) && view.devCardDeck > 0 && this.rng() < 0.5) {

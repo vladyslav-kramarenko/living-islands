@@ -251,8 +251,8 @@ function App() {
     }).catch(() => {});
   }, [setGame, clearInvite]);
 
-  const handleCreate = useCallback(async ({ playerName, isExtended, enableSpecialBuild, settings }) => {
-    const attempt = { kind: 'create', playerName, isExtended, enableSpecialBuild, settings };
+  const handleCreate = useCallback(async ({ playerName, isExtended, enableSpecialBuild, settings, mode, modeVersion }) => {
+    const attempt = { kind: 'create', playerName, isExtended, enableSpecialBuild, settings, mode, modeVersion };
     if (!navigator.onLine) {
       setError({ text: OFFLINE_HINT, retry: false, attempt });
       return;
@@ -268,7 +268,7 @@ function App() {
         setPending({ roomCode });
         const c = await openClientFor(roomCode);
         try {
-          const result = await c.call('createGame', { playerName, isExtended, enableSpecialBuild, ...(settings ? { settings } : {}) });
+          const result = await c.call('createGame', { playerName, isExtended, enableSpecialBuild, ...(settings ? { settings } : {}), ...(mode?{mode,modeVersion}:{}) });
           c.markBound();
           await seatTaken(roomCode, playerName, result, { host: true });
           break;
@@ -300,7 +300,7 @@ function App() {
       await saveProfile({ nickname: playerName });
       setPending({ roomCode });
       const c = await openClientFor(roomCode);
-      const result = await c.call('joinGame', { playerName, joinToken: joinTokenFor(roomCode) });
+      const result = await c.call('joinGame', { playerName, joinToken: joinTokenFor(roomCode), modeVersion:1 });
       c.markBound();
       await seatTaken(roomCode, playerName, result);
     } catch (err) {
@@ -324,7 +324,7 @@ function App() {
     try {
       const c = clientRef.current;
       if (!c?.isOpen) throw new Error(OFFLINE);
-      const result = await c.call('joinAsSpectator', { playerName });
+      const result = await c.call('joinAsSpectator', { playerName, modeVersion:1 });
       c.markBound();
       if (result?.gameState) setGame(result.gameState);
       const spectSession = { roomCode, playerId: null, name: playerName, spectator: true };

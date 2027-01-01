@@ -36,6 +36,11 @@ import { isClockSetting } from "./turn-clock.js";
 // ============================================================================
 
 /** Available resource types in the game */
+import { normalizeMode, isArchipelago, isCitadel, isSea, isMainLand, isRemoteLand, archipelagoPositions, addChannel, shiftPortVertex, routeKindForEdge } from './expansion-rules.js';
+
+export { routeKindForEdge } from './expansion-rules.js';
+import { CITY_PROJECTS, newCityState, newCitadelState, cityYield, projectBlocked, advanceCitadelRaid } from './citadel-rules.js';
+
 export const RESOURCES = {
   BRICK: 'brick',
   LUMBER: 'lumber',
@@ -888,6 +893,34 @@ export function redNumbersApart(hexes) {
  * (about 1 try in 7 succeeds on the base board, 1 in 30 on the 5-6 board);
  * a swap pass covers the vanishingly rare case where that runs long.
  */
+/** Same land resources/number distribution, original island layout. Ensure the
+ * starting island has every base resource; otherwise a random deal could
+ * strand all players before they can afford a sea route. */
+function makeModeBoard(positions,terrainDist,tokens,archipelago) {
+  if(!archipelago)return layOutBoard(positions,terrainDist,tokens);
+  const land=archipelagoPositions(positions);
+  let layout;
+  for(let i=0;i<80;i++){
+    layout=layOutBoard(land,terrainDist,tokens);
+    const home=Object.values(layout.hexes).filter(isMainLand);
+    if(new Set(home.map(h=>h.resource).filter(Boolean)).size===RESOURCE_KEYS.length)break;
+  }
+  // Extremely unlikely fallback: guarantee coverage while preserving the
+  // terrain inventory and red-number separation (swap only productive soil).
+  const home=Object.values(layout.hexes).filter(isMainLand), remote=Object.values(layout.hexes).filter(isRemoteLand);
+  for(const resource of RESOURCE_KEYS) {
+    if(home.some(h=>h.resource===resource))continue;
+    const from=remote.find(h=>h.resource===resource);
+    const to=home.find(h=>h.resource&&home.filter(x=>x.resource===h.resource).length>1);
+    if(from&&to) {
+      for(const key of ['terrain','resource','color']) [from[key],to[key]]=[to[key],from[key]];
+    }
+  }
+  // All tiles in the corridor are publicly known water with no production.
+  addChannel(layout.hexes);
+  return layout;
+}
+
 function layOutBoard(positions, terrainDist, tokens) {
   const terrain = shuffle(terrainDist);
   const build = (numbers) => {
@@ -941,7 +974,9 @@ function layOutBoard(positions, terrainDist, tokens) {
  * @param settings - Table rules (see DEFAULT_SETTINGS); missing keys take the official value
  * @returns Complete game state object
  */
-export function createGame(gameId, hostPlayer, isExtended = false, enableSpecialBuild = true, settings = {}) {
+export function createGame(gameId, hostPlayer, isExtended = false, enableSpecialBuild = true, settings = {}, mode = 'base', modeVersion = 1) {
+  const modeInfo=normalizeMode(mode,modeVersion);
+  const archipelago=isArchipelago(modeInfo);
   // Select board configuration based on game mode
   const HEX_POSITIONS = isExtended ? HEX_POSITIONS_EXTENDED : HEX_POSITIONS_STANDARD;
   const TERRAIN_DISTRIBUTION = isExtended ? TERRAIN_DISTRIBUTION_EXTENDED : TERRAIN_DISTRIBUTION_STANDARD;
@@ -951,7 +986,7 @@ export function createGame(gameId, hostPlayer, isExtended = false, enableSpecial
   
   const devCards = isExtended ? [...DEV_CARD_DISTRIBUTION_EXTENDED] : [...DEV_CARD_DISTRIBUTION];
   
-  const { hexes, desertHex } = layOutBoard(HEX_POSITIONS, TERRAIN_DISTRIBUTION, NUMBER_TOKENS);
+  const { hexes, desertHex } = makeModeBoard(HEX_POSITIONS, TERRAIN_DISTRIBUTION, NUMBER_TOKENS, archipelago);
   
   // Create vertex and edge maps
   const vertices = {};
@@ -975,13 +1010,15 @@ export function createGame(gameId, hostPlayer, isExtended = false, enableSpecial
   // Create ports
   const ports = PORT_POSITIONS.map((portPos, idx) => ({
     id: idx,
-    vertices: portPos.vertices,
+    vertices: archipelago?portPos.vertices.map(shiftPortVertex):portPos.vertices,
     type: portPos.type,
     ...PORT_TYPES[portPos.type]
   }));
 
   return {
     id: gameId,
+    ...modeInfo,
+    ...(isCitadel(modeInfo)?{citadel:newCitadelState()}:{}),
     hostId: hostPlayer.id, // stable across the seat shuffle in startGame
     phase: 'waiting', // waiting, setup, playing, finished
     setupPhase: 0, // 0: first settlements, 1: second settlements (reverse)
@@ -1157,7 +1194,7 @@ export function shuffleBoard(game) {
   const NUMBER_TOKENS = game.isExtended ? NUMBER_TOKENS_EXTENDED : NUMBER_TOKENS_STANDARD;
   const HEX_POSITIONS = game.isExtended ? HEX_POSITIONS_EXTENDED : HEX_POSITIONS_STANDARD;
   
-  const { hexes, desertHex } = layOutBoard(HEX_POSITIONS, TERRAIN_DISTRIBUTION, NUMBER_TOKENS);
+  const { hexes, desertHex } = makeModeBoard(HEX_POSITIONS, TERRAIN_DISTRIBUTION, NUMBER_TOKENS, isArchipelago(game));
   game.hexes = hexes;
   game.robber = desertHex;
   
@@ -1200,6 +1237,7 @@ export function rollDice(game, playerId) {
   
   game.diceRoll = { die1, die2, total };
   game.hasRolledThisTurn = true;
+  const raid=advanceCitadelRaid(game,die1,die2);
   
   if (total === 7 && rules.robberFreeRounds > 0 &&
       Number.isInteger(game.turnNumber) && game.turnNumber <= rules.robberFreeRounds * game.players.length) {
@@ -1232,7 +1270,7 @@ export function rollDice(game, playerId) {
     // Distribute resources
     const { gains, shortages } = distributeResources(game, total);
     game.turnPhase = 'main';
-    return { success: true, roll: game.diceRoll, resourceGains: gains, shortages };
+    return { success: true, roll: game.diceRoll, resourceGains: gains, shortages, ...(raid?{raid}:{}) };
   }
 }
 
@@ -1292,7 +1330,7 @@ function distributeResources(game, roll) {
           if (processedHexVertices.has(hexVertexKey)) continue;
           processedHexVertices.add(hexVertexKey);
           
-          const amount = buildingInfo.type === 'city' ? 2 : 1;
+          const amount = cityYield(game.vertices[buildingInfo.vertexKey]);
           gains[buildingInfo.owner][hex.resource] += amount;
         }
       }
@@ -1387,12 +1425,13 @@ export const FRIENDLY_ROBBER_POINTS = 2;
  * blocked. Empty when the rule is off.
  */
 export function robberBlockedHexes(game, moverIndex = game.currentPlayerIndex) {
-  if (!settingsOf(game).friendlyRobber) return [];
-  const blocked = Object.keys(game.hexes).filter((k) =>
+  const water = Object.keys(game.hexes).filter(k=>isSea(game.hexes[k]));
+  if (!settingsOf(game).friendlyRobber) return water;
+  const blocked = Object.keys(game.hexes).filter((k) => water.includes(k) ||
     getPlayersOnHex(game, k, moverIndex).some((i) => (game.players[i]?.victoryPoints ?? 0) <= FRIENDLY_ROBBER_POINTS)
   );
   const open = Object.keys(game.hexes).some((k) => k !== game.robber && !blocked.includes(k));
-  return open ? blocked : [];
+  return open ? blocked : water;
 }
 
 /** 
@@ -1416,7 +1455,7 @@ export function moveRobber(game, playerId, hexKey, stealFromPlayerId) {
     return { success: false, error: 'Cannot move robber now' };
   }
   
-  if (!game.hexes[hexKey]) {
+  if (!game.hexes[hexKey] || isSea(game.hexes[hexKey])) {
     return { success: false, error: 'Invalid hex' };
   }
   
@@ -1510,6 +1549,11 @@ export function canPlaceSettlement(game, playerId, vKey, isSetup = false) {
   const vertex = game.vertices[vKey];
   
   if (!vertex) return { valid: false, error: 'Invalid vertex' };
+  if(isArchipelago(game)) {
+    const tiles=getVertexAdjacentHexes(game,vKey);
+    if(!tiles.some(h=>!isSea(h))) return {valid:false,error:'Settlements need land'};
+    if(isSetup&&game.phase==='setup'&&!tiles.some(isMainLand)) return {valid:false,error:'Start on the home island'};
+  }
   // Check if this vertex (or any equivalent) already has a building
   if (hasBuildingAtVertex(game, vKey)) return { valid: false, error: 'Location occupied' };
   if (player.settlements <= 0) return { valid: false, error: 'No settlements left' };
@@ -1573,6 +1617,11 @@ export function placeSettlement(game, playerId, vKey) {
   game.vertices[vKey] = { building: 'settlement', owner: playerIndex };
   player.settlements--;
   player.victoryPoints++;
+  // One original exploration award per player, only after the two home-island placements.
+  if(isArchipelago(game)&&!isSetup&&!player.islandBonus&&getVertexAdjacentHexes(game,vKey).some(isRemoteLand)) {
+    player.islandBonus=2;
+    player.victoryPoints+=2;
+  }
   
   if (isSetup) {
     game.setupTurn.settlement = vKey;
@@ -1775,7 +1824,7 @@ export function placeRoad(game, playerId, eKey) {
   
   // Place road using the canonical edge key to ensure consistency
   // All lookups use hasRoadAtEdge which checks all equivalents, so this is safe
-  game.edges[eKey] = { road: true, owner: playerIndex };
+  game.edges[eKey] = { road: true, owner: playerIndex, ...(isArchipelago(game)?{routeKind:routeKindForEdge(game,eKey)}:{}) };
   player.roads--;
   
   // Update longest road
@@ -1822,6 +1871,7 @@ export function upgradeToCity(game, playerId, vKey) {
   
   deductResources(player, BUILDING_COSTS.city);
   vertex.building = 'city';
+  if(isCitadel(game))vertex.citadel=newCityState();
   player.settlements++; // Return settlement
   player.cities--;
   player.victoryPoints++; // City worth 2 VP, settlement was 1, net +1
@@ -1829,6 +1879,39 @@ export function upgradeToCity(game, playerId, vKey) {
   checkWinner(game);
   
   return { success: true };
+}
+
+/** Validate an original civic project against authoritative mode, ownership,
+ * placement, active turn/allowed build slot, current city state and costs. */
+export function canDevelopCity(game,playerId,vKey,project) {
+  if(!isCitadel(game))return {valid:false,error:'Citadel mode is not enabled'};
+  if(game.phase!=='playing'||!canPlayerBuildNow(game,playerId))return {valid:false,error:'Cannot build now'};
+  if(!Object.hasOwn(CITY_PROJECTS,project))return {valid:false,error:'Unknown city project'};
+  const idx=game.players.findIndex(p=>p.id===playerId);
+  if(idx<0)return {valid:false,error:'Player not found'};
+  const m=/^v_(-?\d+)_(-?\d+)_([0-5])$/.exec(vKey);
+  if(!m||!game.vertices[vKey])return {valid:false,error:'Invalid vertex'};
+  const actual=getEquivalentVertices(+m[1],+m[2],+m[3]).map(v=>vertexKey(v.q,v.r,v.dir)).find(key=>game.vertices[key]?.building==='city');
+  const v=game.vertices[actual];
+  if(!v||v.owner!==idx)return {valid:false,error:'Not your city'};
+  const blocked=projectBlocked(v.citadel??newCityState(),project);
+  if(blocked)return {valid:false,error:blocked};
+  if(typeof game.players[idx].resources!=='object'||!hasResources(game.players[idx],CITY_PROJECTS[project]))return {valid:false,error:'Not enough resources'};
+  return {valid:true,vertexKey:actual};
+}
+
+export function developCity(game,playerId,vKey,project) {
+  const checked=canDevelopCity(game,playerId,vKey,project);
+  if(!checked.valid)return {success:false,error:checked.error};
+  const player=game.players.find(p=>p.id===playerId);
+  const vertex=game.vertices[checked.vertexKey];
+  const c=vertex.citadel??=newCityState();
+  deductResources(player,CITY_PROJECTS[project]);
+  if(project==='workshop'){c.workshop=true;player.victoryPoints++;}
+  else if(project==='garrison'){c.garrison=true;c.damaged=false;}
+  else if(project==='repair')c.damaged=false;
+  checkWinner(game);
+  return {success:true,vertexKey:checked.vertexKey,project};
 }
 
 // ============================================================================
@@ -2816,6 +2899,7 @@ function publicPlayer(p, revealed) {
     hasLongestRoad: p.hasLongestRoad,
     hasLargestArmy: p.hasLargestArmy,
     roadLength: p.roadLength,
+    ...(p.islandBonus?{islandBonus:p.islandBonus}:{}),
     connected: p.connected,
   };
 }

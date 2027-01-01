@@ -136,8 +136,8 @@ function createClient(roomCode, host, { getIdentity = () => null, onBound, onBin
     if (!identity) return Promise.resolve(null);
     if (bindPromise) return bindPromise;
     const call = identity.spectator
-      ? rawCall('joinAsSpectator', { playerName: identity.name })
-      : rawCall('reconnect', { playerId: identity.playerId, secret: identity.secret });
+      ? rawCall('joinAsSpectator', { playerName: identity.name, modeVersion:1 })
+      : rawCall('reconnect', { playerId: identity.playerId, secret: identity.secret, modeVersion:1 });
     bindPromise = call.then(
       (result) => {
         bindPromise = null;

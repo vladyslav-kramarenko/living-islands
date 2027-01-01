@@ -96,7 +96,7 @@ export const useGameStore = create((set, get) => ({
       const id=Date.now()+Math.random();
       const game=get().game;
       const hexKeys=Object.entries(game?.hexes??{}).filter(([k,h])=>h.number===msg.roll.total && h.resource && k!==game.robber).map(([k])=>k);
-      set(asDraft(d=>{d.rollEffect={id,roll:msg.roll,playerId:msg.playerId};d.harvestEffect={id,total:msg.roll.total,hexKeys,flights:[]};}));
+      set(asDraft(d=>{d.rollEffect={id,roll:msg.roll,playerId:msg.playerId};d.harvestEffect={id,total:msg.roll.total,hexKeys,flights:[],raidVertices:msg.raid?.vertices??[]};}));
       setTimeout(()=>set(asDraft(d=>{if(d.rollEffect?.id===id)d.rollEffect=null;})),1900);
       setTimeout(()=>set(asDraft(d=>{if(d.harvestEffect?.id===id)d.harvestEffect=null;})),4300);
     }
@@ -115,7 +115,7 @@ export const useGameStore = create((set, get) => ({
           for(const h of getVertexAdjacentHexes(game,vKey)){
             const hKey=`${h.q},${h.r}`;
             if(!active.has(hKey))continue;
-            const amount=Math.min(v.building==='city'?2:1,gains[h.resource]??0);
+            const amount=Math.min(v.building==='city'&&!v.citadel?.damaged&&!effect.raidVertices?.includes(vKey)?2:1,gains[h.resource]??0);
             if(amount>0){gains[h.resource]-=amount;flights.push({vKey,hKey,resource:h.resource,amount});}
           }
         }
@@ -215,6 +215,7 @@ export const useGameStore = create((set, get) => ({
         case 'settlementPlaced':
         case 'roadPlaced':
         case 'cityBuilt':
+        case 'cityDeveloped':
         case 'tradeProposed':
         case 'tradeAccepted':
         case 'tradeDeclined':

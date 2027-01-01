@@ -63,7 +63,7 @@ export class App {
   async playSetup(table) {
     for (let guard = 0; guard < 40 && table.view?.phase === 'setup'; guard++) {
       if (table.uiObligation() === 'setup') {
-        await expect(this.page.getByText(/Tap a vertex/)).toBeVisible({ timeout: 10_000 });
+        await expect(this.page.getByText(/Tap a vertex|Choose a corner on the home island/)).toBeVisible({ timeout: 10_000 });
         const ok = await this.placeSetupViaUi(table);
         if (!ok) throw new Error('setup placement via UI failed');
       } else {
@@ -139,12 +139,21 @@ export class App {
   }
 
   /** Landing → create a game through the UI. Resolves with the session. */
-  async createGame({ name = UI_NAME, extended = false } = {}) {
+  async createGame({ name = UI_NAME, extended = false, mode = 'base', clockSeconds } = {}) {
     await this.page.goto('/');
     await this.page.getByRole('button', { name: /Create game/ }).first().tap();
     await this.dismissInstallHint();
     await this.page.getByPlaceholder('Name or nickname').fill(name);
+    if (mode==='archipelago'||mode==='combined') await this.page.getByRole('checkbox',{name:'Archipelago',exact:true}).check();
+    if (mode==='citadel'||mode==='combined') await this.page.getByRole('checkbox',{name:'Citadel',exact:true}).check();
     if (extended) await this.page.getByText('Large map',{exact:true}).tap();
+    if (clockSeconds!==undefined) {
+      await this.page.getByRole('button',{name:/Table rules/}).tap();
+      const duration=this.page.getByTestId('turn-duration');
+      await duration.getByRole('spinbutton',{name:'Hours',exact:true}).fill(String(Math.floor(clockSeconds/3600)));
+      await duration.getByRole('spinbutton',{name:'Minutes',exact:true}).fill(String(Math.floor(clockSeconds/60)%60));
+      await duration.getByRole('spinbutton',{name:'Seconds',exact:true}).fill(String(clockSeconds%60));
+    }
     await this.page.getByRole('button', { name: /Start Planning/ }).tap();
     await expect(this.page.getByText('Share to Invite')).toBeVisible({ timeout: 15_000 });
     const session = await waitFor(async () => {

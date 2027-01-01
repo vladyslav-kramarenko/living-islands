@@ -1,8 +1,6 @@
 import {tr, phrase, useLanguage, LanguageSwitch} from '../../lib/i18n.jsx';
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useArtAsset, useArtStyle } from '../../lib/art-preference.jsx';
-import { PROP_PHOTOS } from '../../lib/realistic-art.js';
 import { useBoardCamera, MAX_ZOOM } from './useBoardCamera';
 import {
   HEX,
@@ -17,6 +15,12 @@ import { TerrainSymbol } from './TerrainSymbol';
 import { TerrainTile, TerrainTileDefs } from './TerrainTile';
 import { useGameStore } from '../../stores/gameStore';
 import { colorSeat } from '../../lib/game-ui';
+import { isArchipelago, isSea, routeKindForEdge } from '../../../../shared/expansion-rules.js';
+import { getVertexAdjacentHexes } from '../../../../shared/gameLogic.js';
+import { MaritimeRoute } from './MaritimeRoute';
+import { CitadelMarker } from './CitadelMarker';
+import { useArtAsset, useArtStyle } from '../../lib/art-preference.jsx';
+import { PROP_PHOTOS } from '../../lib/realistic-art.js';
 
 /**
  * Static pointy-top Catan board, driven by the server `gameState`.
@@ -256,6 +260,8 @@ export function HexBoard({ game, playerId, highlights, pending, onVertexClick, o
 
   const hexes = useMemo(() => Object.values(game.hexes), [game.hexes]);
   const bounds = useMemo(() => boardBounds(hexes, HEX.SIZE, HEX.SIZE * 1.8), [hexes]);
+  const archipelago=isArchipelago(game);
+  const landHexes=useMemo(()=>hexes.filter(h=>!isSea(h)),[hexes]);
 
   const touchTap = target => {
     const hit=target?.closest?.('[data-vertex],[data-edge],[data-hex]');
@@ -293,7 +299,7 @@ export function HexBoard({ game, playerId, highlights, pending, onVertexClick, o
     [game.edges]
   );
 
-  const allVertices = useMemo(() => Object.entries(game.vertices ?? {}), [game.vertices]);
+  const allVertices = useMemo(() => Object.entries(game.vertices ?? {}).filter(([key])=>!archipelago||getVertexAdjacentHexes(game,key).some(h=>!isSea(h))), [game.vertices,game.hexes,archipelago]);
   const allEdges = useMemo(() => Object.entries(game.edges ?? {}), [game.edges]);
 
   const robberHex = game.robber ? game.hexes[game.robber] : null;
@@ -327,7 +333,7 @@ export function HexBoard({ game, playerId, highlights, pending, onVertexClick, o
     </div>
   </div>;
   return (
-    <div className="island-map" data-external-toolbar={toolbarHost!==undefined?true:undefined}>
+    <div className="island-map" data-map-mode={game.mode??"classic"} data-external-toolbar={toolbarHost!==undefined?true:undefined}>
       {toolbarHost===undefined?<div className="map-toolbar">
         {status?<div className="map-caption"><span title={status} data-turn-caption="true">{status}</span></div>:null}
         {mapTools}
@@ -336,21 +342,21 @@ export function HexBoard({ game, playerId, highlights, pending, onVertexClick, o
       ref={camera.svg}
       {...camera.handlers}
       role="img"
+      data-art-style={artStyle}
       aria-label={tr("Catan board")}
       viewBox={camera.viewBox}
       preserveAspectRatio="xMidYMid meet"
       className={`island-map-svg ${motion?'':'living-paused'}`}
-      data-art-style={artStyle}
       style={{touchAction:'none'}}
     >
       {/* Shared defs for every living terrain tile */}
       <TerrainTileDefs />
       <BoardArtDefs />
-      <Ocean hexes={hexes} bounds={bounds}/>
+      <Ocean hexes={landHexes} bounds={bounds}/>
 
       {/* GROUP-A: hex tiles + number tokens */}
       <g>
-        {hexes.map((h) => {
+        {landHexes.map((h) => {
           // Engine's hexKey() returns `${q},${r}` (NOT `h_q_r` — that bit us
           // when moveRobber started rejecting every hex as invalid).
           const hKey = `${h.q},${h.r}`;
@@ -379,10 +385,10 @@ export function HexBoard({ game, playerId, highlights, pending, onVertexClick, o
 
       {/* GROUP-B: roads (rendered below vertices so settlement icons overlap road ends cleanly) */}
       <g>
-        <ConnectedRoadBeds roads={roads} colorOf={colorOf}/>
-        {roads.map(([eKey, e]) => (
-          <Road key={eKey} eKey={eKey} ownerIndex={colorOf(e.owner)} build={motion&&buildEffects.some(b=>b.kind==='road'&&b.key===eKey)} />
-        ))}
+        <ConnectedRoadBeds roads={roads.filter(([k])=>routeKindForEdge(game,k)!=='ship')} colorOf={colorOf}/>
+        {roads.map(([eKey,e])=>routeKindForEdge(game,eKey)==='ship'
+          ?<MaritimeRoute key={eKey} eKey={eKey} colorIndex={colorOf(e.owner)} color={FACTION_COLORS[colorOf(e.owner)]} build={motion&&buildEffects.some(b=>b.kind==='road'&&b.key===eKey)}/>
+          :<Road key={eKey} eKey={eKey} ownerIndex={colorOf(e.owner)} build={motion&&buildEffects.some(b=>b.kind==='road'&&b.key===eKey)}/>)}
       </g>
 
       {/* GROUP-C: number tokens above tiles but below buildings. Decorative
@@ -407,6 +413,7 @@ export function HexBoard({ game, playerId, highlights, pending, onVertexClick, o
         {settlements.map(([vKey, v]) => (
           <Building key={vKey} vKey={vKey} v={v} colorIndex={colorOf(v.owner)} build={motion&&buildEffects.some(b=>b.kind===v.building&&b.key===vKey)} />
         ))}
+        {settlements.filter(([,v])=>v.building==='city'&&v.citadel).map(([vKey,v])=><CitadelMarker key={'defense-'+vKey} vKey={vKey} state={v.citadel}/>)}
       </g>
 
       {motion&&harvestEffect&&<g key={`harvest-${harvestEffect.id}`} pointerEvents="none">
@@ -445,7 +452,7 @@ export function HexBoard({ game, playerId, highlights, pending, onVertexClick, o
       {/* Selected pieces are the highest visual layer, not washed-out
           ghosts underneath the legal-move hints. Transparent to all taps. */}
       <g pointerEvents="none" aria-label={phrase('Selected placement','Выбранное размещение','Вибране розміщення')}>
-        {pending?.edge ? <GhostRoad eKey={pending.edge} ownerIndex={colorOf(pending.ownerIndex ?? 0)} /> : null}
+        {pending?.edge ? (routeKindForEdge(game,pending.edge)==='ship'?<MaritimeRoute eKey={pending.edge} colorIndex={colorOf(pending.ownerIndex??0)} color={FACTION_COLORS[colorOf(pending.ownerIndex??0)]} ghost/>:<GhostRoad eKey={pending.edge} ownerIndex={colorOf(pending.ownerIndex ?? 0)} />) : null}
         {pending?.vertex ? <GhostBuilding vKey={pending.vertex} kind={pending.vertexKind ?? 'settlement'} ownerIndex={colorOf(pending.ownerIndex ?? 0)} /> : null}
       </g>
     </svg>
