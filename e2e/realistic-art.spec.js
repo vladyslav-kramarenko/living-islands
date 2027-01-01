@@ -50,6 +50,7 @@ test('realistic art is default, uses local terrain/resource photos, preserves zo
   await expect(board.locator('[data-building-photo=settlement]').first()).toBeAttached();
   const seat=table.view.players.find(p=>p.id===session.playerId).colorIndex;
   await expect(board.locator('[data-building-photo=settlement][data-owner-color="'+seat+'"]').first()).toBeAttached();
+  if(await page.getByRole('button',{name:'Zoom controls'}).isVisible())await page.getByRole('button',{name:'Zoom controls'}).tap();
   await page.getByRole('button',{name:'Zoom in'}).tap();
   await expect(board.locator('[data-terrain-photo]')).toHaveCount(n);
   await page.reload();

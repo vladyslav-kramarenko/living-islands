@@ -57,5 +57,6 @@ test('matching number rings reset when turn ownership changes',async({page,app,t
   await expect(page.locator('[data-roll-match]')).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Roll the Dice'})).toHaveCount(0);
   await expect(page.getByRole('button',{name:'End Turn'})).toHaveCount(0);
-  await expect(page.getByText(/is planning/)).toBeVisible();
+  await expect(page.locator('[data-turn-caption=true]')).toContainText('is planning');
+  await expect(page.locator('.islands-player-card[data-active-turn=true]')).toHaveCount(1);
 });
