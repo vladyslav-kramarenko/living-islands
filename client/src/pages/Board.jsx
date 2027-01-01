@@ -39,6 +39,14 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
   const pendingSteal = useGameStore((s) => s.pendingSteal);
   const clearPendingSteal = useGameStore((s) => s.clearPendingSteal);
   const [activeTab, setActiveTab] = useState('board');
+  const tradeReceipt=useGameStore(s=>s.tradeReceipt);
+  const dismissTradeReceipt=useGameStore(s=>s.dismissTradeReceipt);
+  // An absent offer is not proof of settlement. Only the server's private
+  // receipt closes the initiating player's marketplace on success.
+  useEffect(()=>{
+    if(tradeReceipt?.status==='completed'&&tradeReceipt.role==='proposer')
+      setActiveTab(tab=>tab==='trade'?'board':tab);
+  },[tradeReceipt?.id]);
   const [panelLayout,setPanelLayout]=useState(()=>localStorage.getItem('islands-panel-layout')==='side'?'side':'bottom');
   const togglePanelLayout=()=>setPanelLayout(current=>{
     const next=current==='side'?'bottom':'side';
@@ -376,11 +384,15 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
     return null;
   }, [phase, pendingSetup, pendingBuild, myIndex, committedSettlement]);
 
-  // Confirm/Reset row shows whenever the user is mid-placement. In setup, a
-  // committed settlement with no road yet also counts: the user owes a road.
+  // The contextual controls use the same server-side confirmation path.
+  // A committed setup settlement still owes a road, but cannot be cancelled.
   const hasPending = phase === 'setup'
     ? !!(pendingSetup.vertex || pendingSetup.edge || (isMyTurn && committedSettlement))
     : !!pendingBuild;
+  const placementActions=canPlaceNow&&(pendingForBoard?.vertex||pendingForBoard?.edge)?{
+    onConfirm:()=>runAction(confirmPlacement),onReset:resetPending,locked,busy:inFlight,
+    confirmDisabled:phase==='setup'&&!(setupAnchor&&pendingSetup.edge&&setupAdjacencyOk)
+  }:null;
 
   const onStealPicked = async (playerId) => {
     if (!stealChooser || !playerId) return;
@@ -434,6 +446,7 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
               game={game}
               playerId={playerId}
               pending={pendingForBoard}
+              placementActions={placementActions}
               onVertexClick={canPlaceNow && !committedSettlement && placementMode !== 'road' ? onVertexClick : undefined}
               onEdgeClick={canPlaceNow && placementMode !== 'settlement' ? onEdgeClick : undefined}
               onHexClick={isRobberTurn ? onHexClick : undefined}
@@ -468,10 +481,8 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
           hasPending={hasPending}
           hasRolled={!!game?.hasRolledThisTurn}
           onEndTurn={endTurn}
-          onConfirm={() => runAction(confirmPlacement)}
           locked={locked}
           busy={inFlight}
-          onReset={resetPending}
           discardLimit={game?.settings?.discardLimit ?? 7}
           archipelago={archipelago}
           pendingRouteKind={routeKindForEdge(game,pendingSetup.edge??pendingBuild?.key??'')}
@@ -489,6 +500,8 @@ export function Board({ roomCode, playerId, client, onLeave, spectator = false, 
           ))}
         </ResourceHUD>
       ) : null}
+
+      {tradeReceipt&&!spectator ? <TradeReceipt receipt={tradeReceipt} onClose={dismissTradeReceipt}/> : null}
 
       {activeTab === 'trade' ? (
         <div inert={!online || undefined}>
@@ -628,8 +641,6 @@ function TurnCard({
   hasPending,
   hasRolled,
   onEndTurn,
-  onConfirm,
-  onReset,
   locked = false,
   busy = false,
   discardLimit = 7,
@@ -675,15 +686,6 @@ function TurnCard({
   }
   else status = tr("Your move");
 
-  // Gate Confirm: in setup we require BOTH vertex and edge AND they must be
-  // adjacent. In the committed-recovery case, the vertex is already fixed
-  // server-side, so only the pending edge matters.
-  const confirmDisabled = phase === 'setup'
-    ? committed
-      ? !(pendingSetup?.edge && setupAdjacencyOk)
-      : !(setupHasBoth && setupAdjacencyOk)
-    : false;
-
   return (
     <Card tone="low" padded={false} className="islands-turn-card" data-compact-state={phase==="playing"&&turnPhase==="main"&&!hasPending?"action":"detail"}>
       <p className="islands-phase">{phaseLabel}</p>
@@ -691,7 +693,7 @@ function TurnCard({
       {warning ? (
         <p className="text-xs font-semibold text-secondary">{warning}</p>
       ) : null}
-      {/* Confirm + Reset appear whenever there's a pending placement (#7). */}
+      {/* Selection summary remains informational; actions live beside the map preview. */}
       {isMyTurn && hasPending ? (
         <>
         {(pendingSetup?.vertex || pendingSetup?.edge || pendingBuild) ? <div className="placement-summary" data-testid="placement-summary" aria-live="polite">
@@ -703,15 +705,7 @@ function TurnCard({
             <span key={kind} data-selected-piece={kind} className="placement-summary-chip"><Icons.Check size={13}/>{tr(kind==='road'?'Road':kind==='city'?'City':'Settlement')}</span>
           )}
         </div> : null}
-        <div className="flex w-full gap-2">
-          <Button
-            className="flex-1"
-            icon={busy ? <Spinner /> : <Icons.Check size={16} />}
-            onClick={onConfirm}
-            disabled={confirmDisabled || locked}
-          >{tr("Confirm")} </Button>
-          <Button className="flex-1" variant="secondary" onClick={onReset} disabled={locked}>{tr("Reset")}</Button>
-        </div>
+
         </>
       ) : null}
 
@@ -1113,7 +1107,7 @@ function TradePanel({ me, game, client, isMyTurn, turnPhase, phase, myIndex, pre
 
   return createPortal(
     <div className="trade-market-backdrop" onClick={onClose}>
-      <section className="trade-desk trade-market" aria-label={tr("Marketplace")} role="dialog" onClick={e=>e.stopPropagation()}>
+      <section className="trade-desk trade-market" data-market-mode={mode} aria-label={tr("Marketplace")} role="dialog" onClick={e=>e.stopPropagation()}>
         <header className="trade-desk-header">
           <span className="trade-heading-icon"><Icons.Swap size={23}/></span>
           <h2>{tr("Marketplace")}</h2>
@@ -1123,24 +1117,34 @@ function TradePanel({ me, game, client, isMyTurn, turnPhase, phase, myIndex, pre
           <TabButton active={mode === 'bank'} onClick={() => switchMode('bank')} label={tr("Bank")} icon={<Icons.Anchor size={19}/>}/>
           <TabButton active={mode === 'players'} onClick={() => switchMode('players')} label={tr("With Players")} icon={<Icons.People size={19}/>}/>
         </div>
-        <div className="trade-desk-scroll">
+        <div className={'trade-desk-scroll'+(mode==='bank'?' trade-bank-content':'')}>
           {disabledCopy && <p className="trade-notice" role="status">{disabledCopy}</p>}
-          {mode==='bank'?<>
+          {mode==='bank'?<div className="trade-bank-rows">
             <TradeRow label={tr("I give")} tone="give" selected={giveResource} onSelect={r=>{setGiveResource(r);if(r===getResource)setGetResource(null);}} resources={resources} ratios={ratios} disabled={!tradable||busy}/>
             <TradeRow label={phrase('I receive','Получаю','Отримую')} tone="get" selected={getResource} onSelect={setGetResource} bank={game?.bank} exclude={giveResource} disabled={!tradable||busy}/>
-            {giveResource && getResource && <TradeExchange give={{[giveResource]:giveRatio}} receive={{[getResource]:1}} hand={resources}/>}
-            <div className="trade-actions">
-              <TradeAction onClick={onClose}>{tr("Cancel")}</TradeAction>
-              <TradeAction primary onClick={submit} disabled={!canSubmit||busy}>{busy?tr("Trading…"):tr("Complete Trade")}</TradeAction>
-            </div>
-          </>:<>
+          </div>:<>
             <PlayerTradeSection me={me} game={game} client={client} myIndex={myIndex} tradable={tradable} locked={locked} pushNotification={pushNotification}/>
             <TradePreferences prefs={prefs} update={updatePrefs}/>
           </>}
         </div>
+        {mode==='bank'&&<footer className="trade-bank-footer">
+          <TradeAction primary onClick={submit} disabled={!canSubmit||busy} aria-label={busy?tr('Trading…'):tr('Complete Trade')} aria-description={giveResource&&getResource?tr('I give')+': '+giveRatio+' '+tr(RESOURCE_LABELS[giveResource])+'; '+phrase('I receive','Получаю','Отримую')+': 1 '+tr(RESOURCE_LABELS[getResource]):undefined}>
+            <span>{busy?tr('Trading…'):tr('Complete Trade')}</span>
+            {giveResource&&getResource&&<BankTradePreview give={giveResource} amount={giveRatio} receive={getResource}/>}
+          </TradeAction>
+        </footer>}
       </section>
     </div>,document.body
   );
+}
+
+function BankTradePreview({give,amount,receive}) {
+  const Give=ResourceIcons[give],Receive=ResourceIcons[receive];
+  return <span className="trade-bank-preview" aria-hidden="true">
+    <span data-direction="give" data-resource={give}><Give size={22}/><b>−{amount}</b></span>
+    <span className="trade-bank-preview-arrow">→</span>
+    <span data-direction="receive" data-resource={receive}><Receive size={22}/><b>+1</b></span>
+  </span>;
 }
 
 function TabButton({active,onClick,label,icon}) {
@@ -1174,6 +1178,21 @@ function TradeExchange({give,receive,hand}) {
     <span className="trade-exchange-arrow" aria-hidden="true"><Icons.Swap size={20}/></span>
     {side(receive,'get','+',phrase('You receive','Вы получаете','Ви отримуєте'))}
   </div>;
+}
+function TradeReceipt({receipt,onClose}) {
+  const completed=receipt.status==='completed';
+  const title=completed?phrase('Trade completed','Обмен завершён','Обмін завершено'):
+    receipt.status==='declined'?phrase('Offer declined','Предложение отклонено','Пропозицію відхилено'):
+    receipt.status==='expired'?phrase('Offer expired','Время обмена истекло','Час обміну вичерпано'):
+    phrase('Trade not completed','Обмен не состоялся','Обмін не відбувся');
+  return createPortal(<aside className="trade-desk trade-receipt" data-outcome={receipt.status} role="status" aria-live="polite">
+    <header className="trade-desk-header">
+      <span className="trade-receipt-mark" aria-hidden="true">{completed?'✓':'!'}</span>
+      <div className="trade-sender"><h2>{title}</h2>{completed&&receipt.counterparty?<span>{receipt.counterparty}</span>:null}</div>
+      <button className="trade-icon-button" type="button" aria-label={tr('Close')} onClick={onClose}>×</button>
+    </header>
+    {completed?<TradeExchange give={receipt.give} receive={receipt.receive}/>:null}
+  </aside>,document.body);
 }
 function MissingTrade({missing}) {
   return Object.keys(missing).length>0?<p className="trade-notice trade-notice-warning" role="status">{phrase('Missing','Не хватает','Бракує')}: {describeBundle(missing)}</p>:null;
@@ -1337,9 +1356,9 @@ function TradeRow({label,tone,selected,onSelect,resources,ratios,bank,exclude,di
       {RESOURCE_ORDER.map(r=>{
         const Icon=ResourceIcons[r],active=selected===r,have=resources?.[r]??0,ratio=ratios?.[r]??4,left=bank?.[r];
         const unavailable=r===exclude||left===0||(resources&&have<ratio);
-        return <button key={r} type="button" className="trade-bank-tile" aria-pressed={active} disabled={disabled||unavailable} aria-label={label+': '+tr(RESOURCE_LABELS[r])}
+        return <button key={r} type="button" className="trade-bank-tile" data-resource={r} aria-pressed={active} disabled={disabled||unavailable} aria-label={label+': '+tr(RESOURCE_LABELS[r])}
           title={tr(RESOURCE_LABELS[r])} onClick={()=>onSelect(active?null:r)}>
-          <Icon size={34}/>
+          <Icon size={30}/>
           <strong>{resources?ratio+':1':'+1'}</strong>
           {resources?<small>{tr('have')} {have}</small>:left!==undefined?<small>{tr('Bank')} {left}</small>:null}
         </button>;

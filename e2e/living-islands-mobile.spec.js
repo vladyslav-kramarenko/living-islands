@@ -230,6 +230,25 @@ test('large map selection is sent to the server and renders 30 tiles', async ({p
   await expect(page.locator('[data-selection-badge]')).toHaveCount(2);
   await expect(page.locator('[data-selected-piece]')).toHaveCount(2);
   await expect(page.getByRole('button',{name:'Confirm',exact:true})).toBeEnabled();
+  const actions=page.locator('.map-placement-actions');
+  await expect(actions).toHaveAttribute('data-placement-target',eKey);
+  await expect(actions.getByRole('button',{name:'Confirm',exact:true})).toBeEnabled();
+  const assertNear=async()=>{
+    const b=await actions.boundingBox(),r=await road.boundingBox(),m=await page.locator('.island-map-svg').boundingBox();
+    expect(b.width).toBe(96);
+    expect(b.height).toBe(44);
+    expect(b.x).toBeGreaterThanOrEqual(m.x-1);
+    expect(b.y).toBeGreaterThanOrEqual(m.y-1);
+    expect(b.x+b.width).toBeLessThanOrEqual(m.x+m.width+1);
+    expect(b.y+b.height).toBeLessThanOrEqual(m.y+m.height+1);
+    expect(Math.hypot(b.x+b.width/2-r.x-r.width/2,b.y+b.height/2-r.y-r.height/2)).toBeLessThan(130);
+  };
+  await assertNear();
+  const originalViewport=page.viewportSize();
+  await page.setViewportSize({width:1024,height:768});
+  await expect.poll(async()=>{try{await assertNear();return true;}catch{return false;}}).toBe(true);
+  await page.setViewportSize(originalViewport);
+  await expect.poll(async()=>{try{await assertNear();return true;}catch{return false;}}).toBe(true);
   await page.screenshot({path:test.info().outputPath('living-islands-selected-preview.png')});
   await page.getByRole('button',{name:'Reset',exact:true}).tap();
   await expect(page.locator('[data-placement-preview]')).toHaveCount(0);
